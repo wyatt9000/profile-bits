@@ -67,13 +67,13 @@
       ]
     },
     {
-      "id": "catalog-not-marketplace-four-packs",
+      "id": "catalog-not-marketplace",
       "prompt": "Is /generate/catalog a plugin store? Which packs does it show?",
-      "expected_output": "First-party visual gallery of github, wakatime, rss, and http. Not a marketplace. repo is opt-in, not a github pack default. Not github widgets only.",
+      "expected_output": "First-party visual gallery, not a marketplace. Reads the live preview registry for catalog membership; does not count source-only descriptors as registered packs.",
       "assertions": [
-        "Names github, wakatime, rss, and http",
+        "Uses the live preview registry rather than a hardcoded list",
         "Says catalog is not a marketplace",
-        "Does not say the catalog is currently github widgets only"
+        "Does not imply a source-only descriptor is publicly registered"
       ]
     },
     {

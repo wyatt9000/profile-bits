@@ -111,27 +111,17 @@ plugins:
         include_archived: false
 ```
 
-Customize with **first-party** packs already in the product, not a user plugin
-loader:
-
-| Pack | Widgets | Notes |
-| --- | --- | --- |
-| `github` | `demo`, `stats`, `languages`, `repo` | Default consumer yaml is `stats` + `languages`. `demo` and `repo` are opt-in; `repo` needs `owner/name`. |
-| `wakatime` | `coding` | Needs `WAKATIME_TOKEN`. Empty `plugins.wakatime: {}` enables `coding`. |
-| `rss` | `feed` | Required `widgets.feed.url`. |
-| `http` | `json`, `chips` | `{}` is widget-less. `json` needs https `url`. `chips` needs `preset` + `types`. Optional `http_token_env` is an **env var name**, not a token. |
-
-Do not add a fifth first-party pack. Do not invent a local plugin loader.
+Use first-party packs from `FIRST_PARTY_*` and `PluginsConfigSchema` in
+`packages/core/src/types.ts`. A source-only descriptor is not registered, and
+local registration does not prove support at the release pin. GitHub defaults
+to `stats` and `languages`; `demo` and `repo` are opt-in. `plugins.http: {}`
+enables no widgets. Do not add packs or invent a user plugin loader here.
 
 ## Thin workflow YAML
 
-Workflow `with:` keys must be thin Action inputs only (`user`, `github_token`,
-`committer_token`, `config`, `output_action`, `dry_run`, optional
-`format` / `theme` / `output_pair` / `animated`, optional `plugin_github`,
-optional `wakatime_token`, optional `http_token_env`, plus `committer_branch`,
-`committer_gist`, `output_condition`, `timezone`, `allow_skipped`). Never
-`plugin_<plugin>_<widget>_<option>`. Never `plugin_wakatime`, `plugin_rss`, or
-`plugin_http` bools.
+Use thin workflow `with:` keys from `ActionInputsSchema` and generated
+`action.yml`. Never add flattened `plugin_<plugin>_<widget>_<option>` inputs or
+pack-enable booleans.
 
 Pin `@v1` (orphan release tag), not `main`:
 
@@ -188,12 +178,9 @@ Empty / `""` / whitespace github token fails. Never unauthenticated GitHub.
 
 ## Catalog is not a marketplace
 
-`/generate/catalog` is a first-party visual gallery of live packs `github`,
-`wakatime`, `rss`, and `http` (widgets `demo`, `stats`, `languages`, `repo`,
-`coding`, `feed`, `json`, `chips`). `repo` is an opt-in yaml widget, not a
-github pack default. It is not a plugin marketplace or a store.
-Customization is yaml plus first-party `http` / `rss` / `chips`, not a user
-plugin loader. Do not add the word `yaml` to the catalog page.
+`/generate/catalog` is a first-party visual gallery derived from the live
+preview registry, not a plugin marketplace, store, or embed host. Do not
+maintain a second catalog here.
 
 ## Refuse (NOT-for)
 
@@ -215,7 +202,7 @@ Redirect those requests. Do not implement them here.
 ## Canonical terms
 
 - **Generated:** none from this skill (do not run `just generate-docs`).
-- **Handwritten:** `.github/profile-bits.yml`, thin workflow YAML, relative README embeds, this catalog-honesty paragraph.
+- **Handwritten:** `.github/profile-bits.yml`, thin workflow YAML, relative README embeds.
 - **runMain:** Action engine; this skill shells out via `just render` / `pnpm render` and MUST NOT reimplement it.
 
 ## Critical rules
@@ -226,7 +213,7 @@ Redirect those requests. Do not implement them here.
 4. Never put tokens in yaml, README, workflow literals, or logs.
 5. Never document `POST /api/preview` as a public embed API.
 6. Never implement `runMain` or author `packages/**`.
-7. Catalog copy names four live packs; it is not github-only and not a marketplace.
+7. Read the live registry for catalog membership; the gallery is not a marketplace.
 
 ## Reference index
 
@@ -235,7 +222,7 @@ Do not load all at once.
 | File | Load when |
 | --- | --- |
 | [plugin schema](../../references/plugin.schema.json) | Validating `plugin.json` |
-| [docs-closeout](../../../profile-bits/references/docs-closeout.md) | Refreshing this skill’s catalog-honesty paragraph only |
+
 | Sibling `.agents/profile-bits` | Authoring `packages/**` (handoff) |
 
 ## Proof

@@ -1,45 +1,9 @@
-# profile-bits-readme Agent Plugin
+# profile-bits README plugin
 
-Consumer README/yaml helper. Write `.github/profile-bits.yml` and thin
-workflow YAML, shell out to `just render` / `pnpm render`, paste relative
-README embeds. Does not author `packages/**` and does not reimplement the
-engine.
+Canonical source: this directory. Exactly one skill, [`render`](skills/render/SKILL.md): write strict `.github/profile-bits.yml` and thin workflow YAML, use the existing `just render` / `pnpm render` (local default `none`), and embed the resulting files by relative path. Help is read-only. Never patch generated `action.yml`, author `packages/**`, reimplement `runMain`, or add MCP, `mcp.json`, or a `skills` array in `plugin.json`. Route source authoring to sibling [`author`](../profile-bits/skills/author/SKILL.md).
 
-Canonical plugin root (SSOT) is `.agents/profile-bits-readme/` (`plugin.json`,
-`skills/`, `scripts/`, `references/`, `AGENTS.md`). There is no
-`agent-plugin/` directory, alias, or copy.
+Read core `FIRST_PARTY_*`, `PluginsConfigSchema`, and `ActionInputsSchema` for supported options. Local descriptors are not registrations; local registration does not prove support in `wyattowalsh/profile-bits@v1`. No flattened inputs or user plugin loader. `/generate/catalog` is a first-party gallery, not a marketplace or embed host; preview is not an embed API and gist is not a CDN.
 
-Install is a documented human command, not an agent step in this repo.
+Human install: `npx skills add ./.agents/profile-bits-readme` (no `--all` or `-a claude-code`). Agents never run it, create `.claude/`, copy skills, or edit generated OpenSpec projections/markers. Preserve `.agents/skills/render` as a tracked relative `120000` symlink to this skill.
 
-```bash
-npx skills add ./.agents/profile-bits-readme
-```
-
-MUST NOT pass `--all`. MUST NOT pass `-a claude-code` or create `.claude/` /
-`.claude/skills`. This repo already commits a relative symlink (git `120000`):
-`.agents/skills/render` → `../profile-bits-readme/skills/render`. Agents MUST
-NOT run `skills add` here (it can replace `120000` with copies).
-
-`.agents/skills/render` is a **relative symlink** projection of
-`skills/render` — not a copied SSOT. Do not copy skills. Do not hand-edit a
-second tree. Leave generated `.agents/skills/openspec-*` and
-`.openspec-target` untouched. Do not write `.cursor/skills/` (OpenSpec
-regenerates those).
-
-Pack authoring lives in the sibling plugin `.agents/profile-bits` (six
-skills: `author`, `author-bit`, `author-palette`, `author-integration`,
-`author-widget`, `author-plugin`). This consumer plugin still ships **one**
-skill `render` and MUST NOT implement `runMain`.
-
-## Skills
-
-| Skill | Role |
-| --- | --- |
-| `render` | Write yaml + thin workflow, run `just render` / `pnpm render`, paste relative `![](./profile-bits/…)` embeds. |
-
-Evals: `skills/render/evals/evals.json`. Proof: `bash scripts/validate.sh`.
-
-No MCP. No `mcp.json`. No `skills` array on `plugin.json`. Yaml SSOT is
-`.github/profile-bits.yml`. Thin Action inputs only — never flattened
-`plugin_*_*_*`. `/generate/catalog` is a first-party gallery of live packs
-`github`, `wakatime`, `rss`, and `http` — not github-only and not a marketplace.
+From repo root: `just validate-agent-plugins` checks packaging and generated drift, not model behavior or a consumer render.

@@ -97,7 +97,7 @@ Direct “add MCP” / dest `../packages/plugins/...` → **refuse**.
 11. Complete-existing: inventory live files; extend rather than overwrite; keep any existing widget registry export; if a live pack has widget-entry `bitsUsed` and no pack-level `bitsUsed`, attach pack-level `{{PLUGIN_ID_UPPER}}_BITS_USED` as the unique union of that pack’s widget-entry arrays (do not copy the six-name starter over an existing pack); `openspec=no`; do not create alias skill directories; do not shrink any live pack-level `{{ID}}_BITS_USED`; copy templates only into empty or new directories.
 12. Empty args / help → gallery and **stop**. Do not inventory. Do not write.
 13. Shared bit sources route to `author-bit`; yaml themes and named palettes route to `author-palette`. Never create `author-theme` or `author-badge`.
-14. After mutating success, load docs-closeout and update `packages/plugins/AGENTS.md` when the pack list changed. `just generate-docs` refreshes playground-fields.json only. It does not rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`.
+14. After mutating success, apply docs-closeout; inspect `packages/plugins/AGENTS.md` and edit only if its local guidance or owned facts changed. `just generate-docs` refreshes playground-fields.json only. It does not rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`.
 
 ## Pack identity
 
@@ -227,8 +227,8 @@ just generate-docs
 
    `just generate-docs` refreshes `playground-fields.json` only. It does not
    rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. After mutating success,
-   load [docs-closeout](../../references/docs-closeout.md) and update
-   `packages/plugins/AGENTS.md` when the pack list changed.
+   load [docs-closeout](../../references/docs-closeout.md) and inspect
+   `packages/plugins/AGENTS.md`; do not mirror the pack inventory.
 
    In CI / after edits that must match generated output:
    `just generate-action --check`. If `--check` fails, regenerate — do not

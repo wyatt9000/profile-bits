@@ -1,23 +1,10 @@
 # @profile-bits/themes
 
-Host-owned named theme catalog. This package is the **hex SSOT**. Data only: no Takumi, no yaml parse.
+Host-owned hex source of truth. Data and color helpers only: no `takumi-js`, `@takumi-rs/*`, or `yaml` imports; no YAML parsing or Action/config schema.
 
-## Own
+- Author flavor records in [src/families/](src/families/) and register in [src/registry.ts](src/registry.ts) (`NAMED_THEME_IDS`). Follow the [theme catalog contract](../../openspec/specs/theme-catalog/spec.md) and [types](src/types.ts) for provenance, same-family opposite-polarity pairs, and seven fixed `ThemePalette` tokens. `font` is always `Geist`, not a swatch.
+- [Color refs and theme resolution](src/resolve.ts) fail closed; hints may suggest a flavor or swatch, but never substitute one or fall back to `dark`.
+- Pass the rendered card backdrop to [`readableInk(fill, background)`](src/readable-ink.ts) for translucent fills so WCAG contrast accounts for alpha in both color schemes.
+- Plugins, bits, and widgets consume the host palette: never copy flavor hex or create local `DARK_*` palettes or per-widget token types. Linguist colors stay outside the palette; CSS variables are derived, not authoritative.
 
-- Flavor records: `id`, `family`, `label`, `polarity` (`light` | `dark`), `pair`, `license`, `sourceUrl`, `swatches` (name → hex), `roles` (7 tokens → swatch id; `font` is Geist, not a color swatch)
-- `NAMED_THEME_IDS`, `ThemeId`, `ColorRef`, `ThemePalette`
-- `parseHex` / `normalizeHex` / `isHexColor`
-- `resolveColorRef` / `resolveTheme` (fail-closed; never fall back to `dark`; unknown flavor/swatch may hint)
-- `contrastRatio` (WCAG relative luminance), `polarityFromHex`, `readableInk`, `paletteContrastReport`, `listFamilies`
-
-Pass the card background to `readableInk(fill, background)` for translucent fills. The component can then choose ink against the rendered surface in both color schemes.
-
-Resolved `ThemePalette` tokens: `bg`, `card`, `text`, `muted`, `accent`, `border`, `font`. `font` is always `Geist`.
-
-## Forbidden
-
-- Do not import `takumi-js` / `@takumi-rs/*` / `yaml`
-- Do not parse yaml or own Action/config schema
-- Plugins, bits, and widgets MUST NOT copy flavor hex or define local `DARK_*` palettes / per-widget token types
-- Linguist language colors stay out of the 7 tokens
-- CSS variables are not the color SSOT
+From repo root: `pnpm exec vitest run packages/themes`.

@@ -220,8 +220,8 @@ touches public API:
 5. Tell the user to run `just generate-action` and `just generate-docs`.
    `just generate-docs` refreshes `playground-fields.json` only. It does not
    rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. After mutating success,
-   update `packages/plugins/AGENTS.md` when the widget list changed
-   ([docs-closeout](../../../references/docs-closeout.md)).
+   inspect `packages/plugins/AGENTS.md` and edit only changed local guidance
+   or owned facts ([docs-closeout](../../../references/docs-closeout.md)).
 6. `just generate-action --check` must reject flattened
    `plugin_<plugin>_<widget>_<option>` inputs. CI also runs
    `just generate-docs --check`.

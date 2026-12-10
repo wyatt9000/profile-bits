@@ -1,34 +1,23 @@
 # @profile-bits/docs
 
-Fumadocs + shadcn playground (`/playground/{plugin}` and `[widget]`). `/generate/catalog` derives its packs and widgets from the core registry. `/generate/showcase` presents fixture-backed project, article, and activity cards. The playground emits thin Action YAML, `.github/profile-bits.yml`, and README Markdown for the user to apply. `/playground` redirects to `/playground/github`.
+The playground previews widgets and exports thin Action YAML, `.github/profile-bits.yml`, and README Markdown for users to apply. `/playground` redirects to `/playground/github`.
 
 ## Preview
 
 - `POST /api/preview` is a **docs layout/time-axis preview**, not a stable embed API. `GET /api/preview` is 405. Do not cache or document it as an embed.
-- Dual pane: WASM layout + README mode (`renderSvg` / `renderAnimation` bytes).
-- Default preview is **non-empty fixtures** (octocat including `repo` from `repos[0]`, WakaTime `last_7_days`, Atom feed via `rss-fixtures.ts`, `chipFixture` / json sample). **No App token → fixtures, zero outbound GitHub.** Never unauthenticated REST. Never log visitor tokens (sessionStorage only). POST body and permalinks omit token fields.
-- Optional live (server-side only): GitHub App token (`GITHUB_APP` / `GITHUB_APP_TOKEN`); WakaTime preview env; rss/http SSRF for a visitor https URL; HTML scrape through the same SSRF gates. Never unauthenticated WakaTime. Never visitor tokens in POST or permalinks.
-- Playground **wakatime** is `/playground/wakatime` (`coding`). Fixtures `last_7_days` unless a server WakaTime preview token is set.
-- Playground **rss** is `/playground/rss` (`feed`). Wrap rss fixture XML via `rss-fixtures.ts` (`parseRssXml(loadFixture(...))`; not a second static JSON pack). Live feed only for a typed https URL through the SSRF client. Do not add `feed` to github widget ids.
-- Playground **http** is a first-class pack in the shared PlaygroundShell (`json` and `chips` tuners; keep `/playground/http`). Fixtures remain the no-network default (`chipFixture` / committed json sample). Live vendor fetch uses the http origin allowlist / SSRF path only. Do not proxy arbitrary vendor images or embed live `shieldcn.dev` / `img.shields.io` URLs in the README rail.
-- `PREVIEW_PLUGIN_IDS`, `PREVIEW_WIDGET_IDS`, and pack-scoped widget validation follow registered core IDs. The default GitHub pack preview shows demo, stats, and languages. Explicit selection can include the other registered GitHub widgets. Empty repo card copy is “No repo data”, distinct from chips “No data”.
-- Keep `github_token`, `wakatime_token`, `http_token_env`, and `http_token` in `PREVIEW_TOKEN_QUERY_KEYS` so permalinks cannot round-trip secrets.
-- Playground is not a Camo/sanitize oracle.
+- Default to non-empty fixtures. No GitHub App token means no outbound GitHub; never run unauthenticated GitHub or WakaTime. Parse the shared RSS XML fixture, not a second JSON snapshot. GitHub preview defaults to `demo`, `stats`, and `languages`, unlike the Action.
+- Optional live fetches run server-side only. Use existing credentials and SSRF/origin gates for user-entered HTTPS URLs, vendor presets, and HTML. Don't proxy arbitrary vendor images or embed live badge URLs in README output.
+- Visitor tokens stay in session storage only, never in POST bodies, permalinks, or logs. Preserve `PREVIEW_TOKEN_QUERY_KEYS`. Preview output is not proof of GitHub/Camo sanitization.
+- Use registered, pack-scoped IDs from [`src/preview/preview-registry.ts`](src/preview/preview-registry.ts). Use the shared theme and fixture flow for `/playground/http` too.
+- `ImageResponse` (`takumi-js/response`) is allowed here for still previews only. Return encoded motion from `renderAnimation`.
 
-`ImageResponse` (`takumi-js/response`) is allowed here for still frames; animation preview uses `renderAnimation` and returns the file.
+## Generator library
 
-## Catalog / library
+- Derive the catalog and `bitsUsed` from live registration. Use local fixtures, text alternatives, and configure links in the showcase. Bits and themes use live exports.
+- Reuse the shared family picker and mixer. Keep the named/custom permalink contract in [`src/preview/permalink.ts`](src/preview/permalink.ts); warn on contrast without blocking. `POST /api/preview` is still not an embed API. Unknown custom refs return 400.
+- Treat CLI reminders as advisory; they do not authorize upgrades.
 
-- `/generate/catalog` lists registered pack and widget routes. Pack pages show each pack's `bitsUsed`. `/generate/showcase` uses only local fixtures and supplies text alternatives and links to configure each card.
-- `/generate/bits` shows rendered samples from the exported inventory. `/generate/themes` lists `NAMED_THEME_IDS` via `listFamilies`.
-
-## Theme chrome
-
-- Shared GlobalBar family picker + mixer on `/generate/*` and `/playground/*`.
-- Permalink: named `theme=<id>`; custom `theme=custom` plus `cbg`/`ccard`/`ctext`/`cmuted`/`caccent`/`cborder`/`cpair`.
-- Contrast warnings are warn-only (do not block render or mix).
-- `POST /api/preview` is still not an embed API. Unknown custom refs return 400.
-- `/playground/http` MUST consume the shared theme, not a private `light`|`dark` list.
+From repo root: `pnpm exec vitest run apps/docs/src/honesty.test.ts apps/docs/app/api/preview/route.spec.ts`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

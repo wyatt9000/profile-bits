@@ -14,7 +14,7 @@ Use these exactly:
 
 - **Generated:** `action.yml`, `playground-fields.json`. Never hand-edit. Instruct
   `just generate-action` / `just generate-docs` when recipes exist.
-- **Handwritten:** nested package `AGENTS.md`, this plugin’s skill honesty copy,
+- **Handwritten:** nested package `AGENTS.md` for guidance and facts it owns;
   consumer relative README embeds.
 - **docsPath:** `"{{DOCS_PATH}}"` on **new** packs only. Do not rewrite a live
   inventoried `docsPath`.
@@ -31,13 +31,16 @@ Use these exactly:
 | `author-bit` | `packages/bits/AGENTS.md` if frozen-11 / Chip facts changed | none | `DESIGN.md`, `apps/docs/**`, 12th bit without OpenSpec |
 | `author-palette` | `packages/themes/AGENTS.md` if catalog rules changed | none | new id without OpenSpec; Theme bit |
 | `author-integration` | `packages/integrations/AGENTS.md` | generate-action / generate-docs if thin inputs or playground fields changed | widgets, packs, silent `FIRST_PARTY_*` |
-| `author-widget` | `packages/plugins/AGENTS.md` widget list; pack-level `bitsUsed` | same instruct; do not rewrite inventoried `docsPath` | copy into `apps/docs/**` or `/generate/widgets` |
-| `author-plugin` | `packages/plugins/AGENTS.md` pack list | instruct; `docsPath: "{{DOCS_PATH}}"` on new packs | second pack for an existing id |
-| `render` | relative README embeds; this skill’s catalog-honesty paragraph | none | `packages/**`, gist-as-CDN, POST `/api/preview` as an embed API |
+| `author-widget` | inspect owned `packages/plugins/AGENTS.md`; change local guidance only when needed | same instruct; do not rewrite inventoried `docsPath` | copy into `apps/docs/**` or `/generate/widgets` |
+| `author-plugin` | inspect owned `packages/plugins/AGENTS.md`; change local guidance only when needed | instruct; `docsPath: "{{DOCS_PATH}}"` on new packs | second pack for an existing id |
+| `render` | relative README embeds | none | `packages/**`, gist-as-CDN, POST `/api/preview` as an embed API |
 
 ## After mutating success
 
-1. Update the handwritten file in the matrix when its facts changed.
+1. Update the handwritten file in the matrix when its guidance or owned facts
+   change. Do not copy pack, widget, or bit inventories into the plugin
+   instructions: membership and `bitsUsed` changes alone do not require an
+   instruction edit. Keep the bit-specific closeout above.
 2. Tell the author to run `just generate-action` and `just generate-docs` when
    those recipes exist. State that generate-docs is the playground-fields
    snapshot only.

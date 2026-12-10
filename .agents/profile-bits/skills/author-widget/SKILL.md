@@ -109,7 +109,7 @@ catalog after empty args is ruled out.
 8. Templates MUST NOT contain `../`. Dest is repo-root `packages/plugins/src/<pack>/widgets/<id>/`. Refuse dest `../` and `/generate/widgets`.
 9. Write modes (`add`, `option`, `animation`, `mdx`, `stylesheet`, `families`) without a pack id **and** a widget id → **stop**. Do not invent dest. Animation on a named one-widget pack uses the sole live widget id; do not invent a new card.
 10. New card + new API → `author-integration` first. Shared `Theme` / `Chip` → `author-bit`. yaml `theme` / named palette → `author-palette`. Refuse MCP / `mcp.json`.
-11. After mutating success, load docs-closeout and update `packages/plugins/AGENTS.md` when the widget list changed. `just generate-docs` refreshes playground-fields.json only. Never copy into `apps/docs/**`.
+11. After mutating success, apply docs-closeout; inspect `packages/plugins/AGENTS.md` and edit only if its local guidance or owned facts changed. `just generate-docs` refreshes playground-fields.json only. Never copy into `apps/docs/**`.
 
 ## Before generating
 
@@ -202,9 +202,9 @@ just generate-docs
 
 `just generate-docs` refreshes `playground-fields.json` only. It does not
 rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. After mutating success, load
-[docs-closeout](../../references/docs-closeout.md) and update
-`packages/plugins/AGENTS.md` when the widget list or pack-level `bitsUsed`
-changed.
+[docs-closeout](../../references/docs-closeout.md) and inspect
+`packages/plugins/AGENTS.md`; changes only to membership or `bitsUsed` do not
+require an instruction edit.
 
 CI uses `just generate-action --check` and `just generate-docs --check`.
 `generate-action --check` **must** fail if a flattened
