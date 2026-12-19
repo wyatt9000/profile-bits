@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 
 DOCS = Path(__file__).resolve().parents[1] / "apps" / "docs"
 PRIORITY = {
-    "/": "Turn data into images you can reuse.",
+    "/": "Turn GitHub stats or your own data into images for READMEs and slides.",
     "/docs": "Profile Bits handbook",
     "/docs/configuration": "Configuration and export",
     "/docs/generator": "Render a card",
@@ -238,6 +238,8 @@ def check(base, origin, preview):
                 "/generate/github?dashboard=portfolio",
                 "/generate/http/json?dashboard=metric",
             } <= doc.links, (path, "Missing dashboard starting points")
+        if path == "/":
+            assert "/generate/github/stats" in doc.links, (path, "Missing sample card link")
         if path == "/generate/catalog":
             assert {"/generate/github/stats", "/generate/showcase"} <= doc.links
         if path == "/generate/github/stats":
