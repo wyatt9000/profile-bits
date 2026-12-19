@@ -30,8 +30,8 @@ plugins:
     expect(chips?.types).toEqual(["npm", "stars"]);
     expect(chips?.package).toBe("react");
     expect(chips?.repo).toBe("vercel/next.js");
-    if (chips == null) {
-      throw new Error("expected parsed chips options");
+    if (chips?.repo === undefined || chips.package === undefined) {
+      throw new Error("expected parsed chips repo and package");
     }
 
     const npmUrl = expandChipsRequest({

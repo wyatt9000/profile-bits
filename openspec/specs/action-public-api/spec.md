@@ -115,19 +115,19 @@ The Action engine MUST set `files`, `did_commit`, and `skipped`. The Action MUST
 - **THEN** `did_commit` MUST be false and the Action MUST NOT commit, open a pull request, or update a gist
 
 ### Requirement: output_action modes
-`output_action` MUST be one of `none` \| `commit` \| `pull-request` \| `gist` (default `commit`).
 
-- `none`: render only; MUST NOT commit, open a pull request, or update a gist.
-- `commit`: commit widget files.
-- `pull-request`: open a pull request with widget files.
-- `gist`: publish via gist. `gist` MUST require yaml or override `format: svg` **and** `canGist`. Non-svg gist MUST fail with a clear error. `output_action: gist` without `canGist` MUST fail the run.
+The CLI MUST default to none and the Action to commit. Commit and pull-request delivery MUST preserve README and existing ownership checks. Gist delivery MUST require SVG, a capable credential and an explicit update ID. Dry runs MUST render locally with no publication or write capability requirement. No implicit Gist creation is permitted.
+
+#### Scenario: Blank update ID
+- **WHEN** the requested Gist ID is missing or whitespace
+- **THEN** the run cannot create a Gist and a publishing run fails before any write
 
 #### Scenario: gist requires svg and canGist
-- **WHEN** `output_action` is `gist` and format is `svg` and `canGist` is true
-- **THEN** the Action MUST publish the SVG widget files via gist (update `committer_gist` when that id is set)
+- **WHEN** `output_action` is `gist` and format is `svg` and `canGist` is true with a valid ID outside dry run
+- **THEN** the Action MUST publish the SVG widget files via gist by updating only `committer_gist`
 
 #### Scenario: gist without canGist fails the run
-- **WHEN** `output_action` is `gist` and the token cannot create gists (`canGist` is false)
+- **WHEN** `output_action` is `gist` outside dry run and the token cannot update Gists (`canGist` is false)
 - **THEN** the run MUST fail
 
 #### Scenario: gist with non-svg format fails
@@ -203,3 +203,53 @@ The default widget commit message MUST include `[skip ci]`. When `committer_toke
 #### Scenario: Schema keys equal generated action.yml
 - **WHEN** `generate-action --check` runs
 - **THEN** `ActionInputsSchema` keys MUST equal generated thin input names and MUST NOT include flattened `plugin_*_*_*` names
+
+### Requirement: Widget delivery is idempotent and recoverable
+
+Widget publication MUST preflight all destination paths and MUST compare actual bytes for `output_condition: data-changed`. Failed writes MUST leave the previous complete set or a recoverable state. Retrying a publish MAY continue a proven widget-only pending publication and MUST preserve unrelated staged content, local commits and remote history.
+
+#### Scenario: Byte-identical output
+
+- **WHEN** the selected destination already contains the requested bytes
+- **THEN** `data-changed` MUST NOT create a commit or update the destination
+
+#### Scenario: A second file fails to publish
+
+- **WHEN** a write in a light/dark set fails after the first file is replaced
+- **THEN** the writer MUST restore the previous files or report a recoverable incomplete generation
+
+#### Scenario: Remote rejects a push transiently
+
+- **WHEN** the next run can prove that the pending local commit contains only its generated widget files
+- **THEN** the publisher MAY retry against the verified remote tip and MUST never force unrelated history onto that remote
+
+#### Scenario: A first push to a new branch fails
+
+- **WHEN** a local generated commit has the requested files and its parent is a currently verified remote branch tip
+- **THEN** the publisher MAY retry the first push without creating a second commit, subject to confirming that the destination is still absent
+
+#### Scenario: The selected remote ref changes during publication
+
+- **WHEN** the remote destination is created, advanced, rewound, or deleted after preflight and before the push
+- **THEN** the publisher MUST leave the remote at its new state and report the failed push
+
+#### Scenario: A generated Git path already has local edits
+
+- **WHEN** a staged or working copy of a targeted path differs from both the checked-out commit and the requested generated content
+- **THEN** the publisher MUST stop before replacing those bytes or staging any generated files
+
+#### Scenario: A generated Git path has a local executable mode change
+
+- **WHEN** Git reports an uncommitted executable mode change on a targeted output
+- **THEN** the publisher MUST stop before staging or replacing that file
+
+#### Scenario: A run is canceled during destination preflight
+
+- **WHEN** cancellation arrives during Git or Gist read-only remote work and the destination mutation has not started
+- **THEN** the publisher MUST skip that mutation
+- **AND** it MAY finish an already started local or remote delivery transaction
+
+#### Scenario: Pull request creation reports a possible duplicate
+
+- **WHEN** the hosting API returns a validation response that may indicate an open pull request already exists
+- **THEN** the publisher MUST accept success only after confirming the matching head and base within the request deadline and response limit

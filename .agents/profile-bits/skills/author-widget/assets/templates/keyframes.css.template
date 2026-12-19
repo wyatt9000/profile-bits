@@ -1,6 +1,7 @@
 /*
- * CSS @keyframes are authoring input to render() / renderAnimation().
- * They are NOT GitHub SVG runtime.
+ * Authoring snippet only. No widget-local animation.css is discovered.
+ * A caller must supply these rules and apply the animation to a rendered node.
+ * They are not GitHub SVG runtime.
  *
  * Default svg remains a baked still: renderSvg() must not contain <style>,
  * @keyframes, SMIL, or foreignObject.
@@ -10,7 +11,7 @@
  * Card 480×160. Takumi 2.9.2. No Playwright.
  */
 
-@keyframes pb-pulse {
+@keyframes plum-pulse {
   from {
     opacity: 0.55;
   }
@@ -19,7 +20,7 @@
   }
 }
 
-@keyframes pb-bar {
+@keyframes plum-bar {
   from {
     transform: scaleX(0.15);
   }
@@ -28,11 +29,11 @@
   }
 }
 
-.pb-pulse {
-  animation: pb-pulse 1.2s ease-in-out infinite alternate;
+.plum-pulse {
+  animation: plum-pulse 1.2s ease-in-out infinite alternate;
 }
 
-.pb-bar-fill {
+.plum-bar-fill {
   transform-origin: left center;
-  animation: pb-bar 1.6s ease-out infinite alternate;
+  animation: plum-bar 1.6s ease-out infinite alternate;
 }

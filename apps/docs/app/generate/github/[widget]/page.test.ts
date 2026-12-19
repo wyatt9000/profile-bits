@@ -83,7 +83,9 @@ describe("GET /generate/github/[widget]", () => {
       expect(html).toContain('data-slot="generate-widget"');
       expect(html).toContain('data-plugin="github"');
       expect(html).toContain(`data-widget="${widget}"`);
-      expect(html).toContain(`<h2>${widget}</h2>`);
+      expect(html).toContain(
+        `<h2>${widget === "stats" ? "GitHub profile stats card" : widget}</h2>`,
+      );
       expect(html).not.toContain("source-drop");
       expect(html).not.toMatch(/Thin workflow YAML/);
       expect(mocks.notFound).not.toHaveBeenCalled();
@@ -107,6 +109,6 @@ describe("GET /generate/github/[widget]", () => {
     const metadata = await generateMetadata({
       params: Promise.resolve({ widget: "stats" }),
     });
-    expect(metadata.title).toBe("Generate · github · stats");
+    expect(metadata.title).toBe("GitHub Profile Stats Card");
   });
 });

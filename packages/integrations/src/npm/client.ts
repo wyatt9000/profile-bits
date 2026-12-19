@@ -9,6 +9,7 @@
 import { RequestCache, type RestCacheParts } from "../cache.js";
 import { BodyLimitError, readBoundedBytes } from "../transport.js";
 import { npmAuthorizationHeader, npmRequiresAuthorization } from "./auth.js";
+import { normalizeNpmPackageName } from "./package.js";
 import {
   type NpmDump,
   parseNpmDownloads,
@@ -22,7 +23,7 @@ export const NPM_DOWNLOADS_HOST = "api.npmjs.org";
 export const NPM_REGISTRY_HOST = "registry.npmjs.org";
 export const NPM_FAIL_WIDGET_STATUSES = [401, 403, 404, 429] as const;
 
-const NPM_PACKAGE_NAME = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/;
+export { normalizeNpmPackageName };
 
 const NPM_REQUEST_HEADERS: Readonly<Record<string, string>> = {
   Accept: "application/json",
@@ -56,17 +57,6 @@ export function classifyNpmHttp(status: number): "fail_widget" | "render" {
     return "render";
   }
   return "fail_widget";
-}
-
-export function normalizeNpmPackageName(value: string): string | undefined {
-  const name = value.trim();
-  if (name.length < 1 || name.length > 214) {
-    return undefined;
-  }
-  if (!NPM_PACKAGE_NAME.test(name)) {
-    return undefined;
-  }
-  return name;
 }
 
 export function npmDownloadsUrl(packageName: string): string {

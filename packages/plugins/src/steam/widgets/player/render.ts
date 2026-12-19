@@ -17,7 +17,10 @@ type PlayerCardInput = {
 export async function buildPlayerCard(input: PlayerCardInput): Promise<Node> {
   const model = playerViewModel(input.payload);
   const node = await fromJsx(
-    createElement(PlayerWidget, { ...model, theme: input.theme }),
+    createElement(PlayerWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

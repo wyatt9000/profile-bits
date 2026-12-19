@@ -13,7 +13,7 @@ import {
   WakatimeWidgetsConfigSchema,
 } from "@profile-bits/core";
 import { NAMED_THEME_IDS } from "@profile-bits/themes";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET } from "@/app/llms.txt/route";
 import {
   githubWidgetIdsFromSchemas,
@@ -23,6 +23,8 @@ import {
 } from "@/src/llms/llms-txt";
 
 describe("llms.txt stub from schemas", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
   it("lists github widgets from widget option schemas, not a parallel table", () => {
     const fromSchema = githubWidgetIdsFromSchemas();
 
@@ -127,21 +129,47 @@ describe("llms.txt stub from schemas", () => {
     expect(txt).not.toContain("plugin_github_stats_include");
   });
 
-  it("distinguishes Action delivery, local CLI, playground, catalog, gist, and customization", () => {
+  it("distinguishes Action delivery, local CLI, editor modes, catalog, gist, and customization", () => {
     const txt = renderLlmsTxt();
 
-    expect(txt).toContain(
-      "README delivery is the Action (commit widget files)",
-    );
+    expect(txt).toContain("Turn data into images you can reuse.");
+    expect(txt).toContain("published, packaged release before enabling");
+    expect(txt).toContain("Action defaults to `commit`");
+    expect(txt).toContain("Local JSON values stay in the open tab");
+    expect(txt).toContain("dashboard uses still PNG or SVG");
     expect(txt).toContain("`just render`");
     expect(txt).toContain("`profile-bits render`");
     expect(txt).toContain("runs the same engine");
-    expect(txt).toContain("previews card layouts");
+    expect(txt).toContain("Image mode downloads a rendered card or dashboard");
+    expect(txt).toContain("Repository setup exports workflow YAML");
+    expect(txt).toContain("[Repository setup guide](");
     expect(txt).toContain("`/generate/catalog`");
-    expect(txt).toContain("first-party visual gallery");
+    expect(txt).toContain("lists registered packs and widgets");
     expect(txt).toContain("optional `output_action`");
     expect(txt).toContain("Configure first-party widgets in repository YAML");
   });
+
+  it.each([
+    [undefined, undefined, ""],
+    ["https://profile-bits.example", undefined, "https://profile-bits.example"],
+    ["https://profile-bits.example", "1", ""],
+  ])(
+    "links to dashboard starters with origin %s and preview exclusion %s",
+    (origin, noindex, prefix) => {
+      vi.stubEnv("PROFILE_BITS_DOCS_ORIGIN", origin);
+      vi.stubEnv("PROFILE_BITS_DOCS_NOINDEX", noindex);
+      const txt = renderLlmsTxt();
+      expect(txt).toContain(
+        `[Repository setup guide](${prefix}/docs/playground)`,
+      );
+      expect(txt).toContain(
+        `[Portfolio dashboard](${prefix}/generate/github?dashboard=portfolio)`,
+      );
+      expect(txt).toContain(
+        `[Local JSON metric](${prefix}/generate/http/json?dashboard=metric)`,
+      );
+    },
+  );
 
   it("is a stub, not a full widget option schema dump", () => {
     const txt = renderLlmsTxt();
@@ -171,8 +199,8 @@ describe("llms.txt stub from schemas", () => {
     );
     expect(txt).toContain("theme.custom");
     expect(txt).toContain("family-grouped picker");
-    expect(txt).toContain(
-      "[Generate](/generate): visual catalog, theme picker, export, and share",
+    expect(txt).toMatch(
+      /\[Playground guide\]\([^)]*\/docs\/generator\) — customize and download a card/,
     );
     expect(txt).toContain("`theme: custom` as an Action input fails");
   });

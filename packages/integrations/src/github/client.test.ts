@@ -11,6 +11,8 @@ import {
   createGithubClient,
   GITHUB_PROBE_URL,
   GithubClientError,
+  type GithubPayloadInput,
+  githubPayloadKey,
   inferGithubTokenClass,
 } from "./client.js";
 import { PINNED_ITEMS_QUERY } from "./extra.js";
@@ -253,6 +255,304 @@ describe("inferGithubTokenClass", () => {
         type: "Bot",
       }),
     ).toBe("github_app_install");
+  });
+});
+
+describe("GitHub snapshots", () => {
+  it("binds A/B/A to the resolved account and shares one frozen snapshot for paired output", async () => {
+    const fetch = mockFetch(async (url, init) => {
+      expect(authorization(init)).toBe(`Bearer ${PAT}`);
+      if (url.pathname === "/user") return jsonResponse(200, octocatUser());
+      if (url.pathname === "/graphql") {
+        const { query, variables } = parseGraphqlBody(init);
+        if (query === CONTRIBUTIONS_QUERY) {
+          expect(variables.login).toBe(OCTOCAT);
+          return jsonResponse(200, contributionsGraphqlBody(0));
+        }
+        return mockGraphqlOk(init);
+      }
+      for (const [user, id] of [
+        [OCTOCAT, 1],
+        [HUBOT, 2],
+      ] as const) {
+        if (url.pathname === `/users/${user}`) {
+          return jsonResponse(200, { login: user, id, followers: id - 1 });
+        }
+        if (url.pathname === `/users/${user}/repos`) {
+          return jsonResponse(200, [
+            { ...repo(id), full_name: `${user}/main` },
+            { ...repo(id + 2), full_name: `${user}/fork`, fork: true },
+          ]);
+        }
+      }
+      throw new Error(`unexpected request ${url.pathname}`);
+    });
+    const client = createGithubClient({
+      token: PAT,
+      configuredUser: OCTOCAT,
+      fetch,
+    });
+    const request: GithubPayloadInput = {
+      ...payloadInput(),
+      resources: ["contributions", "languages"],
+    };
+    const first = client.loadPayload(request);
+    const pair = client.fetchPayload({
+      ...request,
+      widget: "languages",
+      resources: ["languages", "contributions", "languages"],
+    });
+    // Mutating the caller's next selection cannot retarget work already queued.
+    request.user = HUBOT;
+    const [a, twin] = await Promise.all([first, pair]);
+    expect(twin).toBe(a);
+    expect(a.user).toMatchObject({ login: OCTOCAT, followers: 0 });
+    expect(a.user).not.toHaveProperty("following");
+    expect(a.contributions).toBe(0);
+    expect(a.repositoryIds).toEqual(["R_1"]);
+    expect(Object.isFrozen(a)).toBe(true);
+    expect(Object.isFrozen(a.user)).toBe(true);
+    expect(Object.isFrozen(a.repositories[0])).toBe(true);
+    expect(Object.isFrozen(a.calendar?.weeks)).toBe(true);
+    expect(Reflect.set(a.user, "login", HUBOT)).toBe(false);
+    const b = await client.loadPayload(request);
+    expect(b.user).toMatchObject({ login: HUBOT, followers: 1 });
+    expect(b.repositoryIds).toEqual(["R_2"]);
+    expect(b).not.toHaveProperty("contributions");
+    expect(b).not.toHaveProperty("calendar");
+    expect(client.capabilities.canContributions).toBe(false);
+    const again = await client.loadPayload({ ...request, user: " Octocat " });
+    expect(again).toBe(a);
+    expect(client.capabilities.canContributions).toBe(true);
+    const paths = fetch.mock.calls.map(([url]) => url.pathname);
+    expect(paths.filter((path) => path === "/user")).toHaveLength(1);
+    for (const user of [OCTOCAT, HUBOT]) {
+      expect(paths.filter((path) => path === `/users/${user}`)).toHaveLength(1);
+      expect(
+        paths.filter((path) => path === `/users/${user}/repos`),
+      ).toHaveLength(1);
+    }
+    expect(graphqlCalls(fetch.mock.calls)).toHaveLength(3);
+    const forks = await client.loadPayload({
+      ...request,
+      user: OCTOCAT,
+      includeForks: true,
+      resources: [],
+    });
+    expect(forks.repositoryIds).toEqual(["R_1", "R_3"]);
+    expect(forks.languages).toEqual([]);
+    expect(forks).not.toHaveProperty("contributions");
+    expect(fetch).toHaveBeenCalledTimes(paths.length);
+  });
+
+  it("separates credentials even when users, endpoint, demand and transport cache coincide", async () => {
+    const cache = new GithubRequestCache();
+    const fetch = mockFetch(async (url, init) => {
+      if (url.pathname === "/user") return jsonResponse(200, octocatUser());
+      if (url.pathname.endsWith("/repos")) return jsonResponse(200, []);
+      return jsonResponse(200, {
+        ...octocatUser(),
+        followers: authorization(init) === `Bearer ${PAT}` ? 10 : 20,
+      });
+    });
+    const load = (token: string) =>
+      createGithubClient({
+        token,
+        configuredUser: OCTOCAT,
+        cache,
+        fetch,
+      }).loadPayload({ ...payloadInput(), resources: [] });
+    const [a, b] = await Promise.all([load(PAT), load(INSTALLATION)]);
+    expect(a.user.followers).toBe(10);
+    expect(b.user.followers).toBe(20);
+    expect(fetch).toHaveBeenCalledTimes(6);
+    expect(JSON.stringify([a, b, cache])).not.toContain(PAT);
+  });
+
+  it("checks private visibility again for a cached repository under another account", async () => {
+    const fetch = mockFetch(async (url) =>
+      jsonResponse(
+        200,
+        url.pathname === "/user"
+          ? octocatUser()
+          : { ...githubRepositoryJson(), private: true },
+      ),
+    );
+    const client = createGithubClient({
+      token: PAT,
+      configuredUser: OCTOCAT,
+      fetch,
+    });
+    const request = payloadInput({
+      widget: "repo",
+      repo: "octocat/Hello-World",
+    });
+    const first = await client.loadPayload(request);
+    expect(first.repository?.name).toBe("Hello-World");
+    await expect(
+      client.loadPayload({ ...request, user: HUBOT }),
+    ).rejects.toMatchObject({
+      status: 404,
+      outcome: "fail_widget",
+    });
+    await expect(client.loadPayload(request)).resolves.toBe(first);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("keys only equivalent requests together", () => {
+    const crawl = { ...payloadInput(), resources: [] };
+    for (const change of [
+      { user: HUBOT },
+      { includeForks: true },
+      { includePrivate: true },
+      { includeArchived: true },
+    ]) {
+      expect(githubPayloadKey(crawl)).not.toBe(
+        githubPayloadKey({ ...crawl, ...change }),
+      );
+    }
+    expect(githubPayloadKey(crawl)).not.toBe(githubPayloadKey(payloadInput()));
+    const repo = payloadInput({ widget: "repo", repo: "team/alpha" });
+    expect(githubPayloadKey(repo)).not.toBe(
+      githubPayloadKey({ ...repo, repo: "team/beta" }),
+    );
+    expect(githubPayloadKey(repo)).toBe(
+      githubPayloadKey({ ...repo, repo: "Team/Alpha" }),
+    );
+  });
+
+  it.each([0, 1])(
+    "cancels payload waiter %i without aborting its peer",
+    async (index) => {
+      const pending = Promise.withResolvers<Response>();
+      const fetch = mockFetch(async (url) => {
+        if (url.pathname === "/user") return jsonResponse(200, octocatUser());
+        if (url.pathname.endsWith("/repos")) return jsonResponse(200, []);
+        return pending.promise;
+      });
+      const client = createGithubClient({
+        token: PAT,
+        configuredUser: OCTOCAT,
+        fetch,
+      });
+      const waiters = [new AbortController(), new AbortController()];
+      const results = waiters.map(({ signal }) =>
+        client.loadPayload({ ...payloadInput(), resources: [], signal }),
+      );
+      try {
+        await setImmediate();
+        expect(fetch).toHaveBeenCalledTimes(2);
+        const reason = new Error("selection changed");
+        waiters[index]?.abort(reason);
+        await expect(results[index]).rejects.toBe(reason);
+        expect(fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+        pending.resolve(jsonResponse(200, octocatUser()));
+        const sibling = await results[1 - index];
+        expect(sibling?.user.login).toBe(OCTOCAT);
+        await expect(
+          client.loadPayload({ ...payloadInput(), resources: [] }),
+        ).resolves.toBe(sibling);
+        expect(fetch).toHaveBeenCalledTimes(3);
+      } finally {
+        pending.resolve(jsonResponse(200, octocatUser()));
+        await Promise.allSettled(results);
+      }
+    },
+  );
+
+  it("cancels the final waiter and keeps a late response out of a fresh snapshot", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const fetch = mockFetch(async (url) => {
+      if (url.pathname === "/user") return jsonResponse(200, octocatUser());
+      if (url.pathname.endsWith("/repos")) return jsonResponse(200, []);
+      return jsonResponse(200, { ...octocatUser(), followers: 0 });
+    });
+    const client = createGithubClient({
+      token: PAT,
+      configuredUser: OCTOCAT,
+      fetch,
+    });
+    const request = { ...payloadInput(), resources: [] };
+    await client.probeCapabilities();
+    fetch.mockReturnValueOnce(pending.promise);
+    const controller = new AbortController();
+    const first = client.loadPayload({ ...request, signal: controller.signal });
+    const second = client.loadPayload({
+      ...request,
+      signal: controller.signal,
+    });
+    try {
+      await setImmediate();
+      controller.abort(new Error("abandoned"));
+      await expect(first).rejects.toThrow("abandoned");
+      await expect(second).rejects.toThrow("abandoned");
+      expect(fetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(true);
+      const retry = client.loadPayload(request);
+      await setImmediate();
+      expect(fetch).toHaveBeenCalledTimes(2);
+      pending.resolve(jsonResponse(200, octocatUser()));
+      const fresh = await retry;
+      expect(fresh.user.followers).toBe(0);
+      expect(fetch).toHaveBeenCalledTimes(4);
+      await expect(client.loadPayload(request)).resolves.toBe(fresh);
+      await expect(
+        client.loadPayload({ ...request, signal: controller.signal }),
+      ).rejects.toThrow("abandoned");
+    } finally {
+      pending.resolve(jsonResponse(200, octocatUser()));
+      await Promise.allSettled([first, second]);
+    }
+  });
+
+  it("keeps failed probes closed across accounts and never grants a write capability", async () => {
+    const fetch = mockFetch(async () => jsonResponse(200, { login: "   " }));
+    const client = createGithubClient({
+      token: PAT,
+      configuredUser: OCTOCAT,
+      fetch,
+    });
+    for (const user of [OCTOCAT, HUBOT, OCTOCAT]) {
+      await expect(
+        client.loadPayload(payloadInput({ user })),
+      ).rejects.toMatchObject({ outcome: "fail_run" });
+    }
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(client.capabilities).toEqual({
+      canPrivate: false,
+      canContributions: false,
+      canGist: false,
+    });
+  });
+
+  it("refuses responses belonging to another account or repository", async () => {
+    const fetch = mockFetch(async (url) =>
+      jsonResponse(
+        200,
+        url.pathname === "/user"
+          ? octocatUser()
+          : url.pathname.startsWith("/repos/")
+            ? githubRepositoryJson()
+            : { ...octocatUser(), login: HUBOT },
+      ),
+    );
+    const client = createGithubClient({
+      token: PAT,
+      configuredUser: OCTOCAT,
+      fetch,
+    });
+    await expect(client.loadPayload(payloadInput())).rejects.toMatchObject({
+      outcome: "fail_run",
+    });
+    await expect(
+      client.loadPayload(
+        payloadInput({ widget: "repo", repo: "different/project" }),
+      ),
+    ).rejects.toMatchObject({ outcome: "fail_run" });
+    expect(fetch.mock.calls.map(([url]) => url.pathname)).toEqual([
+      "/user",
+      "/users/octocat",
+      "/repos/different/project",
+    ]);
   });
 });
 

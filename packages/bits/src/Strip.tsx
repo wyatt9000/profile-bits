@@ -28,6 +28,7 @@ export function Strip({ cells, cellSize = 10, gap = 2, maxCount }: StripProps) {
       : cells.reduce((max, cell) => Math.max(max, finiteCount(cell.count)), 0);
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-row"
       style={{ display: "flex", flexDirection: "row", gap }}
     >

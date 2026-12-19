@@ -32,8 +32,13 @@ import {
 import { createRenderWidgetFromClients } from "./render.js";
 import { createFeedRenderWidget } from "./render-feed.js";
 import { createHttpRenderWidget } from "./render-http.js";
+import { dashboardDelivery, renderPlan } from "./render-plan.js";
 import { composeRenderWidgets } from "./render-widgets.js";
-import { createWriteWidgetFiles } from "./write-files.js";
+import { workflowCommands } from "./workflow-log.js";
+import {
+  createWriteWidgetFiles,
+  recoverInterruptedDashboard,
+} from "./write-files.js";
 
 /** Action job outputs. Engine returns these; main writes `GITHUB_OUTPUT`. */
 export type EngineResult = ActionRunOutputs;
@@ -75,14 +80,23 @@ export async function runMain(
   );
   const raw = options.inputs ?? readInputsFromEnv(env);
   const loaded = loadConfig(raw, { cwd, fs: options.fs });
+  const plan = renderPlan(loaded.config, loaded.inputs);
+  if (plan.dashboard) {
+    // Restore an interrupted replacement even when this render later fails.
+    await recoverInterruptedDashboard(
+      cwd,
+      dashboardDelivery(plan.dashboard, loaded.config.output_dir, signal),
+    );
+  }
   const token = httpTokenFromEnv(env, loaded.inputs.http_token_env);
   const providerCredentials = resolveProviderCredentials(
     loaded.inputs,
-    loaded.config.plugins,
+    plan.credentials,
     env,
   );
+  const annotations = env.GITHUB_ACTIONS === "true";
   const logger = createDefaultRunLogSink({
-    workflowCommands: env.GITHUB_ACTIONS === "true",
+    workflowCommands: annotations,
     secrets: [
       loaded.inputs.github_token,
       loaded.inputs.committer_token,
@@ -104,6 +118,7 @@ export async function runMain(
   const rssClient = createRssClient({ logger, signal });
   const clients = createActionClients(loaded, {
     ...(options.clientFactories ?? {}),
+    plan,
     logger,
     providerCredentials,
     signal,
@@ -120,7 +135,7 @@ export async function runMain(
     canGist: publishing.canGist,
   };
   const output = outputPortsFor(loaded, { cwd, env }, publishing);
-  const engine = await runEngine(loaded, {
+  const engine = await workflowCommands.run(annotations, runEngine, loaded, {
     renderWidget: composeRenderWidgets({
       json: createHttpRenderWidget({ client }),
       feed: createFeedRenderWidget({ client: rssClient }),
@@ -131,18 +146,16 @@ export async function runMain(
           options.httpLookup === undefined,
       ),
     }),
-    probeCapabilities: async () => {
+    probeCapabilities: async ({ inputs }) => {
       if (github === undefined) {
         return publicCapabilities;
       }
       try {
-        const dataCapabilities = await github.probeCapabilities(
-          loaded.inputs.user,
-        );
+        const dataCapabilities = await github.probeCapabilities(inputs.user);
         return { ...dataCapabilities, canGist: publishing.canGist };
       } catch (error) {
         // The per-widget loader reads the same failed probe and classifies it.
-        if (error instanceof GithubClientError) {
+        if (!plan.dashboard && error instanceof GithubClientError) {
           return publicCapabilities;
         }
         throw error;

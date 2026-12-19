@@ -1,4 +1,9 @@
-import type { PluginIdentity } from "@profile-bits/core";
+import {
+  type IntegrationId,
+  type PluginIdentity,
+  type WidgetId,
+  WIDGET_INTEGRATIONS,
+} from "@profile-bits/core";
 
 /**
  * Pack registry for {{PLUGIN_ID}}.
@@ -16,15 +21,11 @@ import type { PluginIdentity } from "@profile-bits/core";
  * docsPath is "{{DOCS_PATH}}" — do not hardcode /generate/<id>/.
  */
 
-export const WIDGET_INTEGRATIONS = {
-  {{WIDGET_INTEGRATION_ENTRIES}}
-} as const;
-
 export function deriveIntegrationUnion(
-  widgetIntegrations: Readonly<Record<string, readonly string[]>>,
-  widgetIds:          readonly string[],
-): string[] {
-  const union = new Set<string>();
+  widgetIntegrations: Readonly<Partial<Record<WidgetId, readonly IntegrationId[]>>>,
+  widgetIds: readonly WidgetId[],
+): IntegrationId[] {
+  const union = new Set<IntegrationId>();
   for (const widgetId of widgetIds) {
     const ids = widgetIntegrations[widgetId];
     if (ids === undefined) {
@@ -44,13 +45,9 @@ export function deriveIntegrationUnion(
   return [...union].sort();
 }
 
-const widgets = [
-  {{WIDGET_IDS}}
-] as const;
+const widgets = [{{WIDGET_IDS}}] satisfies WidgetId[];
 
-const defaultWidgets = [
-  {{DEFAULT_WIDGET_IDS}}
-] as const;
+const defaultWidgets = [{{DEFAULT_WIDGET_IDS}}] satisfies (typeof widgets)[number][];
 
 /** Pack-level union. author-widget adds names this pack's templates import. Not yaml. Not a widget entry. */
 export const {{PLUGIN_ID_UPPER}}_BITS_USED = [

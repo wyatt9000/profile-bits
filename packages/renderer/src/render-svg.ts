@@ -5,6 +5,7 @@ import {
   type RenderAssetOptions,
   takumiRenderAssets,
 } from "./render-images.js";
+import { describeSvg } from "./svg-description.js";
 import { assertTakumiSvg, withTakumi } from "./takumi-wrap.js";
 
 /** Baked still SVG at 480×160 (outlined glyphs/geometry, no CSS/SMIL runtime). */
@@ -15,11 +16,12 @@ export async function renderSvg(
   return withTakumi(async () => {
     assertTakumiTree(node);
     const renderer = await getRenderer();
-    const svg = await renderer.renderSvg(node, {
+    const baked = await renderer.renderSvg(node, {
       width: CARD_WIDTH,
       height: CARD_HEIGHT,
       ...takumiRenderAssets(options),
     });
+    const svg = describeSvg(baked, node);
     assertTakumiSvg(svg);
     return svg;
   });

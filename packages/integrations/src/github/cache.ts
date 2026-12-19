@@ -81,6 +81,20 @@ export class GithubRequestCache {
   }
 }
 
+/** One client, credential and run deadline. Callers can still cancel independently. */
+export function createGithubSnapshotCache<T>() {
+  const entries = new Map<string, CacheEntry>();
+  return (
+    key: string,
+    budget: GithubRequestBudget,
+    load: (work: GithubRequestBudget) => Promise<T>,
+  ) =>
+    coalesce(entries, key, budget, ({ signal }) => {
+      signal.throwIfAborted();
+      return load({ ...budget, signal });
+    });
+}
+
 async function coalesce<T>(
   store: Map<string, CacheEntry>,
   key: string,

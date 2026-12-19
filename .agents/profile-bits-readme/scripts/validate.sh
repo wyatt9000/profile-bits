@@ -8,9 +8,8 @@
 #    exactly {render}; any other id fails.
 # 5. If generate-action exists, run `just generate-action --check` (or `pnpm generate-action --check`).
 #    If generate-docs exists, run `just generate-docs --check` (or `pnpm generate-docs --check`).
-# 6. Fail if any template resolves outside the plugin root (Node fs.realpathSync +
-#    path.relative). Do not content-grep `../` (comments that say “do not use ../”
-#    must not false-fail). Walking up to the repo root at runtime is allowed.
+# 6. Validate checkout discovery: Git projections, marketplaces, eval manifests,
+#    and template containment, before running skills-ref.
 set -euo pipefail
 
 SKILLS_REF_PIN="0.1.5"
@@ -201,66 +200,10 @@ reject_mcp_json() {
   fi
 }
 
-assert_templates_contained() {
-  local plugin_root="$1"
-  local skills_dir="$plugin_root/skills"
-  [[ -d "$skills_dir" ]] || return 0
-
-  PLUGIN_ROOT="$plugin_root" node --input-type=module 3< <(
-    find "$skills_dir" \( -path '*/assets/templates/*' -o -name '*.template' \) -print0 2>/dev/null
-  ) <<'EOF'
-import { readFileSync, realpathSync } from "node:fs";
-import path from "node:path";
-
-const pluginRoot = process.env.PLUGIN_ROOT;
-if (!pluginRoot) {
-  console.error("error: PLUGIN_ROOT is required for template containment");
-  process.exit(1);
-}
-
-let rootReal;
-try {
-  rootReal = realpathSync(pluginRoot);
-} catch (error) {
-  console.error(`error: cannot resolve plugin root ${pluginRoot}: ${error.message}`);
-  process.exit(1);
-}
-
-let raw;
-try {
-  raw = readFileSync(3);
-} catch (error) {
-  console.error(`error: cannot read template path list: ${error.message}`);
-  process.exit(1);
-}
-
-const candidates = raw.toString("utf8").split("\0").filter(Boolean);
-let failed = false;
-
-for (const candidate of candidates) {
-  let resolved;
-  try {
-    resolved = realpathSync(candidate);
-  } catch (error) {
-    console.error(
-      `error: cannot resolve template path ${candidate}: ${error.message}`,
-    );
-    failed = true;
-    continue;
-  }
-  const rel = path.relative(rootReal, resolved);
-  if (rel.startsWith("..") || path.isAbsolute(rel)) {
-    console.error(
-      `error: template path escapes plugin root: ${candidate} -> ${rel}`,
-    );
-    failed = true;
-  }
-}
-
-if (failed) {
-  process.exit(1);
-}
-EOF
+validate_checkout_discovery() {
+  local repo_root
+  repo_root="$(find_repo_root "$PLUGIN_ROOT")" || die "checkout root is required for discovery validation"
+  (cd "$repo_root" && node scripts/validate-authoring-discovery.mjs)
 }
 
 validate_skill_dir() {
@@ -374,9 +317,8 @@ validate_plugin_json \
   "$PLUGIN_ROOT/plugin.json" \
   "$PLUGIN_ROOT/references/plugin.schema.json"
 reject_mcp_json "$PLUGIN_ROOT"
+validate_checkout_discovery
 validate_skills "$PLUGIN_ROOT"
-assert_templates_contained "$PLUGIN_ROOT" \
-  || die "template path escapes plugin root (Agent Plugins containment)"
 run_generate_action_check
 run_generate_docs_check
 

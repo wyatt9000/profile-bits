@@ -30,7 +30,7 @@ export type RestCacheParts = {
   url: string;
   params: Readonly<Record<string, string>>;
   auth: RestCacheAuth;
-  headers?: Readonly<Record<string, string>>;
+  headers?: Readonly<Record<string, string>> | undefined;
 };
 
 export function restCacheKey(parts: RestCacheParts): string {

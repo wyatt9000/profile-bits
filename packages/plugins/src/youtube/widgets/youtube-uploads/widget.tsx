@@ -14,7 +14,7 @@ export function UploadsWidget(
         ) : (
           <Sparkline
             values={props.values}
-            label={props.title === "" ? undefined : props.title}
+            {...(props.title === "" ? {} : { label: props.title })}
           />
         )}
       </Frame>

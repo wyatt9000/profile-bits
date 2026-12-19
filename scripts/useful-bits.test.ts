@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import * as runtimeBits from "../packages/bits/src/index.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const CHANGE = join(ROOT, "openspec/changes/useful-bits");
+const CHANGE = join(ROOT, "openspec/changes/archive/2026-12-18-useful-bits");
 const BITS_SRC = join(ROOT, "packages/bits/src");
 
 const USEFUL = [

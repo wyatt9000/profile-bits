@@ -81,10 +81,10 @@ export type HttpClientErrorCode =
 export class HttpClientError extends Error {
   override readonly name = "HttpClientError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
-  readonly code?: HttpClientErrorCode;
-  readonly host?: string;
-  readonly attempt?: number;
+  readonly status: number | undefined;
+  readonly code: HttpClientErrorCode | undefined;
+  readonly host: string | undefined;
+  readonly attempt: number | undefined;
 
   constructor(
     outcome: SkipFailOutcome,
@@ -92,9 +92,9 @@ export class HttpClientError extends Error {
     status?: number,
     options?: {
       cause?: unknown;
-      code?: HttpClientErrorCode;
-      host?: string;
-      attempt?: number;
+      code?: HttpClientErrorCode | undefined;
+      host?: string | undefined;
+      attempt?: number | undefined;
     },
   ) {
     super(redactSecrets(message), { cause: options?.cause });
@@ -220,13 +220,13 @@ export async function defaultHttpLookup(
 async function loadJson(
   url: string,
   deps: {
-    fetch?: HttpFetch;
+    fetch?: HttpFetch | undefined;
     lookup: HttpLookup;
     sleep: (ms: number) => Promise<void>;
     authorization: string | undefined;
     timeoutMs: number;
-    extraHeaders?: Readonly<Record<string, string>>;
-    logger?: RunLogSink;
+    extraHeaders?: Readonly<Record<string, string>> | undefined;
+    logger?: RunLogSink | undefined;
     chips: boolean;
     signal?: AbortSignal | undefined;
   },
@@ -309,11 +309,11 @@ async function loadJson(
 async function httpGet(
   urlString: string,
   deps: {
-    fetch?: HttpFetch;
+    fetch?: HttpFetch | undefined;
     lookup: HttpLookup;
     authorization: string | undefined;
     timeoutMs: number;
-    extraHeaders?: Readonly<Record<string, string>>;
+    extraHeaders?: Readonly<Record<string, string>> | undefined;
     chips: boolean;
     signal?: AbortSignal | undefined;
   },
@@ -459,7 +459,7 @@ async function raceAbort<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
 async function performGet(
   url: URL,
   options: {
-    fetch?: HttpFetch;
+    fetch?: HttpFetch | undefined;
     addresses: readonly HttpLookupAddress[];
     signal: AbortSignal;
     headers: Record<string, string>;
@@ -603,7 +603,7 @@ function wrapFailWidget(
   error: unknown,
   secret?: string,
   context: {
-    host?: string;
+    host?: string | undefined;
     attempt?: number;
     timeoutMs?: number;
   } = {},

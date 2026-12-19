@@ -9,6 +9,7 @@ import {
   renderCard,
   resolveWidgetTheme,
 } from "@profile-bits/renderer";
+import { restCacheKey } from "../../integrations/src/cache.ts";
 import {
   buildChipsCardFromClient,
   ChipsWidgetError,
@@ -20,6 +21,7 @@ import type {
   WidgetRenderResult,
 } from "./engine.ts";
 import { mapRenderError } from "./map-render-error.ts";
+import { RenderSnapshots } from "./render-snapshots.ts";
 import { logWorkflowWarning } from "./workflow-log.ts";
 
 export class UnhandledHttpWidgetError extends Error {
@@ -33,8 +35,25 @@ export class UnhandledHttpWidgetError extends Error {
 export function createHttpRenderWidget(input: {
   client: HttpClient;
 }): RenderWidget {
-  const { client } = input;
-  return async (request) => renderHttpWidget(client, request);
+  const snapshots = new RenderSnapshots<unknown>();
+  return (request) =>
+    renderHttpWidget(
+      {
+        fetchJson: (demand) => {
+          const key = restCacheKey({
+            method: "GET",
+            url: new URL(demand.url).href,
+            params: {},
+            auth: demand.auth ?? "bearer",
+            headers: demand.headers,
+          });
+          return snapshots.get(key, request.signal, () =>
+            input.client.fetchJson(demand),
+          );
+        },
+      },
+      request,
+    );
 }
 
 async function renderHttpWidget(
@@ -50,6 +69,7 @@ async function renderHttpWidget(
       });
       return await renderHttpCard(request, chips, node);
     } catch (error: unknown) {
+      request.signal?.throwIfAborted();
       const mapped = mapRenderError(error);
       logHttpFailWidget("chips", error);
       return { id: request.id, ...mapped };
@@ -63,12 +83,15 @@ async function renderHttpWidget(
     const node = await buildJsonCardFromClient(client, {
       url: options.url,
       jmespath: options.jmespath,
+      requireMapping: request.instanceId !== undefined,
+      label: request.label,
       timeout_ms: options.timeout_ms,
       ...(options.headers !== undefined ? { headers: options.headers } : {}),
       theme: resolveWidgetTheme(request.theme),
     });
     return await renderHttpCard(request, options, node);
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     const mapped = mapRenderError(error);
     logHttpFailWidget("json", error);
     return { id: request.id, ...mapped };
@@ -85,7 +108,7 @@ async function renderHttpCard(
   const { contents, extension } = await renderCard(
     node,
     request.config.format,
-    { animated },
+    { animated, signal: request.signal },
   );
   return {
     id: request.id,

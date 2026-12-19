@@ -9,6 +9,7 @@ import type {
 } from "../engine.ts";
 import { mapRenderError } from "../map-render-error.ts";
 import type { createActionCardMedia } from "../prepare-media.ts";
+import { RenderSnapshots } from "../render-snapshots.ts";
 import { logWorkflowWarning } from "../workflow-log.ts";
 
 export class UnhandledSteamWidgetError extends Error {
@@ -28,21 +29,15 @@ export function createSteamRenderWidget(input: {
   prepareMedia?: ReturnType<typeof createActionCardMedia> | undefined;
 }): RenderWidget {
   const { client } = input;
-  let pendingUser = "";
-  let pending: Promise<unknown> | undefined;
-  const load = (user: string): Promise<unknown> => {
-    if (pending === undefined || pendingUser !== user) {
-      pendingUser = user;
-      pending = client.fetchDump(user);
-    }
-    return pending;
-  };
+  const snapshots = new RenderSnapshots<unknown>();
+  const load = (user: string, signal?: AbortSignal) =>
+    snapshots.get(user, signal, () => client.fetchDump(user));
   return async (request) =>
     renderSteamWidget(load, request, input.prepareMedia);
 }
 
 async function renderSteamWidget(
-  load: (user: string) => Promise<unknown>,
+  load: (user: string, signal?: AbortSignal) => Promise<unknown>,
   request: WidgetRenderRequest,
   prepareMedia?: ReturnType<typeof createActionCardMedia>,
 ): Promise<WidgetRenderResult> {
@@ -63,7 +58,7 @@ async function renderSteamWidget(
     return { id: request.id, outcome: "fail_widget" };
   }
   try {
-    const payload = await load(user);
+    const payload = await load(user, request.signal);
     const node =
       request.id === "recent"
         ? await buildRecentCard({

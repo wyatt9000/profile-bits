@@ -1,7 +1,7 @@
 ---
 version: alpha
 name: profile-bits
-description: GitHub README widgets as dense GitHub-native stats cards.
+description: Reusable images and dashboards made from GitHub examples, local JSON and connected sources.
 colors:
   bg: "#0d1117"
   card: "#161b22"
@@ -84,234 +84,192 @@ components:
     color: "{colors.border}"
 ---
 
-# profile-bits
+# Profile Bits design handbook
 
-GitHub profile README widgets that read as dense GitHub-native stats cards: Geist, Primer-adjacent neutrals, **480×160**, flat 1px borders, no shadows. Dark is default. Motion is Takumi authoring input, not GitHub SVG runtime. Delivery is the Action committing widget files. The docs playground is codegen plus layout preview, not a public embed API. Gist is an optional `output_action`, not a CDN. `/generate/catalog` is a first-party visual gallery, not a marketplace. Local CLI (`just render` / `packages/cli`) wraps Action `runMain`; CLI default `output_action` is `none`. Customize via yaml plus first-party packs `github` / `wakatime` / `rss` / `http`, not a user plugin loader.
+**One useful signal at a glance.** Profile Bits turns data into images people can reuse. Start with a GitHub example. Let the reader see what changed and the author edit a real file before they learn YAML. Leave the playful details to the plum, the color pair and the shapes in a chart. Keep controls predictable.
 
-## Overview
+[Design principles](#design-principles) · [Foundations](#visual-foundations) · [Card recipes](#card-recipes) · [Workbench](#docs-workbench) · [Configure and deliver](#configure-and-deliver) · [Architecture](#architecture) · [Review checklist](#review-checklist)
 
-A **plugin** is a pack of widgets plus declared integrations (1..N widgets, 0..N integrations). The [runtime pack table](README.md#plugin-map) lists the first-party packs. Widgets consume cached integration payloads, and `@profile-bits/renderer` owns the Takumi boundary. YAML config selects widgets and their options.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/readme-showcase-repo.png">
+  <img src=".github/assets/readme-showcase-repo-light.png" alt="Featured repository octocat/Hello-World: 2,000 stars, 1,400 forks, and 3 open issues." width="480" height="160">
+</picture>
 
-Default canvas is `theme: dark` (`CONFIG_THEME_DEFAULT`). Light is the named pair `light-*`, not a second product.
+*Committed sample artwork, not live statistics. See the [four paired examples](README.md#widgets) and the [gallery guide](examples/profile-gallery.md).*
 
-## Colors
+## Design principles
 
-Tokens are `THEME_TOKENS` in `packages/core/src/types.ts` and palettes in `packages/renderer/src/themes.ts`. Dark (`DARK_THEME`) is unprefixed; light (`LIGHT_THEME`) is `light-*`. `font` is Geist (typography), not a color.
-
-| Token | Dark | Light |
-| --- | --- | --- |
-| `bg` | `#0d1117` | `#ffffff` |
-| `card` | `#161b22` | `#f6f8fa` |
-| `text` | `#e6edf3` | `#1f2328` |
-| `muted` | `#8b949e` | `#59636e` |
-| `accent` | `#58a6ff` | `#0969da` |
-| `border` | `#30363d` | `#d0d7de` |
-
-`Theme` fills `bg` and sets `text` + Geist. Github JSX cards sit on that canvas. `feed` / `json` / `coding` templates fill `card` and set `borderColor`. Compiled CSS vars: `--pb-bg`, `--pb-card`, `--pb-text`, `--pb-muted`, `--pb-accent`, `--pb-border`, `--pb-font`.
-
-`accent` is the only emphasis fill (`Bar`). `muted` is secondary copy and empty states. Do not invent extra hues.
-
-## Typography
-
-Vendored Geist WOFF2 Latin **300–800** in `packages/renderer/fonts/` (`Geist-Light` … `Geist-ExtraBold`). `googleFonts()` is last-resort and forbidden in CI. One shared `Renderer` + `registerFont`. Family name is **Geist**.
-
-Bits defaults (`packages/bits`):
-
-| Role | Size | Weight | Color |
-| --- | --- | --- | --- |
-| `Text` | 14 | 600 | `text` |
-| `Muted` | 12 | 400 | `muted` |
-| `Stat` label | 10 | default | `muted` |
-| `Stat` value | 16 | 700 | `text` |
-| `Chip` | 11 | default | `text` |
-| `Bar` label | 10 | default | `muted` |
-
-Widget overrides stay local (demo title 20/600; json hostname 11/500). Empty copy uses `muted`, never a fake `0`.
-
-## Layout
-
-Card size is `CARD_WIDTH` × `CARD_HEIGHT` = **480×160** (`packages/core/src/types.ts` and `packages/renderer/src/fonts.ts`). Root Takumi node is `width: 100%`, `height: 100%`. Aspect 3:1.
-
-`Frame` is a full-bleed column. `Stack` default gap **6**. `Row` default gap **8**, `align-items: center`. `output_dir` default `profile-bits`. `output_pair: true` writes `filename` plus `filename-dark`.
-
-ICO is the size exception: **240×80** (Takumi ICO u8 cap; same 3:1). Still formats: png, jpeg, webp, ico. SVG is the default baked still. Animation formats: gif, apng, animated webp (`ANIMATION_FPS_DEFAULT` 5, `ANIMATION_DURATION_MS_DEFAULT` 400). APNG file extension is `.png`.
-
-## Elevation & Depth
-
-No shadows. Bits set no `boxShadow`. Depth is a **1px `border`** (Chip) or a 1px `Divider` in `border`. Cards are flat Primer surfaces, not Material elevation.
-
-## Shapes
-
-| Shape | Token | Source |
-| --- | --- | --- |
-| Bar track | radius 3 | `Bar.tsx` |
-| Chip | radius 999 | `Chip.tsx` |
-| Avatar | circle, default size 36 (`borderRadius: size / 2`) | `Avatar.tsx` |
-| Frame / Theme | square full-bleed | no radius |
-
-Do not mix pill chips with a second radius language on the same card.
-
-## Components
-
-`BIT_EXPORTS` is the shared bit inventory. The original set includes `Theme`, `Frame`, `Stack`, `Row`, `Text`, `Muted`, `Stat`, `Bar`, `Chip`, `Avatar`, and `Divider`. The [bits authoring guide](packages/bits/AGENTS.md#additional-card-bits) lists the additional card primitives. Use `div`, `span`, and `img` with `tw`, `style`, or `className` for Takumi layouts.
-
-| Bit | Contract |
+| Aim | What it means in practice |
 | --- | --- |
-| `Theme` | Default `dark`. Fills `bg`, sets Geist + `text`. |
-| `Frame` | 100% × 100% column. |
-| `Stack` | Column, gap 6. |
-| `Row` | Row, gap 8, centered. |
-| `Text` | 14 / 600 / `text`. |
-| `Muted` | 12 / 400 / `muted`. |
-| `Stat` | Label 10 muted; value 16 / 700. `0` and `false` render. |
-| `Bar` | 6px track, radius 3, `border` track, `accent` fill, pct clamped 0–100. |
-| `Chip` | Radius 999, font 11, pad 8×2, 1px `border`, `card` fill. |
-| `Avatar` | Size 36, round. |
-| `Divider` | 1px × 100% `border`. |
+| **Delightful, not distracting** | Make the sample worth a second look: a crisp heatmap, a well-paced editorial card, or a light/dark pair that looks intentional in both modes. Color and motion should help tell the story, not compete with it. |
+| **User-focused and easy to use** | Lead with what the reader came to learn or what the author came to make. Show a useful example early, make the next step obvious, and keep advanced options within reach without putting them in the first-time path. |
+| **Polished, not precious** | Make labels, values, and spacing line up. Give long titles, missing data, and narrow screens the same care as the showcase. A smaller, clearer card beats a busier one. |
+| **Friendly and trustworthy** | Use plain language. Say whether data is sample or live, whether an export is ready, and what to try when it fails. Don’t dress up missing data as a real result or make a routine copy action sound like a celebration. |
 
-Empty copy (exact strings): **No language data** · **No coding data** · **No feed items** · **No data**. Never invent `0` for omitted include keys.
+When goals compete, preserve **meaning first, then legibility at embed size, then consistency, then decoration**. Aim for the kind of delight that makes someone want to put the card on their own profile.
 
-## Do's and Don'ts
+## Visual foundations
 
-- Do treat yaml `.github/profile-bits.yml` as config SSOT (`additionalProperties: false`).
-- Do keep `action.yml` thin. Yaml beats `plugin_github`. No `plugin_<plugin>_<widget>_<option>` inputs.
-- Do render default SVG as a baked still (outlined glyphs). No `<style>`, `@keyframes`, SMIL, or `foreignObject` in default SVG.
-- Do pass CSS `@keyframes` into `render` / `renderAnimation` only — not GitHub SVG runtime.
-- Do fail the job on empty / `""` / whitespace `github_token`. Never unauthenticated GitHub (60/h/IP).
-- Do languages crawl: filter forks/archived **then** cap 500; GraphQL `nodes(ids:)` batches of 100. Never REST `/languages`.
-- Don't put `bits:` in yaml. Don't import `takumi-js` / `@takumi-rs/*` from widgets or the Action.
-- Don't invent first-party plugins beyond `github`, `wakatime`, `rss`, `http`.
-- Don't patch consumer `README.md`. Don't tag `v1` at `main`. `dist/` is gitignored on `main`.
-- Don't document `POST /api/preview` as an embed API. Don't treat gist as a CDN. Don't treat `/generate/catalog` as a plugin marketplace.
+| Surface | Design intent |
+| --- | --- |
+| **Card artwork** | One compact composition on a nominal `480×160` canvas. Use alignment, readable type, and flat fills instead of shadows. |
+| **GitHub README** | Let the image scale within the available width. Keep links and essential context in the surrounding Markdown. The image itself is not a set of controls. |
+| **Docs workbench** | Use the browser UI's own neutral chrome, spacing, and focus styles. The docs home uses a violet accent; the selected widget palette belongs to the artwork, not to the controls around it. |
+
+### Project mark
+
+The **Profile Bits** mark is K10 Folded Prism. Its bent panes use the blue-to-violet gradients in the approved SVG, and its stepped silhouette is recognizable in one ink. Keep the pane separations in small raster exports and give the outer silhouette clear space.
+
+The editable master is [`profile-bits.svg`](apps/docs/public/brand/profile-bits.svg). After editing it, run `pnpm run generate-project-icon` with the repo's pinned Node and pnpm; `pnpm run generate-project-icon --check` verifies the outputs without writing. The reusable transparent PNGs are 16, 32, and 256 px. The docs publish the SVG, a two-frame ICO fallback, and a padded 180×180 Apple touch icon. The [1200×630 Takumi preview](apps/docs/public/brand/social-preview.png) is also suitable for optional manual upload as GitHub repository social art; the site advertises it only with `PROFILE_BITS_DOCS_ORIGIN` set to the verified public origin and preview exclusion disabled.
+
+The proposed Marketplace listing uses the supported Feather `layout` glyph and the named `blue` badge. Keep this branding in the Action generator.
+
+### Colors
+
+The [Primer-derived pair](packages/themes/src/primer.ts) illustrates the roles. [The theme catalog](packages/themes/) owns the hex values; use the resolved palette rather than copying colors into widgets. `dark` is the default widget flavor, not a statement about the reader's GitHub or docs appearance.
+
+| Role | Use | Dark | Light |
+| --- | --- | --- | --- |
+| `bg` | Canvas | `#0d1117` | `#ffffff` |
+| `card` | Secondary surface, such as a chip or inset | `#161b22` | `#f6f8fa` |
+| `text` | Subject, values, and primary copy | `#e6edf3` | `#1f2328` |
+| `muted` | Labels, dates, supporting copy, and empty-state text | `#8b949e` | `#59636e` |
+| `accent` | Focal mark, selected emphasis, or data fill | `#58a6ff` | `#0969da` |
+| `border` | Separators, outlines, and quiet tracks | `#30363d` | `#d0d7de` |
+
+`font` is Geist, not a seventh color. Keep data encodings such as language colors separate from the theme roles. Pair meaningful colors with labels, symbols, values, or a text summary. Use the [palette contrast report](packages/themes/src/contrast-report.ts) to check ink on the surface that will actually be visible, including compositing through translucent fills. For new artwork, aim for **4.5:1 for ordinary text** and **3:1 for essential non-text marks** where applicable. For example, the default `Bar` track uses the quiet `border` role: add a visible percentage when readers need an exact value, and check contrast against adjacent fills if the track is needed to interpret it. Decorative rules have no such job. A custom palette's contrast warning is not a render blocker or a certification. See [WCAG 2.2](https://www.w3.org/TR/WCAG22/) and the [theming contract](openspec/specs/generate-theming/spec.md).
+
+### Typography, spacing, and shape
+
+Use size and weight before using more color. Align labels with their values, keep units attached, and give a primary title or number a clear advantage over metadata. The [renderer](packages/renderer/src/fonts.ts) registers vendored Geist faces at weights 300–800; the [docs layout](apps/docs/app/layout.tsx) loads its own selection from those files. Do not infer comprehensive glyph coverage from the font family name. Check real content, including non-Latin glyphs, before promising support.
+
+Start with a 6 px vertical stack gap and an 8 px row gap. When content doesn't fit, shorten supporting copy or show fewer rows before reducing type. `Theme` and `Frame` are full-bleed primitives with square corners. If the finished file needs an inset, outline, or radius, the widget composition owns it; the docs gallery's framing belongs to the browser and doesn't carry over to downloads. Reserve circles for avatars and pills for chips; don't use shape or shadow as the only cue for importance.
+
+**Check legibility separately from reflow.** At 254 CSS px wide, a 10 px label in a 480 px render scales to about 5.3 CSS px, even if nothing overflows. Test at the intended embed width and at a narrow viewport. Keep the subject, primary value, units, and relevant date readable. Remove secondary rows or decoration first. If essential detail still won't fit, put it in normal-sized README or docs text instead of shrinking the whole card again.
+
+**Read the featured project from top to bottom.** The repository name is the strongest line. The description and topics give it context. A divider separates labeled metrics with their own columns. The inset belongs to the widget. The surrounding page supplies the frame.
+
+### Components
+
+These are the original eleven bit contracts. [Bit sources](packages/bits/src/) own the actual defaults, [the exported inventory](packages/bits/src/bit-names.ts) owns membership, and the docs `/generate/bits` library shows rendered samples. Use `Image` for rectangular covers, `Heatmap` for day intensity, `Board` for chess, and `Grid` for general two-dimensional layout; these are not interchangeable.
+
+| Bit | Default contract |
+| --- | --- |
+| `Theme` | Full-size canvas, `bg` fill, `text` ink, Geist; default flavor `dark`. |
+| `Frame` | Full-size column container; no padding or corner radius of its own. |
+| `Stack` | Column with a 6 px gap. |
+| `Row` | Horizontal row with an 8 px gap and centered cross-axis alignment. |
+| `Text` | 14 px, weight 600, `text`. |
+| `Muted` | 12 px, weight 400, `muted`. |
+| `Stat` | 10 px muted label and 16 px bold value (700). Accepts strings and numbers, including zero. |
+| `Bar` | Optional 10 px muted label; 6 px track with 3 px radius; `border` track and `accent` fill. Percent is clamped to 0–100. |
+| `Chip` | 11 px type, 8 px horizontal and 2 px vertical padding, 1 px themed border, pill radius. Plain chips use `card` and `text`; split chips default the message fill to `accent` and choose readable ink against the fill and backdrop. |
+| `Avatar` | Circular, 36 px by default; radius is half the size. |
+| `Divider` | Full-width, 1 px rule in `border`. |
+
+The frontmatter is a reference snapshot of these defaults, not runtime configuration or a promised interchange format. The `Chip.padding` shorthand lists horizontal then vertical values. For authoring boundaries, see the [bits contract](openspec/specs/bits-contract/spec.md): Takumi-safe primitives, no DOM overlays, no direct provider I/O from bits, and no `bits:` key in consumer YAML.
+
+### The same artwork on different surfaces
+
+![Two sample GitHub projects, 1,462 downloads and 38 builds](apps/docs/public/showcase/portfolio.png)
+
+The [sample slide](examples/slide.html) and [README](README.md) share this 968 × 328 export. The slide uses a plum surround and a mint label. Keep these outside the image so the file also sits comfortably on a white page. The [dark companion](apps/docs/public/showcase/portfolio-dark.png) keeps the same geometry. Use a full-size link and a plain-language summary when the surrounding column is narrow.
+
+| Decision | Editor | Image and template |
+| --- | --- | --- |
+| Hierarchy | Use Geist, a bold page title, 15 px controls and smaller secondary labels. | Start with the subject, then units and dates. Make the metric the strongest number. Keep chart keys next to their values. |
+| Color | Violet `#6942c2` marks selection. Use `#b69afc` on dark backgrounds. Show an outline and text with every state change. | Inherit a shared theme until a card overrides it. Reset to return to the shared pair. Give bars and calendar cells redundant labels or a summary. |
+| Spacing | Keep touch controls at least 40 px high. Wrap long actions into rows and move settings below the art on narrow screens. | A grid unit measures 236 × 160 with an 8 px gutter. A 2 × 1 slot fits a 480 × 160 card exactly. Reading order follows the list even after a move. |
+| Feedback | Keep keyboard focus with the edited card. Use the same move and size commands for touch. Announce edits and offer Undo. | Report overflow with a count. Preserve zero, false and null. Identify the affected card if data is unavailable. Keep other independent downloads usable. |
+| Sharing | Label samples, local input and fetched data. Require a deliberate choice to include a reviewed public address. | A template keeps layout and safe visual settings. Reopen with samples. Keep private mappings in the personal layout only and reconnect the data separately. |
+
+## Card recipes
+
+Use the hierarchy and omission order as design guidance, not as a guarantee that every widget automatically truncates every input. Keep the subject, units, and dates equivalent across light and dark variants. For a dense card, pair a concise image alternative with nearby detail or a meaningful link when the subject alone is not enough. If nearby text already conveys the same information and the image is redundant, use an empty `alt`. See [WAI guidance for complex images](https://www.w3.org/WAI/tutorials/images/complex/).
+
+### Featured project · `github/repo`
+
+- **Lead:** repository identity, then the metrics that tell the reader something useful. Use `Text`, supporting `Muted` copy, and `Chip`/`Stat` for compact metrics.
+- **Omit first:** decorative media, excess topics, or less useful metrics before shortening the identity or losing a metric label. Missing description or topics should not produce placeholder text; an unavailable repository shows “No repo data.”
+- **README equivalent:** name the repository, summarize what the card measures, and link to the repository for detail. The [paired example below](#configure-and-deliver) uses this recipe.
+
+### Latest article · `rss/latest`
+
+- **Lead:** headline. The single-item card uses a 16 px / 600 headline and 12 px / 400 `Time` metadata. Keep the source and item timestamp when supplied; the widget prefers a non-empty `updated` value, then `published_at`. Don't label the result as a publication date if it may be an update. Keep the excerpt secondary.
+- **Omit first:** topics or excess excerpt copy. If a date or excerpt is missing, don't infer one. The empty widget says “No latest item.”
+- **README equivalent:** give the headline and a link to the article. Add source/date if they help someone tell entries apart.
+
+### Contribution activity · `github/contributions`
+
+- **Lead:** the account and contribution summary. Show the current streak with its UTC reference date and give both streaks in days. A dot identifies active heatmap cells without color; the fill still shows relative intensity.
+- **Omit first:** secondary decoration before time context or metric labels. A zero current streak is a result, not the absence of a calendar. The empty state says “No contribution data.”
+- **README equivalent:** give the visible calendar window and distinguish it from the scope of a provider-reported total. If individual days matter, list their dates and counts in normal-sized text or link to an equivalent detail view. The showcase lists active fixture days alongside the artwork.
+
+### Coding activity · `wakatime/coding`
+
+- **Lead:** total duration and the provider's reporting window. Use a short labeled breakdown to explain the total; keep duration units explicit.
+- **Omit first:** lower-priority rows or groupings. Don't invent a window or fill an omitted slice with zeroes. A genuinely empty payload shows “No coding data.”
+- **README equivalent:** give the window and total, plus the leading categories when relevant. Avoid embedding current numbers in fixed alt text if nobody will keep it in sync.
+
+## Docs workbench
+
+Try the four-card board at `/generate/github?dashboard=portfolio` or start with one local field at `/generate/http/json?dashboard=metric`. Paste or open JSON once the reader is ready. The tab reads the field in a worker and draws the image locally. For an automated refresh replace local input with a supported repeatable source. An edited sample does not establish real account data. For the full set choose PNG or baked SVG. Save an editable layout separately.
+
+**Start with the card, then show the setup.** The widget editor offers image and repository modes: inspect or download the artwork in image mode, or open **Repository setup** for the config, workflow, and README snippets. Keep the selected artwork and its options when switching modes. In the paired GIF case, the editor can show still frames for reduced motion without converting the downloaded GIF to a still. The bit library is separate: trying a primitive should not require setting up a repository.
+
+- **Learn:** `/docs` is the guide and configuration reference. **Browse:** `/generate/catalog` lists registered packs and widgets, `/generate/showcase` shows fixture artwork, and `/generate/bits` and `/generate/themes` show components and palettes. This is not a plugin marketplace.
+- **Configure:** Site navigation presents one Playground. The same editor opens in Image mode on `/generate/*` and Repository setup on `/playground/*` by default. The existing `/playground` landing still opens `/playground/github`. Pack and widget routes follow the registry. The shared palette controls edit the card, not the browser chrome.
+- **Preview and export:** the editor starts with **non-empty fixtures** and can export config YAML, workflow YAML, and README Markdown. The layout preview and the baked file are different outputs: the server may return the baked file even if its optional WASM layout fails. Optional live preview is server-controlled and provider-dependent. Keep credentials out of preview bodies, permalinks, and examples. See the [Repository setup guide](apps/docs/content/docs/playground.mdx) and [preview renderer](apps/docs/src/preview/server/render-preview.ts).
+
+`POST /api/preview` serves the workbench; it is **not a stable embed API**. `GET /api/preview` returns `405`. Don't document `POST /api/preview` as an embed API or use a preview as proof of GitHub's HTML or image handling.
+
+**Interaction review.** Distinguish fixture data, pending work, a genuine empty result, and an error. After a failed refresh with the same settings, hide the old preview and download until a retry succeeds. Check keyboard order, visible and unobscured focus, labeled controls, copy/download feedback, and reflow at 320 CSS px. These are review criteria, not a claim of accessibility conformance. Prefer still artwork by default. Reduced-motion behavior in the workbench does not stop an animated file already embedded elsewhere.
+
+**Copy from one place.** README inspection identifies the preview files. Use **Repository files → README Markdown** for the embed, especially for a light/dark pair. In **Latest article** setup, a public HTTPS feed URL completes the repository configuration; when only Latest article is selected, the panel lists both it and the required Feed output before copying. The preview selection stays on Latest article.
+
+## Configure and deliver
+
+1. **Select the card.** The [paired repository example](apps/docs/content/docs/configuration.mdx#configure-packs-and-widgets) is a complete `.github/profile-bits.yml`: `github.widgets.repo` targets `octocat/Hello-World`, uses `filename: project`, and selects `format: svg`, `theme: dark`, `output_pair: true`, and `output_dir: profile-bits`. Use the Playground to try fixture data before running with real credentials. Live values need not match the committed sample.
+2. **Render the files.** The [local CLI](README.md#local-cli) defaults to `output_action: none`: render to disk without publishing. The [Action](action/README.md) defaults to `commit`: deliver widget files, not edits to `README.md`. Keep widget options in strict YAML and reserve the [thin Action inputs](action.yml) for workflow controls, credentials, and supported overrides. Explicitly empty GitHub credentials are errors, not anonymous mode. See the Action reference for other delivery modes and permissions; Gist is optional SVG delivery, not a CDN.
+3. **Embed the output.** Add relative paths yourself. With `output_pair: false`, `profile-bits/project.svg` is the selected flavor (dark in this example). With `output_pair: true`, the unsuffixed file is the **light** member and `profile-bits/project-dark.svg` is **dark**, regardless of the selected member. A paired custom YAML theme needs an explicit opposite-polarity pair; the Action theme override accepts named flavors only.
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./profile-bits/project-dark.svg">
+  <img src="./profile-bits/project.svg" alt="Hello-World repository stats">
+</picture>
+```
+
+The default SVG is a baked still: no `<style>`, CSS `@keyframes`, SMIL, or `foreignObject` in the output. Motion is a render-time choice for compatible widgets and formats, not a behavior to expect from the default SVG. The [output planner](packages/core/src/output-plan.ts) owns naming and nominal dimensions: APNG uses `.png`, and ICO is `240×80` instead of `480×160`.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-  yaml[".github/profile-bits.yml"]
-  thin["thin action.yml"]
-  cli["packages/cli"]
-  engine["packages/action engine"]
-  plugins["packages/plugins"]
-  integ["packages/integrations"]
-  bits["packages/bits"]
-  rend["packages/renderer Takumi"]
-  files["widget files under output_dir"]
-  yaml --> engine
-  thin --> engine
-  cli --> engine
-  engine --> plugins
-  plugins --> integ
-  plugins --> bits
-  bits --> rend
-  plugins --> rend
-  rend --> files
-```
-
-| Package | Owns |
-| --- | --- |
-| `core` | Types, yaml parse, auth policy, thin `action.yml` codegen |
-| `integrations` | `static`, `github`, `wakatime`, `rss`, `http` clients |
-| `plugins` | Packs + widget views (no HTTP) |
-| `bits` | Shared Takumi UI |
-| `renderer` | Only Takumi import site |
-| `action` | Engine + git/gist ports |
-| `cli` | `packages/cli` wraps action `runMain` |
-| `apps/docs` | Fumadocs playground + codegen |
-
-## Catalog
-
-Live catalog is `packages/core/src/types.ts` (`FIRST_PARTY_*`, `WIDGET_INTEGRATIONS`, `INTEGRATION_AUTH`).
-
-| Plugin | Widgets | Integration | Auth |
-| --- | --- | --- | --- |
-| `github` | `demo`, `stats`, `languages`, `repo` | `static` / `github` | none / optional |
-| `wakatime` | `coding` | `wakatime` | required |
-| `rss` | `feed` | `rss` | none |
-| `http` | `json`, `chips` | `http` | optional |
-
-Pack defaults: github on with no widget list → `stats` + `languages` (`demo` and `repo` opt-in). Wakatime on with no widget list → `coding`. `plugins.http: {}` is widget-less; `json` only when `widgets.json` is present (https `url`); `chips` only when `widgets.chips` is present (`preset` + `types`). Rss `feed` requires https `url`.
-
-The [runtime pack table](README.md#plugin-map) describes the 18 registered packs and 43 widgets. `/generate/catalog` derives its list from registered IDs. Pack pages show `bitsUsed`. `/generate/showcase` presents paired fixture cards and readable context. `/generate/bits` shows rendered component samples and `/generate/themes` derives available palettes through `listFamilies`.
-
-### Code vs archived spec vs in-flight
-
-| Layer | What it says |
-| --- | --- |
-| Config and runtime | `FIRST_PARTY_*` enumerates supported YAML. Action resolves the workspace once and dispatches its registered providers. Pack-only sources outside the registry require qualification before registration. |
-| Output | Shared output descriptors name Action, CLI and preview artifacts, including light/dark pairs. Git publication compares destination bytes. |
-| Playground | `/playground/{plugin}` and `[widget]` validate membership using registered pack metadata. `POST /api/preview` is not a stable embed API. |
-| Preview | Fixture-first by default. The server limits request bytes, in-flight work, response bytes and the live GitHub cache. The showcase always uses fixtures. |
-
-Hex palettes SSOT is `packages/themes` (named flavors). Renderer `themes.ts` consumes that catalog; do not copy flavor hex into plugins or bits.
-
-## Pipeline
-
-```mermaid
 flowchart TD
-  parse["parse yaml SSOT"]
-  token["fail_job if github_token empty"]
-  probe["capability probe"]
-  enable["enabledWidgets"]
-  port["renderWidget port"]
-  policy["skip / fail policy"]
-  publish["none / commit / pull-request / gist"]
-  parse --> token --> probe --> enable --> port --> policy --> publish
+  cfg[Strict YAML and global overrides] --> run[Action engine or local CLI]
+  run --> data[Integration payloads]
+  data --> view[Widget views and shared bits]
+  view --> render[Takumi renderer]
+  render --> files[Planned widget files]
+  preview[Docs fixture or allowed live payloads] --> view
+  render --> proof[Docs layout and file previews]
 ```
 
-`output_action`: `none` \| `commit` \| `pull-request` \| `gist`. Gist is SVG-only and requires `canGist`. `dry_run` and `none` never commit, open a PR, or update a gist. Action writes widget files only — it does **not** patch `README.md`. Default format `svg`. `ImageResponse` is docs-only (`takumi-js/response` on the playground route).
+The Action and CLI share the engine: resolve config, select widgets from registered packs, load their integration payloads, turn those payloads into views, and render and deliver the selected files. A plugin is a pack of widgets and declared integrations, not a widget or an API. Widgets compose bits and do not fetch provider data themselves. The docs reuse widget and rendering paths for previews; they do not publish Action outputs or modify a consumer repository.
 
-## Config vs Action
-
-Yaml path default: `.github/profile-bits.yml`. Root fields: `version`, `format`, `theme`, `output_pair`, `animated`, `timezone`, `output_dir`, `plugins`. Widget options live in yaml.
-
-Thin Action inputs (codegen SSOT): `user`, `github_token`, `committer_token`, `config`, `plugin_github`, `wakatime_token` (no default), `http_token_env` (env **name**, no default), optional `format` / `theme` / `output_pair` / `animated`, `output_action`, `committer_branch`, `committer_gist`, `output_condition`, `timezone`, `dry_run`, `allow_skipped`. `runs.using: node24`. `main: dist/index.js`. `engine.ts` never reads `wakatime_token` or `http_token_env` (`decideWakatimeToken` / `decideHttpTokenEnv` have no Action callers).
-
-Yaml present (including empty string) beats `plugin_github`. `plugin_github: true` applies github pack defaults only when the config file is absent. No `plugin_wakatime` / `plugin_rss` / `plugin_http` bools.
-
-> [!IMPORTANT]
-> Never flattened `plugin_<plugin>_<widget>_<option>` Marketplace inputs. `generate-action --check` rejects them.
-
-## Auth and fetch
-
-> [!IMPORTANT]
-> Never unauthenticated GitHub. Empty / `""` / whitespace `github_token` fails the job.
-
-> [!WARNING]
-> Languages: REST crawl, **filter forks/archived then cap 500**, GraphQL `nodes(ids:)` batches of 100. Never REST `/languages`. Never 500 per-repo GraphQL calls.
-
-Github: one client per run; REST `GET /users/{login}` + paginated `/repos?type=owner&per_page=100`. Stars and language bytes share that ordered id list. GraphQL HTTP 200 + `errors[]` / remaining 0 = fail-after-backoff. `include_private` without `canPrivate` fails the widget. Contributions GraphQL only if `canContributions`.
-
-Wakatime: `auth: required`. RFC Basic `base64(api_key + ":")`. Never `?api_key=` or Bearer for the API key. Missing `wakatime_token` fails the job **only when the pack is on**. Hostname `wakatime.com` → Cloud stats path; other allowed hosts → Wakapi compat path.
-
-Rss: `auth: none`; https GET; playground defaults to XML fixtures (`rss-fixtures.ts`); live feed only for a typed https URL through the SSRF client.
-
-Http: `auth: optional`. Unset `http_token_env` sends no Authorization. Named env empty → `fail_widget`. SSRF closed. 1 MiB body cap.
-
-## Playground
-
-Routes: `/playground` → `/playground/github`. The app also serves `/playground/{wakatime,rss,http}` and `/playground/{plugin}/[widget]` for that pack's widgets (github `demo` / `stats` / `languages` / `repo`; wakatime `coding`; rss `feed`; http `json` / `chips`). Landing redirect stays github. Plugin selector lists `github`, `wakatime`, `rss`, and `http`. Yaml rails emit `plugins.<pack>`. `/playground/http` is the shared PlaygroundShell for `json` and `chips` (keep the URL). Github playground and generate routes use `PREVIEW_GITHUB_WIDGET_IDS` only — do not add `coding`, `feed`, `json`, or `chips` to github ids.
-
-`POST /api/preview` is a docs layout/time-axis preview, not a stable embed API. `GET /api/preview` is 405. Dual pane: WASM layout + README mode (`renderSvg` / `renderAnimation`). Default preview is non-empty fixtures (octocat including `repo` from `repos[0]`, WakaTime `last_7_days`, Atom feed, `chipFixture` / json sample). No App token → fixtures, zero outbound GitHub. Optional live: server `GITHUB_APP` / `GITHUB_APP_TOKEN`; WakaTime preview env; rss/http SSRF for a visitor https URL; HTML scrape through the same SSRF gates. POST body and permalinks omit token fields. `PREVIEW_TOKEN_QUERY_KEYS` includes `github_token`, `wakatime_token`, `http_token_env`, `http_token` so permalinks cannot round-trip secrets. `Cache-Control: no-store`.
-
-## Authoring
-
-Canonical plugin: `.agents/profile-bits/` (`plugin.json`, exactly six skills). Sibling consumer plugin: `.agents/profile-bits-readme/` (skill `render`). Install is a documented human command, not an agent step: `npx skills add ./.agents/profile-bits` (and `npx skills add ./.agents/profile-bits-readme` for README/yaml/CLI). MUST NOT pass `--all`. MUST NOT create `.claude/`. Agents MUST NOT run `skills add` in this repo. Skills: `author` (read-only router; ideate is a mode), `author-bit`, `author-palette`, `author-integration`, `author-widget`, and `author-plugin`. `Theme` the bit and in-card `Chip` route to `author-bit`; root yaml `theme`, named flavors, and seven-token palettes route to `author-palette`; Shields.io README images stay in sibling README tooling. No `author-theme`, `author-badge`, or seventh skill. After a mutating authoring success, load `.agents/profile-bits/references/docs-closeout.md` and update the nested package `AGENTS.md` that skill owns. `just generate-docs` refreshes the playground-fields snapshot only — it does not rewrite `AGENTS.md`, `README.md`, or this file. `just validate-agent-plugins` runs both plugin `scripts/validate.sh` (also part of `just check` and CI). Catalog SSOT is live `packages/core/src/types.ts` — today’s packs (`github`, `wakatime`, `rss`, `http`) are a snapshot, not a frozen table the Agent Plugin must bump. Skills follow live `FIRST_PARTY_*`; a new pack is OpenSpec-first, then types, then skills. Completing an id already in `FIRST_PARTY_*` is allowed. **Adding a new id requires OpenSpec first.** Grok discovery: `.agents/plugins/marketplace.json` is a local plugin projection, not a second skill SSOT.
-
-## Document map
-
-| Doc | Role |
+| Owner | What to look up there |
 | --- | --- |
-| `DESIGN.md` | Visual tokens + honest runtime (this file) |
-| `AGENTS.md` | Agent locks; nested package `AGENTS.md` per tree |
-| `packages/core/src/types.ts` | Catalog SSOT |
-| `packages/themes` | Named-theme hex SSOT |
-| `packages/renderer/src/themes.ts` | Resolved palettes for Takumi |
-| `packages/bits/src/*` | Bit metrics |
-| `packages/action/src/engine.ts` | `EnabledWidget` / `enabledWidgets` |
-| `openspec/specs/` | Archived contract after sync (may lag types) |
-| `openspec/changes/<id>/` | In-flight unit of work |
-| `.agents/profile-bits/` | Authoring skills SSOT |
-| `.agents/profile-bits/references/docs-closeout.md` | Nested-AGENTS.md closeout after mutating skills |
-| `.agents/profile-bits-readme/` | Consumer `render` skill (yaml, CLI, README embeds) |
-| `.agents/plugins/marketplace.json` | Grok local plugin projection (not skill SSOT) |
+| [`packages/core`](packages/core/), [live registry](packages/core/src/types.ts) | Supported IDs, strict config, theme pairing, output naming and thin Action codegen. |
+| [`packages/integrations`](packages/integrations/) and [`packages/plugins`](packages/plugins/) | Provider access and normalization; pack registration, view models, and card layouts. |
+| [`packages/themes`](packages/themes/), [`packages/bits`](packages/bits/), and [`packages/renderer`](packages/renderer/) | Palette values, visual primitives, rendering and vendored fonts. |
+| [`packages/action`](packages/action/), [`packages/cli`](packages/cli/), and [`apps/docs`](apps/docs/) | Run and delivery policy, local entry point, and the workbench. |
+| [`openspec/specs/`](openspec/specs/) and [`openspec/changes/`](openspec/changes/) | Requirement contracts and in-flight changes. Verify implementation before calling an in-flight requirement shipped. |
+
+## Review checklist
+
+- [ ] **First use:** can a README reader grasp the card at its intended width, and can a first-time author get from sample to usable export without guessing the next step? Check the recovery path as well as the happy path.
+- [ ] **Tokens and bits:** compare any exact values here against source. Keep both artwork flavors legible on their actual backgrounds. For a component change, review the default, the real call site, and the relevant edge case, not just the isolated sample.
+- [ ] **Data and layout:** render fixed fixtures in both schemes and review at native and constrained README widths. Verify that the primary takeaway survives scaling, not just that the container fits. Check long labels, zero versus missing data, a dense chart, and glyph coverage. Keep important context available in text.
+- [ ] **Delivery:** parse the exact YAML, compare planned filenames with the downloaded or generated files, and check the README `src` and `srcset` including the fallback. A local preview is not evidence of GitHub's renderer.
+- [ ] **Workbench:** check the affected routes and states with the [browser smoke harness](scripts/smoke-docs-browser.py) on a loopback production build. Keep fixture checks independent of live credentials. Report what was observed, not just which checks were attempted.
+- [ ] **Maintenance:** update this handbook for design rationale or architecture, code for runtime values, and OpenSpec for contract changes. Run targeted tests, then `just check` and `just docs` as appropriate. `just generate-docs` only refreshes the playground-fields snapshot; it does not rewrite this file.

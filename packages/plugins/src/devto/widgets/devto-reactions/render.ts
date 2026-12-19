@@ -14,7 +14,10 @@ export async function buildReactionsCard(input: {
 }) {
   const model = reactionsViewModel(input.payload);
   const node = await fromJsx(
-    createElement(ReactionsWidget, { ...model, theme: input.theme }),
+    createElement(ReactionsWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

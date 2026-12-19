@@ -19,7 +19,10 @@ type RecentCardInput = {
 export async function buildRecentCard(input: RecentCardInput): Promise<Node> {
   const model = recentViewModel(input.payload, input.options);
   const node = await fromJsx(
-    createElement(RecentWidget, { ...model, theme: input.theme }),
+    createElement(RecentWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

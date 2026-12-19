@@ -46,9 +46,9 @@ read live `packages/core/src/types.ts`; never invent names.
 - Never copy into `/generate/widgets`, `/generate/bits`, or `apps/docs/**`.
 - Complete-existing: **extend** live files. Copy full templates
   (`schema.ts`, `fetch.ts`, `widget.*`) **only** when the widget dir is
-  empty or new. Missing optional `animation.css` / `styles.css` may copy
-  into a non-empty dir; do not clobber existing files. **Append**
-  `widgets[]`. `"{{DOCS_PATH}}"` is for **new packs** only; complete-existing
+  empty or new. Do not copy `animation.css` / `styles.css` as a runtime fix;
+  filename-based loading is unavailable. Append to `widgets[]` only for a new
+  approved id. `"{{DOCS_PATH}}"` is for **new packs** only; complete-existing
   leaves inventoried `docsPath` unchanged (read live pack objects).
 - Refuse MCP / `mcp.json`.
 
@@ -56,9 +56,9 @@ read live `packages/core/src/types.ts`; never invent names.
 
 - Config SSOT: committed `.github/profile-bits.yml`
   (`additionalProperties: false`). Unknown yaml keys and unknown `include`
-  tokens fail parse. Action widget markdown is **GFM only**. `md.families` /
-  `md.presets` are not yaml fields; mermaid/shiki/katex land later in
-  `packages/renderer` md, not the Action ncc graph.
+  tokens fail parse. When explicitly called, the shipped markdown helper is
+  **GFM only**; the Action has no automatic `widget.md` loader. `md.families`
+  and `md.presets` are not YAML fields. MDX is authoring-only.
 - Yaml present beats `plugin_github`. `plugin_github: true` applies github pack
   defaults only when the config file is absent.
 - Root `action.yml` is **thin**. Never invent names. Never generate
@@ -76,14 +76,15 @@ read live `packages/core/src/types.ts`; never invent names.
 Bits (composition metadata, **not** yaml keys): `Theme`, `Frame`, `Stack`,
 `Row`, `Text`, `Muted`, `Stat`, `Bar`, `Chip`, `Avatar`, `Divider`. Widgets
 compose bits. Union used names into pack-level `{{PACK_ID_UPPER}}_BITS_USED`
-on `{{PACK_ID}}Plugin`. Not a widget-entry field.
+on `{{PACK_ID}}Plugin`. Preserve live per-widget metadata where it feeds that
+union (e.g. GitHub); do not add a new widget-entry-only SSOT.
 
 - Takumi **2.9.2** via `@profile-bits/renderer` only. Do not import
   `takumi-js` / `@takumi-rs/*` from widgets or the Action.
 - Card **480×160**. Default format `svg`.
 - Default SVG is a **baked still**: no `<style>`, `@keyframes`, SMIL, or
   `foreignObject` in `renderSvg()` output. CSS `@keyframes` are authoring
-  input to `render` / `renderAnimation`. APNG files are named `.png`.
+  input to explicitly wired animation paths only. APNG files are named `.png`.
 - Takumi-safe markup: `tw` / `className` / `style` only on `div` /
   `span` / `img`, never on bits. Bits use typed props (`gap`, `size`,
   `weight`, `pct`, `src`). No `react-dom`, `useEffect`, portals,

@@ -11,12 +11,15 @@ import {
 import type {
   CommitWidgetsInput,
   CommitWidgetsResult,
+  DashboardDelivery,
   GistWidgetsResult,
   OutputPorts,
   WidgetBlob,
 } from "./output.ts";
 import {
   assertSafeWriteTargets,
+  inspectDashboard,
+  STALE_OUTPUT,
   underWidgetOutputDir,
   validateWidgetPaths,
   WriteFilesError,
@@ -70,7 +73,10 @@ type GitRunOptions = {
 export type GitHost = {
   run(argv: readonly string[], opts?: GitRunOptions): Promise<GitRunResult>;
   readFile(path: string): Promise<Uint8Array>;
-  publishFiles(files: readonly WidgetBlob[]): Promise<readonly string[]>;
+  publishFiles(
+    files: readonly WidgetBlob[],
+    dashboard?: DashboardDelivery,
+  ): Promise<readonly string[]>;
   withDeliveryLock: typeof withWidgetDeliveryLock;
   fetch(input: string | URL, init?: RequestInit): Promise<Response>;
   token?: string;
@@ -136,10 +142,26 @@ async function commitWidgets(
   if (input.outputCondition === "data-changed" && !input.dataChanged) {
     return { didCommit: false, files: [] };
   }
+  if (
+    input.dashboard &&
+    (input.dashboard.outputDir !== input.outputDir ||
+      !input.files.length ||
+      input.files.length !== input.dashboard.paths.length ||
+      input.files.some(
+        (file, i) =>
+          !file.contents.length || file.path !== input.dashboard?.paths[i],
+      ))
+  ) {
+    throw new GitOutputError("Incomplete dashboard publication");
+  }
   if (input.files.length === 0) {
     return { didCommit: false, files: [] };
   }
-  return host.withDeliveryLock(host.cwd, () => publishWidgets(input, host));
+  return host.withDeliveryLock(
+    host.cwd,
+    () => publishWidgets(input, host),
+    input.dashboard,
+  );
 }
 
 async function publishWidgets(
@@ -149,6 +171,8 @@ async function publishWidgets(
   const located = locateBlobs(host.cwd, input);
   const paths = located.map((file) => file.relative);
   await verifyWriteTargets(host, paths);
+  const { dashboard } = input;
+  if (dashboard) await inspectDashboard(host.cwd, dashboard);
   const remote = await publishingRemote(host);
   input.signal?.throwIfAborted();
   const destination = await resolveDestination(input, host, remote);
@@ -162,6 +186,7 @@ async function publishWidgets(
     );
   }
   const tree = destination.remoteTip ?? destination.localTip ?? "HEAD";
+  if (dashboard) await verifyDashboardTree(host, tree, dashboard);
   const objectFormat = await gitObjectFormat(host);
   const changed = await changedBlobs(host, tree, located, objectFormat);
   input.signal?.throwIfAborted();
@@ -232,14 +257,26 @@ async function publishWidgets(
     );
   }
 
-  let filesToWrite = await planWorkingTreeWrites(host, changed, objectFormat);
+  // A directory swap replaces even unchanged members. Verify ownership for all of them.
+  const owned = dashboard ? located : changed;
+  let filesToWrite = await planWorkingTreeWrites(host, owned, objectFormat);
   input.signal?.throwIfAborted();
   if (destination.explicit) {
     await selectBranch(host, destination);
     await verifyWriteTargets(host, paths);
-    filesToWrite = await planWorkingTreeWrites(host, changed, objectFormat);
+    filesToWrite = await planWorkingTreeWrites(host, owned, objectFormat);
   }
-  const written = await host.publishFiles(filesToWrite);
+  input.signal?.throwIfAborted();
+  const written = dashboard
+    ? await host.publishFiles(input.files, dashboard)
+    : await host.publishFiles(filesToWrite);
+  if (
+    dashboard &&
+    (written.length !== paths.length ||
+      written.some((path, i) => path !== paths[i]))
+  ) {
+    throw new GitOutputError("Incomplete dashboard staging");
+  }
 
   const gitOpts = { cwd: host.cwd };
   const changedPaths = changed.map((file) => file.relative);
@@ -268,6 +305,10 @@ async function publishWidgets(
     gitOpts,
   );
   if (isNothingToCommit(committed)) {
+    if (dashboard)
+      throw new GitOutputError(
+        "Dashboard differs from the destination but no commit was created",
+      );
     return { didCommit: false, files: written };
   }
   if (committed.code !== 0) {
@@ -281,13 +322,53 @@ async function publishWidgets(
     );
   }
 
-  await pushWidgetCommit(host, remote, destination, revision);
+  if (dashboard) {
+    await verifyDashboardTree(host, revision, dashboard);
+    if (
+      (await changedBlobs(host, revision, located, objectFormat)).length !== 0
+    ) {
+      throw new GitOutputError(
+        "Dashboard commit differs from the staged generation; publication stopped",
+      );
+    }
+    const parent = await ownedPendingParent(input, host, revision);
+    if (
+      !parent ||
+      !(await matchesWidgetCommit(host, parent, revision, changed))
+    ) {
+      throw new GitOutputError(
+        "Dashboard commit contains unexpected changes; publication stopped",
+      );
+    }
+  }
+  await pushWidgetCommit(host, remote, destination, revision, input.signal);
 
   if (input.mode === "pull-request") {
     await openPullRequest(input, host, destination.branch);
   }
 
   return { didCommit: true, files: written };
+}
+
+async function verifyDashboardTree(
+  host: GitHost,
+  tree: string,
+  dashboard: DashboardDelivery,
+) {
+  const listed = await gitRead(host, [
+    "--literal-pathspecs",
+    "ls-tree",
+    "-r",
+    "-z",
+    "--name-only",
+    tree,
+    "--",
+    dashboard.outputDir,
+  ]);
+  const expected = new Set(dashboard.paths);
+  if (listed.split("\0").some((path) => path && !expected.has(path))) {
+    throw new GitOutputError(STALE_OUTPUT);
+  }
 }
 
 async function retryFirstWidgetPush(
@@ -440,7 +521,13 @@ async function openPullRequest(
     "X-GitHub-Api-Version": GITHUB_API_VERSION,
     "User-Agent": "profile-bits",
   };
-  const signal = AbortSignal.timeout(PULL_REQUEST_TIMEOUT);
+  const timeout = AbortSignal.timeout(PULL_REQUEST_TIMEOUT);
+  const signal = input.signal
+    ? AbortSignal.any([timeout, input.signal])
+    : timeout;
+  // A timed-out POST can already have created the PR. Check the exact
+  // destination before every dashboard attempt, including a no-change retry.
+  if (input.dashboard && (await existingPull())) return;
   const response = await waitWithSignal(
     () =>
       host.fetch(url, {
@@ -459,7 +546,10 @@ async function openPullRequest(
     discardBody,
   );
   discardBody(response);
-  if (response.status === 422) {
+  if (response.status === 422 && (await existingPull())) return;
+  interpretPullRequestResponse(response.status);
+
+  async function existingPull(): Promise<boolean> {
     const query = new URLSearchParams({
       state: "open",
       head: `${owner}:${head}`,
@@ -489,17 +579,19 @@ async function openPullRequest(
         "could not verify the existing pull request response",
       );
     }
-    if (
-      Array.isArray(pulls) &&
-      pulls.some(
-        (pull) =>
-          pull?.head?.label === `${owner}:${head}` && pull?.base?.ref === base,
-      )
-    ) {
-      return;
+    if (!Array.isArray(pulls)) {
+      throw new GitOutputError(
+        "could not verify the existing pull request response",
+      );
     }
+    const matched = pulls.some(
+      (pull) =>
+        pull?.head?.label === `${owner}:${head}` && pull?.base?.ref === base,
+    );
+    if (input.dashboard && pulls.length && !matched)
+      throw new GitOutputError("could not verify the dashboard pull request");
+    return matched;
   }
-  interpretPullRequestResponse(response.status);
 }
 
 function interpretPullRequestResponse(status: number): void {
@@ -1100,7 +1192,8 @@ function resolveHost(options: Partial<GitHost>): GitHost {
     readFile: options.readFile ?? ((path) => readFile(path)),
     withDeliveryLock: options.withDeliveryLock ?? withWidgetDeliveryLock,
     publishFiles:
-      options.publishFiles ?? ((files) => writeStagedWidgetFiles(files, cwd)),
+      options.publishFiles ??
+      ((files, dashboard) => writeStagedWidgetFiles(files, cwd, dashboard)),
     fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
   };
 }
@@ -1113,13 +1206,13 @@ function defaultGitRun(
   return new Promise((resolve) => {
     // Git subprocesses need only the scoped header, never the raw override
     // inherited from the Action's input environment or a CLI token variable.
-    const env = committerToken
-      ? Object.fromEntries(
-          Object.entries(opts.env ?? process.env).filter(
-            ([, value]) => value?.trim() !== committerToken,
-          ),
-        )
-      : opts.env;
+    let env = opts.env;
+    if (committerToken) {
+      env = { ...(env ?? process.env) };
+      for (const [key, value] of Object.entries(env)) {
+        if (value?.trim() === committerToken) delete env[key];
+      }
+    }
     const child = spawn("git", [...argv], {
       cwd: opts.cwd,
       ...(env === undefined ? {} : { env }),

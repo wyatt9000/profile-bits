@@ -42,6 +42,7 @@ export function Waveform({ values, height = 32, gap = 2 }: WaveformProps) {
 
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-row items-end w-full"
       style={{
         display: "flex",

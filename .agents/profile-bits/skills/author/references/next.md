@@ -26,7 +26,8 @@ Read, in order:
 1. Live `packages/core/src/types.ts` registries and `ActionInputsSchema`.
 2. `packages/integrations/src/<id>/` and the integrations barrel.
 3. `packages/plugins/src/<pack>/plugin.ts` and declared widgets.
-4. `packages/bits/src/index.ts` and the frozen 11 source files.
+4. Live `BIT_EXPORTS` in `packages/bits/src/bit-names.ts`, the named barrel
+   exports in `packages/bits/src/index.ts`, and the relevant bit sources.
 5. `packages/themes/src/registry.ts` and family sources.
 6. The four OpenSpec contracts.
 
@@ -34,13 +35,15 @@ Do not paste a closed pack-id table into output or this skill.
 
 ## Ranking
 
-1. Typed catalog id with missing implementation.
+1. Registered catalog id with missing implementation. A source tree or
+   catalog slice outside live registration is library-only, not this case.
 1b. Existing pack missing pack-level `bitsUsed`; `kind=pack`,
     `handoff=author-plugin`, `openspec=no`. Apply to whichever live pack the
     re-read shows; never freeze one pack id as the hole.
-2. Missing member of the frozen 11 bits; `kind=bit`,
-   `handoff=author-bit`, `openspec=no`. An entirely present bit tree does not
-   produce this row.
+2. A bit in live `BIT_EXPORTS` with a missing source or barrel export;
+   `kind=bit`, `handoff=author-bit`, `openspec=no` for completion only.
+   Don't rank a complete bit as a hole. An occupied unregistered bit is
+   library-only, not an absent scaffold destination.
 2b. Incomplete named palette already present in the live theme registry;
     `kind=palette`, `handoff=author-palette`, `openspec=no`.
 3. Card needs a data source that is absent; `kind=integration` first.
@@ -55,7 +58,8 @@ Named kinds bypass unprompted ranking unless a lock fires.
 ## Theme and badge decisions
 
 - `Theme bit` → `kind=bit`, `author-bit`.
-- yaml theme / flavor / palette / tokens → `kind=palette`, `author-palette`.
+- Named theme / flavor / palette / token authoring → `kind=palette`, `author-palette`.
+- Consumer YAML or README delivery → sibling `render`; do not rank it here.
 - bare `theme` with no destination → return to the author gallery.
 - in-card `Chip` → `kind=bit`, `author-bit`.
 - Shields.io README image → sibling README tooling; do not rank it here.

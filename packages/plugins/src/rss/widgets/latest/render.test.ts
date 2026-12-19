@@ -67,7 +67,7 @@ function publicLookup(): RssLookup {
 
 describe("latest widget", () => {
   it("composes Time for updated timestamps without HTTP", async () => {
-    expect(globalThis.document).toBeUndefined();
+    expect(Reflect.get(globalThis, "document")).toBeUndefined();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const dump = parseRssXml(loadFixture("atom.xml"));
     const view = latestViewModel(dump, 1);

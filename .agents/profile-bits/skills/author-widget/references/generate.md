@@ -1,260 +1,82 @@
-# Generate destinations
-
-Copy from this skill's `assets/templates/` only. Template paths must not
-contain `../`. Destinations below are **repo-root** paths (documented here,
-not as skill-relative links). Do **not** copy into `apps/docs/**`,
-`/generate/widgets`, `/generate/bits`, or any docs playground path.
-
-Catalog SSOT is `packages/core/src/types.ts`: `FIRST_PARTY_PLUGIN_IDS`,
-`FIRST_PARTY_WIDGET_IDS`, `FIRST_PARTY_INTEGRATION_IDS`, `WIDGET_INTEGRATIONS`,
-`INTEGRATION_AUTH`, `ActionInputsSchema`. Read those registries every mutating
-run. Do not hardcode github-only. Do **not** maintain a closed
-widget→integration table in this skill (the collection grows). Resolve pack,
-widget, and integration from the live catalog:
-`WIDGET_INTEGRATIONS[widgetId]`. Do **not** update this skill when a pack is
-added. Completing an id already in those lists is allowed. Adding a new id
-requires OpenSpec first. Do not create a second pack for an id already in
-`FIRST_PARTY_PLUGIN_IDS`. WakaTime-class **architecture** (client, auth, scopes,
-inputs, mocked HTTP) still applies to **new** data sources. Thin Action names:
-read live `ActionInputsSchema`; never invent `plugin_*_*_*`.
-
-## Classify before copy
-
-Stop before copying templates when:
-
-- The request is a **new card that also needs a new API** (id not in
-  `FIRST_PARTY_INTEGRATION_IDS`, or WakaTime-class data source) →
-  **`author-integration`**. Do not scaffold the card first.
-- Write modes (`add`, `option`, `animation`, `mdx`, `stylesheet` /
-  `tailwind`, `families`) without a pack id **and** a widget id → **stop**.
-  Do not invent dest (do not default to github).
-- Animation on a **named** one-widget pack (example: wakatime → coding):
-  use the sole live widget id; do not invent a new card. Still stop if the
-  pack id is missing.
-- Dest uses `../` or `/generate/widgets` → **refuse**. Dest is repo-root
-  `packages/plugins/src/{{PACK_ID}}/widgets/{{WIDGET_ID}}/`.
-- MCP / `mcp.json` → refuse.
-
-Then apply complete-existing below.
-
-## Complete-existing (no clobber)
-
-Inventory the live pack and widget dirs before writing.
-
-- **Extend** live files. Do not overwrite a complete existing `schema.ts`,
-  `fetch.ts`, `widget.*`, `styles.css`, `animation.css`, or `plugin.ts`.
-- Copy full widget templates (`schema.ts`, `fetch.ts`, `widget.*`) **only**
-  when the widget dir
-  `packages/plugins/src/{{PACK_ID}}/widgets/{{WIDGET_ID}}/` is **empty or
-  new**. If that dir already has widget sources, edit those files in place.
-  Never copy into `/generate/widgets`.
-- **Missing optional stylesheets:** if `animation.css` or `styles.css` is
-  absent in a non-empty widget dir, copy `keyframes.css.template` →
-  `animation.css` or `stylesheet.css.template` → `styles.css`. Do not
-  clobber those files when they already exist.
-- On the pack registry, **append** a **new** widget id to `widgets[]`. Do
-  not replace the live array. Do not drop existing widget ids. Do not
-  append a duplicate when extending a live widget (animation, stylesheet,
-  families, option, mdx on an existing id).
-- Leave inventoried `docsPath` **unchanged**. Do not rewrite a live pack's
-  `docsPath` to `"{{DOCS_PATH}}"`. That placeholder is for **new packs**
-  only (`author-plugin`). Read the inventoried live pack `docsPath`; do
-  not freeze values here. Do not hardcode `/generate/<id>/`.
-- Union bit names into `{{PACK_ID_UPPER}}_BITS_USED` (add-only). Do not
-  shrink a live list.
-- Write modes without a pack id **and** a widget id → **stop**. Do not
-  invent dest, do not copy templates. Animation on a named one-widget pack
-  uses the sole live widget id; do not invent a new card.
-
-When this skill **runs** for a **new or empty** widget dir, copy into:
-
-```text
-packages/plugins/src/{{PACK_ID}}/widgets/{{WIDGET_ID}}/
-  schema.ts
-  fetch.ts
-  widget.tsx          # or widget.md | widget.mdx | widget.html — exactly one
-  styles.css          # optional; from stylesheet.css.template
-  animation.css       # optional; from keyframes.css.template (gif/apng)
-packages/plugins/src/{{PACK_ID}}/plugin.ts
-  # append {{WIDGET_ID}} to widgets[] only when it is a new id
-  # leave inventoried docsPath unchanged (do not rewrite to "{{DOCS_PATH}}")
-  # union bit names into {{PACK_ID_UPPER}}_BITS_USED on {{PACK_ID}}Plugin
-packages/plugins/src/{{PACK_ID}}/plugin.test.ts
-  # keep toEqual({{PACK_ID_UPPER}}_BITS_USED); do not hardcode the six-name list
-```
-
-When this skill **runs** animation or stylesheet on a **non-empty** live
-widget dir, copy only a **missing** `animation.css` / `styles.css`. Keep
-existing `schema.ts`, `fetch.ts`, `widget.*`, and `plugin.ts`.
-
-Do not assume a given pack dir exists. If `FIRST_PARTY_PLUGIN_IDS` lists an id
-but `packages/plugins/src/<pack>/` is missing, that is a typed hole:
-`author-plugin` first, then this skill. When the pack dir exists, append the
-widget id (new ids only) and union bits on that pack's `{{PACK_ID}}Plugin`.
-Do not claim `packages/plugins/src/github/` exists; complete typed holes when
-that pack dir is missing.
+# Widget templates and runtime boundaries
 
 ## Copy map
 
-| Template | Destination filename |
+Use `assets/templates/` under `author-widget`; no `../` in template paths.
+The repo-root destination is `packages/plugins/src/<pack>/widgets/<widget>/`.
+Copy full templates only into an empty or new widget directory. In an existing
+one, preserve working files and edit in place. Do not create a second canonical
+source alongside the first. Never copy into `apps/docs/**` or `/generate/widgets`.
+
+| Template | Destination or use |
 | --- | --- |
-| `widget.tsx.template` | `widget.tsx` |
-| `widget.md.template` | `widget.md` (CommonMark only; no PascalCase tags) |
-| `widget.mdx.template` | `widget.mdx` |
-| `widget.html.template` | `widget.html` |
-| `stylesheet.css.template` | `styles.css` (optional; copy when missing, no-clobber) |
-| `keyframes.css.template` | `animation.css` (gif/apng; copy when missing, no-clobber) |
-| `schema.ts.template` | `schema.ts` |
-| `fetch.ts.template` | `fetch.ts` |
+| `schema.ts.template` | `schema.ts`, reads the approved core option schema |
+| `fetch.ts.template` | `fetch.ts`, an HTTP-free cached-payload mapper |
+| `widget.tsx.template` | `widget.tsx`, a typed React card; explicitly import it in a renderer |
+| `widget.md.template` | `widget.md`, a CommonMark/GFM sample; explicitly pass the source text to the renderer's Markdown helper |
+| `widget.html.template` | `widget.html`, a static sample; explicitly pass the source text to `fromHtml` |
+| `widget.mdx.template` | `widget.mdx`, authoring only; no Action or docs preview MDX compiler |
+| `stylesheet.css.template`, `keyframes.css.template` | Reference snippets only; not runtime-discovered files |
 
-Replace placeholders: `{{WIDGET_ID}}` (dir/yaml id), `{{WIDGET_PASCAL}}`
-(type prefix, e.g. `languages` → `Languages`), `{{PACK_ID}}`,
-`{{PACK_ID_UPPER}}` (for `{{PACK_ID_UPPER}}_BITS_USED`),
-`{{WIDGET_TITLE}}`, `{{WIDGET_DESCRIPTION}}` (md/mdx/html subtitle copy;
-MDX `<Muted>`), `{{INTEGRATION_ID}}`, `{{INTEGRATION_PASCAL}}`.
+Use the named, approved `{{PACK_ID}}` and `{{WIDGET_ID}}` as literal ids, and
+`{{WIDGET_PASCAL}}` as a TypeScript symbol stem (`top-repos` → `TopRepos`).
+`{{WIDGET_TITLE}}` / `{{WIDGET_DESCRIPTION}}` are copy for the static samples;
+escape for the target format. `{{INTEGRATION_ID}}` names the live integration
+and `{{INTEGRATION_PASCAL}}` names a local cached-payload type; adapt the input
+shape to the real integration. For multi-integration widgets, use the live
+`WIDGET_INTEGRATIONS` row and map each input the card actually consumes.
 
-`fetch.ts.template` binds a **local**
-`{{INTEGRATION_PASCAL}}CachedPayload` type (title, subtitle, avatarUrl,
-statLabel, statValue, chip, barPct) and maps that cached payload →
-`{{WIDGET_PASCAL}}Payload`. Do not add HTTP. Do not import a missing
-payload type from the integration.
+The schema scaffold uses the strict option object already owned by core, not
+a new Zod dependency or parallel YAML schema. Substitute:
 
-Resolve `{{INTEGRATION_ID}}` / `{{INTEGRATION_PASCAL}}` from live
-`WIDGET_INTEGRATIONS[widgetId]` in `packages/core/src/types.ts`. Do not
-maintain a closed widget→integration table here. Do not update this skill
-when a pack is added. Completing an existing widget id uses that live row.
-A new widget id needs OpenSpec + types first, then this lookup.
+| Placeholder | Fill |
+| --- | --- |
+| `{{WIDGETS_SCHEMA_UNWRAP}}` | `.unwrap()` if the pack's `widgets` schema is optional, else empty |
+| `{{OPTIONS_SCHEMA_UNWRAP}}` | `.unwrap()` if that widget's entry is optional, else empty |
+| `{{WIDGET_EXAMPLE}}` | One YAML-shaped TypeScript object literal accepted by the option schema, including required fields; verify it with the schema |
 
-## Pack-level `bitsUsed`
+For example, GitHub `top-repos` needs both unwraps; RSS `feed` needs neither
+and its example must include an HTTPS `url`. If the approved option row is
+absent, do not fill this registry-backed schema yet: stage standalone typed
+source, or hand off the prerequisite. Do not invent an id or edit core config.
 
-Union names this template actually imports into pack-level
-`{{PACK_ID_UPPER}}_BITS_USED` on `{{PACK_ID}}Plugin` in
-`packages/plugins/src/{{PACK_ID}}/plugin.ts`.
+## Runtime registration
 
-```ts
-export const {{PACK_ID_UPPER}}_BITS_USED = [
-  "Theme",
-  "Frame",
-  "Stack",
-  "Row",
-  "Text",
-  "Muted",
-  // plus Stat, Bar, Chip, Avatar, Divider when the template imports them
-] as const;
+Report each gate separately. A staged card or library-only pack may compile and
+render directly from local fixture data without being accepted through YAML,
+dispatched by the Action, or visible in the docs. A catalog row, pack export,
+`docsPath`, or refreshed `playground-fields.json` is not proof of shipment.
 
-export const {{PACK_ID}}Plugin = {
-  // ...
-  // complete-existing: keep inventoried docsPath (read live pack)
-  // new pack only: docsPath: "{{DOCS_PATH}}"
-  widgets:  [/* existing ids */, "{{WIDGET_ID}}"],
-  bitsUsed: {{PACK_ID_UPPER}}_BITS_USED,
-} as const satisfies PluginIdentity & { bitsUsed: typeof {{PACK_ID_UPPER}}_BITS_USED };
-```
+| Gate | Verify with the owner |
+| --- | --- |
+| Core YAML | Live ids, widget integration mapping, strict `PluginsConfigSchema` option row and config resolution select the intended widget and preserve pack defaults. Test YAML parsing and selection. |
+| Action | `packages/action/src/main.ts` and the applicable engine/pack render adapter explicitly route the widget, use shared integration clients, and produce the expected output file with fixture input. No flattened Action inputs. |
+| Docs preview | `apps/docs/src/preview/preview-registry.ts` and the applicable renderer under `apps/docs/src/preview/server/` expose the option and dispatch the card. Verify a non-empty fixture render; do not count a fallback, field snapshot, or docs page as proof. Preview is not an embed API. |
 
-Starter is the six layout names. Membership is live `BIT_EXPORTS`
-(Frozen 11, README-card bits, and useful bits). Do not stamp every
-exported name into the starter. List only bits the template composes. Import
-bits from `@profile-bits/bits` with typed props (`gap=`, `pct=`,
-`Avatar src`). Forbidden: `tw=` on bit tags, `Bar value=`, HTTP in fetch.
+Core config, Action adapters, and docs fixture renderers are handoffs, not
+files for this skill to scaffold. No file-based loader is implied.
 
-Do not set `bitsUsed` on a widget registry entry. Do not duplicate it in
-`packages/core` (`widget-bits.ts` is forbidden). Do not put bits in yaml.
-`PluginIdentitySchema` has no `bitsUsed` — do not edit `packages/core`.
-Do not treat `/generate/widgets` as a copy dest.
+## Render boundaries
 
-Keep that six-name starter. When unioning, update `plugin.test.ts` so it
-keeps `toEqual({{PACK_ID_UPPER}}_BITS_USED)` without a hardcoded six-name
-Theme, Frame, Stack, Row, Text, Muted array.
-
-`Avatar` stays in the frozen 11 even when a pack's `bitsUsed` omits it.
-
-## Bits props and `tw`
-
-Bits take typed props (`gap`, `size`, `weight`, `pct`, `src`). Never pass
-`tw` / `className` / `style` to bits. Use `tw` / `className` only on native
-`div` / `span` / `img`. Numeric `gap` / `size` / `weight`. `Avatar` requires
-`src: string`. `Bar` requires `pct: number` and does not take `value`.
-`Stat` is the stacked label/value pair. `Meter`, `Delta`, `Duration`,
-`Rating`, `Ring`, `KeyValue`, and `Compare` are separate value bits.
-
-## Formats allow-list
-
-Every widget lists formats from `OUTPUT_FORMATS`:
-
-`svg` | `png` | `jpeg` | `webp` | `ico` | `gif` | `apng`
-
-Default `svg`. Required formats include still and animated webp, gif, and
-apng. `format: apng` uses a `.png` extension. `gif` / `apng` / animated
-`webp` go through `renderAnimation()`. Default SVG remains a baked still.
-
-## Schema / examples
-
-- Zod `strictObject` matching yaml (`additionalProperties: false` at parse).
-- Options live in `.github/profile-bits.yml` under
-  `plugins.{{PACK_ID}}.widgets.{{WIDGET_ID}}`.
-- Include at least one example object (playground / docs tables).
-- Action `widget.md` is GFM only (remark-gfm). Do not add `md.presets` /
-  `md.families` to `.github/profile-bits.yml` (parse fail). mermaid/shiki/katex
-  and MDX are later `packages/renderer` md extras, not Action ncc.
-- Theme tokens on bits `Theme`: `bg`, `card`, `text`, `muted`, `accent`,
-  `border`, `font`.
-- Do not add `include_private` to the generic widget schema. github-class
-  widgets add that option via OpenSpec and fail closed on `canPrivate`.
-
-## OpenSpec-first checklist
-
-A new first-party widget id or a new option (including a languages option)
-touches public API:
-
-1. OpenSpec change (do not silently edit `openspec/specs/` by hand).
-2. Align `packages/core/src/types.ts` (`FIRST_PARTY_WIDGET_IDS`, option
-   schemas). This skill does not invent Action input names.
-3. Copy full widget templates into the widget dir **only when that dir is
-   empty or new** and the pack dir exists. A missing optional
-   `animation.css` / `styles.css` may still be copied into a non-empty dir
-   (no-clobber when the file exists).
-4. Append `{{WIDGET_ID}}` to pack `widgets[]` only when it is a **new** id.
-   Leave inventoried `docsPath` unchanged. Do not rewrite it to
-   `"{{DOCS_PATH}}"` (placeholder is new-pack only). Union `bitsUsed` into
-   `{{PACK_ID_UPPER}}_BITS_USED` on `{{PACK_ID}}Plugin`.
-5. Tell the user to run `just generate-action` and `just generate-docs`.
-   `just generate-docs` refreshes `playground-fields.json` only. It does not
-   rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. After mutating success,
-   inspect `packages/plugins/AGENTS.md` and edit only changed local guidance
-   or owned facts ([docs-closeout](../../../references/docs-closeout.md)).
-6. `just generate-action --check` must reject flattened
-   `plugin_<plugin>_<widget>_<option>` inputs. CI also runs
-   `just generate-docs --check`.
-
-Completing a widget id already in `FIRST_PARTY_WIDGET_IDS` does not append
-the enum. Completing a pack id already in `FIRST_PARTY_PLUGIN_IDS` does not
-create a second pack.
-
-## Fail closed
-
-- Write modes (`add`, `option`, `animation`, `mdx`, `stylesheet`,
-  `families`) without a named pack id and widget id.
-- Animation that invents a new card on a named one-widget pack instead of
-  using the sole live widget id.
-- New card that also needs a new API (stop; `author-integration`).
-- Two canonical `widget.*` files without `source`.
-- Explicit `source` that does not match bytes.
-- HTTP inside `fetch.ts` (`fetch(`, octokit, REST `/languages`).
-- Generic `fetch.ts` reading `options.include_private` (github-class only,
-  via OpenSpec).
-- Unauthenticated GitHub (empty / `""` / whitespace token).
-- Flattened `plugin_<plugin>_<widget>_<option>` Action inputs.
-- MCP / `mcp.json`.
-- `tw` / `className` / `style` on bits.
-- Import of `takumi-js` / `@takumi-rs/*` / `react-dom` / `@radix-ui/*`.
-- `useEffect`, portals, `"use client"`.
-- Putting `md.families` / mermaid fences / shiki / katex into Action yaml or
-  the Action ncc graph (GFM only; extras are later renderer/md).
-- New first-party pack id, or a second pack for an existing id, from this skill.
-- `bitsUsed` on a widget entry instead of the pack-level union.
-- Overwriting a complete existing widget dir with templates.
-- Overwriting an existing `animation.css` or `styles.css`.
-- Replacing live `widgets[]` or rewriting inventoried `docsPath` (including
-  rewriting it to `"{{DOCS_PATH}}"`).
-- Copy dest under `/generate/widgets` or `apps/docs/**`.
-- Template or dest path containing `../`.
+- Compose bits with typed props (`gap`, `size`, `pct`, `Avatar src`). Guard
+  missing/empty `Avatar` URLs. Native `div` / `span` / `img` may use supported
+  inline styles and Takumi's `tw` subset or `className` only where the render
+  path actually supplies the matching selectors. Do not add DOM packages,
+  `react-dom`, portals, or `useEffect`. Use only `@profile-bits/renderer` for
+  Takumi. Card size is 480×160, default SVG is a baked still.
+- Copying `styles.css`, `animation.css`, or a class onto a node does not make
+  CSS load in the Action or docs preview. There is no widget-local filename
+  convention, YAML sheet option, or automatic Tailwind build here. Leave CSS
+  snippets as authoring references unless explicit renderer and caller wiring
+  is in scope and a render test verifies the style takes effect.
+- Existing renderer paths can pass CSS strings as `stylesheets` explicitly.
+  For example, inspect `packages/plugins/src/github/widgets/demo/render.ts`
+  and `packages/action/src/render-github.ts` for the wired inline keyframes
+  and animated render call. This is not a general widget CSS loader. Report
+  an unwired animation request as deferred; to claim completion, show that a
+  target animated artifact actually changes across frames. APNG uses `.png`;
+  default SVG remains a baked still, without browser CSS animation or SMIL.
+- `fromMarkdown` is the GFM renderer helper, not proof that Action dispatch
+  loads any `widget.md`. `md.families` and `md.presets` are not YAML fields.
+  MDX recognition does not compile or execute MDX, and does not enable a new
+  source path in the Action or docs fixture renderer.

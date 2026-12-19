@@ -1,0 +1,111 @@
+---
+title: Configuration and export
+description: Configure standalone widgets or a dashboard, check paired filenames and choose credentials and delivery permissions.
+---
+
+Save the rendering instructions in `.github/profile-bits.yml`. Use `plugins` for standalone widgets or `dashboard` for a layout with named sources, individual cards and a combined image. Each file uses one of these two forms. Unknown keys fail validation.
+
+## Configure packs and widgets
+
+Each key under `plugins` selects a registered pack. A `widgets` map chooses its widgets and sets their options. Browse the [catalog](/generate/catalog) for supported IDs.
+
+```yaml title=".github/profile-bits.yml"
+version: 1
+format: svg
+theme: dark
+output_pair: true
+output_dir: profile-bits
+plugins:
+  github:
+    widgets:
+      repo:
+        filename: project
+        repo: octocat/Hello-World
+        include: [stars, forks, issues, license]
+```
+
+The workflow's `with` block carries the config path, credentials, delivery and global overrides. Check `action.yml` in your checkout for supported inputs. The [source repository](https://github.com/wyatt9000/profile-bits/blob/main/action.yml) may reflect a different release.
+
+## Dashboard configuration
+
+The [portfolio dashboard](/generate/github?dashboard=portfolio) repeats the repository widget for two projects. The two metric cards refer to one JSON source. Each card has an ID for editing and a separate filename for the exported image.
+
+<Callout type="warn" title="Replace the example address">
+`data.example` is a placeholder. Before rendering `examples/portfolio.yml`, use an approved HTTPS endpoint that returns a JSON object with `downloads` and `builds`. Check both mappings and choose a dedicated output directory.
+</Callout>
+
+```yaml title="examples/portfolio.yml"
+version: 1
+format: png
+theme: light
+output_pair: true
+output_dir: profile-bits
+dashboard:
+  columns: 4
+  filename: portfolio
+  sources:
+    - { id: first, plugin: github, repo: octocat/Hello-World }
+    - { id: second, plugin: github, repo: octocat/Spoon-Knife }
+    - { id: metrics, plugin: http, url: https://data.example/metrics.json }
+  cards:
+    - { id: hello, widget: repo, source: first, filename: hello, x: 0, y: 0, w: 2, h: 1, options: { avatar: false } }
+    - { id: spoon, widget: repo, source: second, filename: spoon, x: 2, y: 0, w: 2, h: 1, options: { avatar: false } }
+    - { id: downloads, widget: json, source: metrics, filename: downloads, x: 0, y: 1, w: 2, h: 1, label: Downloads, options: { jmespath: downloads } }
+    - { id: builds, widget: json, source: metrics, filename: builds, x: 2, y: 1, w: 2, h: 1, label: Builds, options: { jmespath: builds } }
+```
+
+- **Sources** name the plugin and identify the data. Set `repo` for a GitHub project, `user` for an account, `package` for a package or `url` for a feed or JSON source. Place widget settings such as `jmespath` under each card's `options`.
+- **Cards** appear in reading order. Coordinates `x` and `y` start at zero. Width `w` and height `h` count grid units. Cards must fit without overlap. An optional card `theme` overrides the shared theme.
+- **Limits** are 32 sources, 32 cards, 16 columns and 24 rows. Each image must fit within 4096 pixels per side and 8,388,608 total pixels. Choose still PNG or SVG.
+- **Output** includes four 480×160 cards and a 968×328 dashboard. Pairing produces ten files, two each for `hello`, `spoon`, `downloads`, `builds` and `portfolio`.
+
+Rendering stops before writing the set if a source fails, a mapped field is missing or a required card cannot render. Check the reported card and its source. If old files conflict with the new set, review them or choose a new output directory.
+
+## Output and theme
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `format` | `svg` | Choose `svg` or `png`. Standalone widgets also support `jpeg`, `webp`, `ico`, `gif` and `apng`. |
+| `theme` | `dark` | Choose a named palette or a custom mix in YAML. The Action override takes a named ID. |
+| `output_pair` | `false` | Write one selected theme or turn on light and dark files. |
+| `animated` | `false` | Request animation for a compatible standalone widget and format. |
+| `timezone` | `UTC` | Set the IANA time zone used by time-aware cards. |
+| `output_dir` | `profile-bits` | Choose a relative directory for the output set. |
+
+Give each card and dashboard a distinct `filename` relative to `output_dir`. Omit the extension. APNG uses `.png`. With pairing enabled, `project.svg` is light and `project-dark.svg` is dark. The same rule gives the portfolio `portfolio.png` and `portfolio-dark.png`.
+
+For a paired dashboard, use a `<picture>` element in your README. Keep the description current if the cards change.
+
+```html title="README.md"
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./profile-bits/portfolio-dark.png">
+  <img src="./profile-bits/portfolio.png" alt="Hello-World and Spoon-Knife repository metrics, downloads and builds">
+</picture>
+```
+
+## Provider credentials
+
+| Provider | What to configure |
+| --- | --- |
+| GitHub | `github_token` defaults to the workflow token. The CLI uses `GITHUB_TOKEN` or `GH_TOKEN`. Every run requires a token, even with other packs only. An empty token fails. |
+| Private GitHub data and contributions | The generated workflow reads `PROFILE_BITS_GITHUB_TOKEN` from repository secrets. Use a read token for the selected account. See [GitHub access](/docs/github#account-access). |
+| WakaTime | Set `wakatime_token` from `WAKATIME_TOKEN`. |
+| Spotify | Set `spotify_token` from the `SPOTIFY_TOKEN` refresh token. Supply `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in the worker environment. |
+| Steam | Set `steam_token` from `STEAM_TOKEN`. |
+| HTTP | For authenticated JSON, `http_token_env` takes the **name** of the environment variable holding the bearer token. Check the target origin before enabling it. |
+| RSS | Set the public HTTPS feed URL on the widget or dashboard source. |
+
+<Callout type="warn" title="Keep secret values out of exported files">
+Use GitHub secret expressions in workflows. For local runs, set environment variables before calling the CLI. Review private data in rendered images before publishing.
+</Callout>
+
+## Delivery modes
+
+| `output_action` | Result and permissions |
+| --- | --- |
+| `none` | Write files in the working directory under `output_dir`. This is the CLI default. Hosted runners discard the workspace after the job. |
+| `commit` | Commit the generated files to the selected branch. Requires `contents: write`. This is the Action default. |
+| `pull-request` | Deliver the generated files through a PR. Requires `contents: write` and `pull-requests: write`. |
+| `gist` | Update standalone SVG files in an existing Gist. The generated workflow uses the `PROFILE_BITS_GIST_TOKEN` secret with Gist write access and the `PROFILE_BITS_GIST_ID` repository variable. |
+
+Use `dry_run: true` to write local output while skipping publication. This can replace files in the output directory. If an update is interrupted, check the destination before retrying. For normal README delivery, add the relative links to your README yourself and keep them in sync with the filenames.

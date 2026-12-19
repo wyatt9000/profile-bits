@@ -7,6 +7,7 @@ import type {
   WidgetRenderResult,
 } from "../engine.ts";
 import { mapRenderError } from "../map-render-error.ts";
+import { RenderSnapshots } from "../render-snapshots.ts";
 import { logWorkflowWarning } from "../workflow-log.ts";
 import { blueskyPack } from "./bluesky.ts";
 import { codeforcesPack } from "./codeforces.ts";
@@ -105,8 +106,7 @@ export function createCatalogRenderWidget(): RenderWidget {
 
 function bindCatalogPack(pack: CatalogPackModule): RenderWidget {
   let client: ReturnType<CatalogPackModule["createClient"]> | undefined;
-  let identityKey = "";
-  const pending = new Map<string, Promise<unknown>>();
+  const snapshots = new RenderSnapshots<unknown>();
   return async (request) => {
     request.signal?.throwIfAborted();
     if (!pack.widgetIds.includes(request.id)) {
@@ -122,26 +122,19 @@ function bindCatalogPack(pack: CatalogPackModule): RenderWidget {
     }
     try {
       client ??= pack.createClient();
-      if (identityKey !== identity) {
-        identityKey = identity;
-        pending.clear();
-      }
       const demand = pack.dataDemand?.(request.id);
-      const key = demand ?? "";
-      let load = pending.get(key);
-      if (load === undefined) {
-        load =
-          demand !== undefined || request.signal !== undefined
-            ? client.fetchDump(identity, {
+      const active = client;
+      const dump = await snapshots.get(
+        JSON.stringify([identity, demand]),
+        request.signal,
+        (signal) =>
+          demand !== undefined || signal !== undefined
+            ? active.fetchDump(identity, {
                 widget: request.id,
-                ...(request.signal === undefined
-                  ? {}
-                  : { signal: request.signal }),
+                ...(signal === undefined ? {} : { signal }),
               })
-            : client.fetchDump(identity);
-        pending.set(key, load);
-      }
-      const dump = await load;
+            : active.fetchDump(identity),
+      );
       request.signal?.throwIfAborted();
       const card = await pack.buildCard(request.id, dump, request.theme);
       request.signal?.throwIfAborted();
@@ -152,7 +145,7 @@ function bindCatalogPack(pack: CatalogPackModule): RenderWidget {
       const { contents, extension } = await renderCard(
         card,
         request.config.format,
-        { animated },
+        { animated, signal: request.signal },
       );
       return rendered(request.id, filenameOf(request), extension, contents);
     } catch (error: unknown) {

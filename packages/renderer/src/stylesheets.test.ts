@@ -65,7 +65,7 @@ describe("withClassName", () => {
   it("attaches className for stylesheet matching", () => {
     const node = withClassName({ id: "card" }, `${THEME_CLASS} ${FRAME_CLASS}`);
 
-    expect(node.className).toBe("pb-theme pb-frame");
+    expect(node.className).toBe("plum-theme plum-frame");
     expect(node.id).toBe("card");
   });
 });
@@ -111,7 +111,7 @@ describe("stylesheets array", () => {
   });
 
   it("appends extra compiled CSS without dropping the theme fixture", () => {
-    const extra = ".pb-chip { border-radius: 9999px; }";
+    const extra = ".plum-chip { border-radius: 9999px; }";
     const sheets = compiledStylesheets([extra]);
 
     expect(sheets).toEqual([THEME_STYLESHEET, extra]);
@@ -139,9 +139,9 @@ describe("stylesheets array", () => {
   });
 
   it("themeTokenStylesheet compiles a palette onto a selector", () => {
-    const css = themeTokenStylesheet(DARK_THEME, ".pb-theme");
+    const css = themeTokenStylesheet(DARK_THEME, ".plum-theme");
 
-    expect(css.startsWith(".pb-theme {")).toBe(true);
+    expect(css.startsWith(".plum-theme {")).toBe(true);
     expect(css).toContain(`--pb-bg: ${DARK_THEME.bg}`);
     expect(css).toContain("background-color: var(--pb-bg)");
   });

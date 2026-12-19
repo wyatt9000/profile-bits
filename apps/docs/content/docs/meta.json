@@ -1,0 +1,12 @@
+{
+  "title": "Profile Bits",
+  "pages": [
+    "index",
+    "quickstart",
+    "generator",
+    "playground",
+    "configuration",
+    "github",
+    "contributing"
+  ]
+}

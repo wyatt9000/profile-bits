@@ -19,7 +19,10 @@ export async function buildNowPlayingCard(
 ): Promise<Node> {
   const model = nowPlayingViewModel(input.payload);
   const node = await fromJsx(
-    createElement(NowPlayingWidget, { ...model, theme: input.theme }),
+    createElement(NowPlayingWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

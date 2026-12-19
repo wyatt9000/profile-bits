@@ -42,12 +42,7 @@ export default async function GithubWidgetPlaygroundPage({
       data-primary-cta={canPreview ? PRIMARY_CTA : undefined}
     >
       <h2>{widget}</h2>
-      {canPreview && (
-        <p>
-          Canonical playground for the <code>{PLAYGROUND_PLUGIN}</code>{" "}
-          <code>{widget}</code> widget. Primary CTA is {PRIMARY_CTA}.
-        </p>
-      )}
+      {canPreview && <p>Configure this GitHub card in the Playground.</p>}
     </section>
   );
 }

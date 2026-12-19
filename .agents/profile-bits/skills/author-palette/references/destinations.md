@@ -2,9 +2,10 @@
 
 Load only after the empty-args stop.
 
-Yaml `theme`, flavors, tokens, and named palettes stay here. Hex SSOT is
+Host-owned flavors, tokens, and named palettes stay here. Hex SSOT is
 `packages/themes` — do not invent flavor hex in this skill, in bits, or in
-widgets. The `Theme` bit and in-card `Chip` are `author-bit`.
+widgets. The `Theme` bit and in-card `Chip` are `author-bit`. Consumer README
+configuration and delivery belong to the sibling `render` skill.
 
 ## Host-owned destinations
 
@@ -16,6 +17,8 @@ widgets. The `Theme` bit and in-card `Chip` are `author-bit`.
 | Palette types (`ColorRef`, `ThemePalette`, `ThemeFlavor`) | `packages/themes/src/types.ts` |
 | Yaml `theme` union (`ThemeConfigSchema`) | `packages/core/src/types.ts` (follows `NAMED_THEME_IDS`) |
 | Family tests | `packages/themes/src/families/<family>.test.ts` |
+| Catalog inventory, pair, and role tests | `packages/themes/src/registry.test.ts` |
+| Generated named theme enum | `packages/core/src/codegen/__snapshots__/playground-fields.json` (`just generate-docs`, verify with `just generate-docs --check`) |
 
 Read live `NAMED_THEME_IDS` from the registry. Do not copy the catalog into
 this skill. Do not dual-write a handwritten core `THEMES` array.
@@ -24,8 +27,8 @@ If a family file exists, extend its `readonly ThemeFlavor[]`; do not replace
 the file. If a named id already has complete data and registry coverage, stop
 as complete-existing.
 
-For an approved new family, copy `templates/Palette.template`, preserve the
-standard family-source import from a live neighbor, and register its exported
+For an approved new family, copy `templates/Palette.template` to the family
+source destination. Fill both polarities and register the exported family
 array. Never create `packages/palettes/`. A new named id, family, or yaml
 shape still requires OpenSpec first.
 
@@ -33,6 +36,10 @@ shape still requires OpenSpec first.
 
 `id`, `family`, `label`, `polarity`, `pair`, `license`, `sourceUrl`,
 `swatches`, and `roles`.
+
+A named flavor's `pair` must resolve to an opposite-polarity flavor in the same
+family. The target may pair with a different member (for example,
+`ayu-mirage` → `ayu-light` → `ayu-dark`).
 
 Roles resolve exactly `bg`, `card`, `text`, `muted`, `accent`, `border`, and
 `font`; `font` remains Geist.
@@ -62,7 +69,8 @@ Color refs: `{flavorId}.{swatchId}` | `{flavorId}.{role}` | hex (`#RGB` /
 (hints OK). Never fall back to `dark`.
 
 Custom + `output_pair: true` requires `pair` (`pair` is a named id or a
-second `{ bg, card, text, muted, accent, border }` map).
+second `{ bg, card, text, muted, accent, border }` map). The backgrounds
+must have opposite polarities; custom maps do not have a family.
 
 Polarity files: `{filename}` is the light member, `{filename}-dark` is the
 dark member. `output_pair: false` writes `{filename}` only in the selected
@@ -76,7 +84,9 @@ color inputs.
 | Request | Owner |
 | --- | --- |
 | `Theme` bit / in-card `Chip` | `author-bit` |
-| yaml `theme`, flavors, tokens, named palettes | `author-palette` |
+| Host-owned flavors, swatches, pair links, role mappings or a new public theme id | `author-palette` (OpenSpec first for new ids/families) |
+| Explain or validate a yaml `theme` value | `author-palette` (read-only) |
+| Select a shipped named theme or customize colors only in `.github/profile-bits.yml`; change the workflow or README embeds | Sibling `render` skill (`.agents/profile-bits-readme/skills/render`); no `packages/**` changes, OpenSpec delta, or codegen |
 | card-specific styling | `author-widget` |
 | pack registry | `author-plugin` |
 | nested `packages/themes/AGENTS.md` | this skill, after mutating catalog-rule success (docs-closeout) |

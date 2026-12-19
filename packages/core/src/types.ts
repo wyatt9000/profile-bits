@@ -931,6 +931,72 @@ export const PluginsConfigSchema = z.strictObject({
 });
 export type PluginsConfig = z.infer<typeof PluginsConfigSchema>;
 
+const InstanceId = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9-]{0,47}$/,
+    "Use lowercase letters, digits and hyphens, starting with a letter",
+  );
+const Identity = z
+  .string()
+  .trim()
+  .min(1)
+  .max(214)
+  .regex(/^[^\s\\?#]+$/);
+export const DashboardSourceSchema = z.strictObject({
+  id: InstanceId,
+  plugin: PluginIdSchema,
+  user: Identity.optional(),
+  repo: GithubRepoFullNameSchema.optional(),
+  package: Identity.optional(),
+  url: z
+    .url({ protocol: /^https$/ })
+    .max(2048)
+    .refine((s) => {
+      if (!URL.canParse(s)) return false;
+      const url = new URL(s);
+      return !url.username && !url.password && !url.hash;
+    }, "Use an HTTPS URL without credentials or a fragment")
+    .optional(),
+});
+export type DashboardSource = z.infer<typeof DashboardSourceSchema>;
+
+export const DashboardCardSchema = z.strictObject({
+  id: InstanceId,
+  source: InstanceId,
+  widget: WidgetIdSchema,
+  filename: z.string().min(1).max(180),
+  x: z.int().min(0).max(15),
+  y: z.int().min(0).max(23),
+  w: z.int().min(1).max(16),
+  h: z.int().min(1).max(24),
+  theme: ThemeSchema.optional(),
+  label: z.string().trim().min(1).max(80).optional(),
+  options: z.record(z.string(), z.unknown()).optional(),
+});
+export type DashboardCard = z.infer<typeof DashboardCardSchema>;
+
+export const DashboardSchema = z.strictObject({
+  columns: z.int().min(1).max(16),
+  filename: z.string().min(1).max(180),
+  sources: z.array(DashboardSourceSchema).min(1).max(32),
+  cards: z.array(DashboardCardSchema).min(1).max(32),
+});
+export type Dashboard = z.infer<typeof DashboardSchema>;
+
+/** Editable files record how a card is connected. Imported data is never a field. */
+export const LayoutDocumentSchema = z.strictObject({
+  version: z.literal(1),
+  format: z.enum(["png", "svg"]),
+  theme: ThemeSchema,
+  output_pair: z.boolean(),
+  output_dir: z.string(),
+  dashboard: DashboardSchema,
+  bindings: z.record(InstanceId, z.enum(["sample", "local", "remote"])),
+});
+export type LayoutDocument = z.infer<typeof LayoutDocumentSchema>;
+export type SourceBinding = LayoutDocument["bindings"][string];
+
 export const ConfigSchema = z.strictObject({
   version: z.literal(CONFIG_VERSION_DEFAULT),
   format: OutputFormatSchema.default(CONFIG_FORMAT_DEFAULT),
@@ -940,6 +1006,7 @@ export const ConfigSchema = z.strictObject({
   timezone: z.string().default(CONFIG_TIMEZONE_DEFAULT),
   output_dir: z.string().default(CONFIG_OUTPUT_DIR_DEFAULT),
   plugins: PluginsConfigSchema,
+  dashboard: DashboardSchema.optional(),
 });
 export type Config = z.infer<typeof ConfigSchema>;
 

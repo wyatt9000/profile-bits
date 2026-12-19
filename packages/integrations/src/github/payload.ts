@@ -8,10 +8,10 @@ export type GithubRestUser = {
   login: string;
   id: number;
   nodeId: string;
-  followers: number;
-  following: number;
-  publicRepos: number;
-  publicGists: number;
+  followers?: number;
+  following?: number;
+  publicRepos?: number;
+  publicGists?: number;
   name: string | null;
   bio: string | null;
   avatarUrl: string;
@@ -26,8 +26,8 @@ export type GithubOwnerRepository = {
   fork: boolean;
   archived: boolean;
   private: boolean;
-  stargazersCount: number;
-  forksCount: number;
+  stargazersCount?: number;
+  forksCount?: number;
   htmlUrl: string;
   description: string | null;
   language: string | null;
@@ -39,10 +39,10 @@ export type GithubRepository = {
   name: string;
   description: string | null;
   htmlUrl: string;
-  stargazersCount: number;
-  forksCount: number;
-  subscribersCount: number;
-  openIssuesCount: number;
+  stargazersCount?: number;
+  forksCount?: number;
+  subscribersCount?: number;
+  openIssuesCount?: number;
   language: string | null;
   license: string | null;
   ownerLogin: string;
@@ -125,10 +125,6 @@ export function emptyGithubUser(login: string): GithubRestUser {
     login,
     id: 0,
     nodeId: "",
-    followers: 0,
-    following: 0,
-    publicRepos: 0,
-    publicGists: 0,
     name: null,
     bio: null,
     avatarUrl: "",
@@ -149,7 +145,7 @@ export function parseGithubUser(value: unknown): GithubRestUser | null {
   if (
     record == null ||
     typeof record.login !== "string" ||
-    record.login === ""
+    record.login.trim() === ""
   ) {
     return null;
   }
@@ -160,10 +156,10 @@ export function parseGithubUser(value: unknown): GithubRestUser | null {
     login: record.login,
     id: record.id,
     nodeId: stringField(record.node_id),
-    followers: numberField(record.followers),
-    following: numberField(record.following),
-    publicRepos: numberField(record.public_repos),
-    publicGists: numberField(record.public_gists),
+    ...counter("followers", record.followers),
+    ...counter("following", record.following),
+    ...counter("publicRepos", record.public_repos),
+    ...counter("publicGists", record.public_gists),
     name: nullableString(record.name),
     bio: nullableString(record.bio),
     avatarUrl: stringField(record.avatar_url),
@@ -187,10 +183,10 @@ export function parseGithubRepository(value: unknown): GithubRepository | null {
     name,
     description: nullableString(record.description),
     htmlUrl: stringField(record.html_url),
-    stargazersCount: numberField(record.stargazers_count),
-    forksCount: numberField(record.forks_count),
-    subscribersCount: numberField(record.subscribers_count),
-    openIssuesCount: numberField(record.open_issues_count),
+    ...counter("stargazersCount", record.stargazers_count),
+    ...counter("forksCount", record.forks_count),
+    ...counter("subscribersCount", record.subscribers_count),
+    ...counter("openIssuesCount", record.open_issues_count),
     language: nullableString(record.language),
     license: licenseField(record.license),
     ownerLogin: owner == null ? "" : stringField(owner.login),
@@ -217,8 +213,8 @@ export function parseGithubOwnerRepository(
     fork: record.fork === true,
     archived: record.archived === true,
     private: record.private === true,
-    stargazersCount: numberField(record.stargazers_count),
-    forksCount: numberField(record.forks_count),
+    ...counter("stargazersCount", record.stargazers_count),
+    ...counter("forksCount", record.forks_count),
     htmlUrl: stringField(record.html_url),
     description: nullableString(record.description),
     language: nullableString(record.language),
@@ -387,6 +383,10 @@ function licenseField(value: unknown): string | null {
   return null;
 }
 
-function numberField(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+function counter<Key extends string>(key: Key, value: unknown) {
+  const result: Partial<Record<Key, number>> = {};
+  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) {
+    result[key] = value;
+  }
+  return result;
 }

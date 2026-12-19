@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import { discoveryMetadata } from "@/lib/discovery";
 import { GENERATE_PATH_PREFIX } from "@/src/preview/permalink";
 import {
   PREVIEW_PLUGIN_IDS,
@@ -7,6 +7,7 @@ import {
   type PreviewPluginId,
   type PreviewWidgetId,
 } from "@/src/preview/types";
+import { CatalogFilter } from "./catalog-filter";
 
 /** Landing pack remains github (`PREVIEW_PLUGIN_IDS[0]`). */
 export const CATALOG_PLUGIN_ID: PreviewPluginId = PREVIEW_PLUGIN_IDS[0];
@@ -14,7 +15,7 @@ export const CATALOG_PLUGIN_ID: PreviewPluginId = PREVIEW_PLUGIN_IDS[0];
 /** First-party packs listed on `/generate/catalog`. */
 export const CATALOG_PLUGIN_IDS = PREVIEW_PLUGIN_IDS;
 
-/** Eight first-party widgets. Per-pack lists stay on `PREVIEW_WIDGETS_BY_PLUGIN`. */
+/** Per-pack lists come from `PREVIEW_WIDGETS_BY_PLUGIN`. */
 export const CATALOG_WIDGET_IDS = PREVIEW_WIDGET_IDS;
 
 export const CATALOG_HREF = `${GENERATE_PATH_PREFIX}/catalog`;
@@ -39,10 +40,33 @@ export type CatalogEntryKind = "plugin" | "widget";
 
 export type CatalogEntry = {
   id: PreviewPluginId | PreviewWidgetId;
+  plugin: PreviewPluginId;
   kind: CatalogEntryKind;
   href: string;
   label: string;
+  description?: string;
+  thumbnail?: string;
 };
+
+const SAMPLE_THUMBNAILS: Readonly<Partial<Record<PreviewWidgetId, string>>> = {
+  repo: "/showcase/readme-showcase-repo.png",
+  latest: "/showcase/readme-showcase-latest.png",
+  contributions: "/showcase/readme-showcase-contributions.png",
+  coding: "/showcase/readme-showcase-coding.png",
+};
+
+const WIDGET_DESCRIPTIONS = {
+  stats: "GitHub profile statistics, stars and activity",
+  languages: "Programming language breakdown",
+  repo: "Featured open-source project and repository metrics",
+  "top-repos": "Popular or pinned GitHub projects",
+  contributions: "Contribution calendar and activity streaks",
+  coding: "Coding time by language, editor or project",
+  latest: "Latest article from an RSS feed",
+  feed: "Recent posts from an RSS feed",
+  json: "Data or metrics from a public JSON endpoint",
+  "now-playing": "Currently playing track on Spotify",
+} as Readonly<Partial<Record<PreviewWidgetId, string>>>;
 
 export function packHref(plugin: PreviewPluginId): string {
   return `${GENERATE_PATH_PREFIX}/${plugin}`;
@@ -55,12 +79,12 @@ export function catalogWidgetHref(
   return `${GENERATE_PATH_PREFIX}/${plugin}/${widget}`;
 }
 
-/** Four packs plus eight widgets. Widget hrefs stay on their pack, not github. */
 export function catalogEntries(): CatalogEntry[] {
   return [
     ...CATALOG_PLUGIN_IDS.map(
       (plugin): CatalogEntry => ({
         id: plugin,
+        plugin,
         kind: "plugin",
         href: packHref(plugin),
         label: `${plugin} pack`,
@@ -70,20 +94,27 @@ export function catalogEntries(): CatalogEntry[] {
       PREVIEW_WIDGETS_BY_PLUGIN[plugin].map(
         (widget): CatalogEntry => ({
           id: widget,
+          plugin,
           kind: "widget",
           href: catalogWidgetHref(plugin, widget),
           label: widget,
+          ...(SAMPLE_THUMBNAILS[widget]
+            ? { thumbnail: SAMPLE_THUMBNAILS[widget] }
+            : {}),
+          ...(WIDGET_DESCRIPTIONS[widget]
+            ? { description: WIDGET_DESCRIPTIONS[widget] }
+            : {}),
         }),
       ),
     ),
   ];
 }
 
-export const metadata: Metadata = {
-  title: "Catalog",
-  description:
-    "First-party visual catalog: github, wakatime, rss, and http packs plus widgets demo, stats, languages, repo, coding, feed, json, and chips.",
-};
+export const metadata = discoveryMetadata(
+  CATALOG_HREF,
+  "Widget catalog for cards and dashboards",
+  "Browse GitHub projects, coding activity, feeds and JSON metrics. Choose a widget to customize or arrange several cards on a dashboard.",
+);
 
 const CATALOG_CSS = `
 [data-slot="generate-catalog"] {
@@ -135,6 +166,39 @@ const CATALOG_CSS = `
   outline: 2px solid var(--color-fd-ring, currentColor);
   outline-offset: 2px;
 }
+[data-slot="generate-catalog-filter"] {
+  display: grid;
+  gap: 0.5rem;
+  margin-block-start: 0.25rem;
+}
+[data-slot="generate-catalog-filter"] label {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+[data-slot="generate-catalog-filter"] input {
+  width: min(100%, 28rem);
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: var(--color-fd-background);
+  color: var(--color-fd-foreground);
+}
+[data-slot="generate-catalog-filter"] input:focus-visible {
+  outline: 2px solid var(--color-fd-ring, currentColor);
+  outline-offset: 2px;
+}
+[data-slot="generate-catalog-count"] {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--color-fd-muted-foreground);
+}
+[data-slot="generate-catalog-link"] {
+  gap: 0.375rem;
+}
+[data-slot="generate-catalog-pack"] {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.75rem;
+}
 `;
 
 const INDEX_LABELS: Record<(typeof CATALOG_INDEX_HREFS)[number], string> = {
@@ -146,7 +210,6 @@ const INDEX_LABELS: Record<(typeof CATALOG_INDEX_HREFS)[number], string> = {
   [BITS_HREF]: "bits",
 };
 
-/** `/generate/catalog` — first-party visual gallery for all four packs. */
 export default function GenerateCatalogPage() {
   const entries = catalogEntries();
 
@@ -164,19 +227,32 @@ export default function GenerateCatalogPage() {
         Catalog
       </h2>
       <p data-slot="generate-catalog-lede">
-        First-party visual gallery for packs{" "}
-        {CATALOG_PLUGIN_IDS.map((id) => (
-          <code key={id}>{id}</code>
-        ))}{" "}
-        (
-        {CATALOG_WIDGET_IDS.map((id) => (
-          <code key={id}>{id}</code>
-        ))}
-        ), not a plugin marketplace. Card size is 480×160.
+        Browse widgets for cards and dashboards. Choose a widget to customize a
+        480×160 card or open a pack to see its related widgets.
       </p>
-      <a data-slot="generate-catalog-index" href={SHOWCASE_HREF}>
-        Profile card showcase
-      </a>
+      <ul data-slot="generate-catalog-indexes" aria-label="Starting points">
+        <li>
+          <a data-slot="generate-catalog-index" href={SHOWCASE_HREF}>
+            Profile card showcase
+          </a>
+        </li>
+        <li>
+          <a
+            data-slot="generate-catalog-index"
+            href="/generate/github?dashboard=portfolio"
+          >
+            Portfolio dashboard
+          </a>
+        </li>
+        <li>
+          <a
+            data-slot="generate-catalog-index"
+            href="/generate/http/json?dashboard=metric"
+          >
+            Use local JSON
+          </a>
+        </li>
+      </ul>
       <ul data-slot="generate-catalog-indexes">
         {CATALOG_INDEX_HREFS.map((href) => (
           <li key={href}>
@@ -186,19 +262,7 @@ export default function GenerateCatalogPage() {
           </li>
         ))}
       </ul>
-      <ul data-slot="generate-catalog-list">
-        {entries.map((entry) => (
-          <li
-            key={`${entry.kind}-${entry.id}`}
-            data-kind={entry.kind}
-            data-id={entry.id}
-          >
-            <a data-slot="generate-catalog-link" href={entry.href}>
-              {entry.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <CatalogFilter entries={entries} />
     </nav>
   );
 }

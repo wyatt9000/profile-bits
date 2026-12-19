@@ -149,10 +149,8 @@ describe("auth.query-key.ts.template", () => {
   it("is a literal scheme filename, not an interpolated path", () => {
     expect(templatePath.endsWith("auth.query-key.ts.template")).toBe(true);
     expect(template).not.toContain("auth.{{scheme}}.ts.template");
-    expect(template).toContain("{{id}}AuthorizationHeader");
-    expect(template).toContain("{{id}}RequiresAuthorization");
+    expect(template).toContain("create{{Id}}Auth");
     expect(template).toContain("return {};");
-    expect(template).toContain("return true;");
     expect(template).toContain("searchParams.set({{ID}}_QUERY_KEY_PARAM");
     expect(template).toContain("fail_job");
     expect(template).not.toMatch(/Authorization:\s*`?Bearer/);

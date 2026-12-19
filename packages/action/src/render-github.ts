@@ -9,8 +9,10 @@ import type {
 import type {
   GithubClient,
   GithubPayloadInput,
+  GithubWidgetPayload,
 } from "@profile-bits/integrations";
 import { type FromJsxResult, renderCard } from "@profile-bits/renderer";
+import { githubPayloadKey } from "../../integrations/src/github/client.ts";
 import { buildContributionsCard } from "../../plugins/src/github/widgets/contributions/render.js";
 import {
   buildDemoCard,
@@ -27,6 +29,7 @@ import type {
 } from "./engine.ts";
 import { mapRenderError } from "./map-render-error.ts";
 import type { createActionCardMedia } from "./prepare-media.ts";
+import { RenderSnapshots } from "./render-snapshots.ts";
 import { logWorkflowWarning } from "./workflow-log.ts";
 
 export class UnhandledGithubWidgetError extends Error {
@@ -41,12 +44,19 @@ export function createGithubRenderWidget(input: {
   client: GithubClient;
   prepareMedia?: ReturnType<typeof createActionCardMedia> | undefined;
 }): RenderWidget {
+  const snapshots = new RenderSnapshots<GithubWidgetPayload>();
+  const client = {
+    loadPayload: (demand: GithubPayloadInput) =>
+      snapshots.get(githubPayloadKey(demand), demand.signal, (signal) =>
+        input.client.loadPayload(signal ? { ...demand, signal } : demand),
+      ),
+  };
   return async (request) =>
-    renderGithubWidget(input.client, request, input.prepareMedia);
+    renderGithubWidget(client, request, input.prepareMedia);
 }
 
 async function renderGithubWidget(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
   prepareMedia?: ReturnType<typeof createActionCardMedia>,
 ): Promise<WidgetRenderResult> {
@@ -86,7 +96,7 @@ export function renderGithubDemo(
 }
 
 function renderStats(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
   prepareMedia?: ReturnType<typeof createActionCardMedia>,
 ): Promise<WidgetRenderResult> {
@@ -106,7 +116,7 @@ function renderStats(
 }
 
 function renderLanguages(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
 ): Promise<WidgetRenderResult> {
   const options = languagesOptions(request);
@@ -120,7 +130,7 @@ function renderLanguages(
 }
 
 function renderRepo(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
   prepareMedia?: ReturnType<typeof createActionCardMedia>,
 ): Promise<WidgetRenderResult> {
@@ -141,7 +151,7 @@ function renderRepo(
 }
 
 function renderTopRepos(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
 ): Promise<WidgetRenderResult> {
   const options = topReposOptions(request);
@@ -158,13 +168,14 @@ function renderTopRepos(
 }
 
 function renderContributions(
-  client: GithubClient,
+  client: Pick<GithubClient, "loadPayload">,
   request: WidgetRenderRequest,
 ): Promise<WidgetRenderResult> {
   const options = contributionsOptions(request);
   return renderWidgetCard(request, options, async () =>
     buildContributionsCard({
       payload: await client.loadPayload(payloadInput(request)),
+      canContributions: request.capabilities.canContributions,
       options,
       theme: request.theme,
     }),
@@ -228,6 +239,7 @@ function payloadInput(
           : [];
   return {
     user: request.inputs.user ?? "",
+    ...(request.signal === undefined ? {} : { signal: request.signal }),
     widget: request.id,
     includePrivate: options.include_private ?? false,
     includeForks: options.include_forks ?? false,

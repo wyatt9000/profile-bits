@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   applyPolarityFilename,
+  CARD_SIZE,
   CODING_API_DOMAIN_DEFAULT,
   CODING_INCLUDE_DEFAULT,
   CODING_LIMIT_DEFAULT,
@@ -42,6 +43,7 @@ import {
   expandChipsRequest,
   type NormalizedBadge,
   normalizeBadgeJson,
+  type RssFeedDump,
   selectCodingPayload,
   type WakatimeStatsData,
   WakatimeStatsEnvelopeSchema,
@@ -58,6 +60,7 @@ import {
 import type { WidgetTheme } from "@profile-bits/renderer";
 import {
   assertTakumiTree,
+  cardDescription,
   fromJsx,
   MAX_RENDER_IMAGE_BYTES,
   prepareRenderImages,
@@ -69,15 +72,21 @@ import {
 import { createElement } from "react";
 import { createHtmlScrapeClient } from "../../../../../packages/integrations/src/html-scrape/index";
 import { isGithubOwnedHost } from "../../../../../packages/integrations/src/rss/hosts";
+import { languagesViewModel } from "../../../../../packages/plugins/src/github/widgets/languages/view-model";
+import { statsViewModel } from "../../../../../packages/plugins/src/github/widgets/stats/view-model";
+import { topReposViewModel } from "../../../../../packages/plugins/src/github/widgets/top-repos/view-model";
 import { ChipsWidget } from "../../../../../packages/plugins/src/http/widgets/chips/index";
 import {
   isEmptyJsonResult,
   jsonTemplate,
   searchJson,
 } from "../../../../../packages/plugins/src/http/widgets/json/index";
+import { mapField } from "../../editor/local-data";
 import { bitSampleElement } from "../../generate/bit-samples";
+import { pickPublicHttpsUrl } from "../permalink";
 import { validateEnabledWidgets } from "../preview-registry";
 import {
+  type DashboardPreviewRequest,
   isPreviewCodingRange,
   isPreviewGithubWidgetId,
   type PreviewBitName,
@@ -182,6 +191,7 @@ export type PreviewRenderInput = {
   theme: WidgetTheme;
   motion: boolean;
   payload: unknown;
+  metric?: { label: string; empty: boolean };
   options: PreviewOptions;
   user: string;
 };
@@ -196,7 +206,7 @@ export type PreviewWakatimeClient = {
 };
 
 export type PreviewRssClient = {
-  fetchFeed: (url: string) => Promise<unknown>;
+  fetchFeed: (url: string) => Promise<RssFeedDump>;
 };
 
 export type PreviewHttpClient = {
@@ -254,8 +264,110 @@ export function clearPreviewGithubCache(): void {
 }
 
 export async function renderPreview(
-  body: PreviewRequest,
+  body: PreviewRequest | DashboardPreviewRequest,
   host: RenderPreviewHost = {},
+): Promise<PreviewResponse> {
+  const snapshotTime = host.now?.() ?? new Date();
+  if ("dashboardMetrics" in body) {
+    return renderDashboardMetrics(body, {
+      ...host,
+      now: () => snapshotTime,
+      includeLayout: false,
+    });
+  }
+  const response = await renderPreviewResult(body, {
+    ...host,
+    now: () => snapshotTime,
+  });
+  const targets =
+    body.scope === "bit"
+      ? [{ bit: body.bit }]
+      : requestedWidgets(body).map((widget) => ({ widget }));
+  const members = themeMembersFor({
+    theme: toThemeConfig(body.theme),
+    output_pair: body.output_pair,
+  });
+  const ids = new Set(response.files.map(({ id }) => id));
+  const missing = targets
+    .flatMap((target) =>
+      members.map(({ polarity }) => fileId(target, polarity, body.output_pair)),
+    )
+    .filter((id) => !ids.has(id));
+  return missing.length ? { ...response, missing } : response;
+}
+
+/** Evaluate the entire selection against one public JSON response. Never return
+ * a raw source, use the HTML scraper, or substitute a fixture on this path. */
+async function renderDashboardMetrics(
+  body: DashboardPreviewRequest,
+  host: RenderPreviewHost,
+): Promise<PreviewResponse> {
+  host.signal?.throwIfAborted();
+  const generatedAt = isoNow(host);
+  const unavailable: PreviewResponse = {
+    generatedAt,
+    files: [],
+    provenance: "fixture",
+    missing: ["source"],
+  };
+  const url = visitorHttpsUrl(pickPublicHttpsUrl(body.options.json?.url));
+  if (
+    host.fixturesOnly ||
+    !url ||
+    body.plugin !== "http" ||
+    body.widget !== "json"
+  )
+    return unavailable;
+  let payload: unknown;
+  try {
+    const client = await createLiveClientHub(host).http();
+    if (!client) return unavailable;
+    payload = await client.fetchJson({ url, auth: "none" });
+    if (payload === undefined) return unavailable;
+  } catch (error) {
+    host.signal?.throwIfAborted();
+    return isRateLimitedFailure(error)
+      ? { ...unavailable, provenance: "rate_limited" }
+      : unavailable;
+  }
+  const files: PreviewFile[] = [];
+  const missing: string[] = [];
+  for (const [index, metric] of body.dashboardMetrics.entries()) {
+    host.signal?.throwIfAborted();
+    const selection = mapField(payload, metric.path);
+    const id = `metric-${index}`;
+    if ("error" in selection) {
+      missing.push(id);
+      continue;
+    }
+    const rendered = await filesForTarget(
+      { ...body, theme: metric.theme },
+      { widget: "json" },
+      selection.value,
+      host,
+      "live",
+      { label: metric.label, empty: selection.empty },
+    );
+    for (const file of rendered) {
+      files.push({
+        ...file,
+        id: `${id}-${file.id}`,
+        dashboardIndex: index,
+        summary: `${metric.label} · ${selection.preview}`,
+      });
+    }
+  }
+  return {
+    files,
+    provenance: "live",
+    generatedAt,
+    ...(missing.length ? { missing } : {}),
+  };
+}
+
+async function renderPreviewResult(
+  body: PreviewRequest,
+  host: RenderPreviewHost,
 ): Promise<PreviewResponse> {
   host.signal?.throwIfAborted();
   const generatedAt = isoNow(host);
@@ -291,7 +403,7 @@ export async function renderPreview(
       return fixtureResponse(body, host, generatedAt, "fixture");
     }
     const files = await renderWidgets(body, widgets, client, host, token);
-    return { files, provenance: "live", generatedAt };
+    return responseFromFiles(files, generatedAt);
   } catch (error) {
     host.signal?.throwIfAborted();
     if (isRateLimitedFailure(error)) {
@@ -466,6 +578,19 @@ function createLiveClientHub(host: RenderPreviewHost): LiveClientHub {
   };
 }
 
+function responseFromFiles(
+  files: PreviewFile[],
+  generatedAt: string,
+): PreviewResponse {
+  return {
+    files,
+    provenance: files.some(({ source }) => source === "live")
+      ? "live"
+      : "fixture",
+    generatedAt,
+  };
+}
+
 async function renderOptionalLivePreview(
   body: PreviewRequest,
   widgets: readonly PreviewWidgetId[],
@@ -482,18 +607,17 @@ async function renderOptionalLivePreview(
   const live = createLiveClientHub(host);
   try {
     const files: PreviewFile[] = [];
-    let usedLive = false;
     const fixturePayload = await loadFixturePayload(host);
 
     for (const widget of widgets) {
       host.signal?.throwIfAborted();
       try {
         const loaded = await loadLiveWidgetPayload(widget, body, live, host);
-        if (loaded != null) {
+        // JSON null is a successful value. Only undefined means no response.
+        if (loaded !== undefined) {
           files.push(
             ...(await filesForTarget(body, { widget }, loaded, host, "live")),
           );
-          usedLive = true;
           continue;
         }
       } catch (error) {
@@ -513,11 +637,7 @@ async function renderOptionalLivePreview(
       );
     }
 
-    return {
-      files,
-      provenance: usedLive ? "live" : "fixture",
-      generatedAt,
-    };
+    return responseFromFiles(files, generatedAt);
   } catch (error) {
     host.signal?.throwIfAborted();
     if (isRateLimitedFailure(error)) {
@@ -532,11 +652,11 @@ async function loadLiveWidgetPayload(
   body: PreviewRequest,
   live: LiveClientHub,
   host: RenderPreviewHost,
-): Promise<unknown | null> {
+): Promise<unknown> {
   if (widget === "coding") {
     const client = await live.wakatime();
     if (client == null) {
-      return null;
+      return undefined;
     }
     return client.fetchStats({
       range: codingRange(body.options),
@@ -548,28 +668,29 @@ async function loadLiveWidgetPayload(
   if (widget === "feed") {
     const url = visitorHttpsUrl(body.options.feed?.url);
     if (url == null) {
-      return null;
+      return undefined;
     }
     const client = await live.rss();
     if (client == null) {
-      return null;
+      return undefined;
     }
-    return client.fetchFeed(url);
+    const { items } = await client.fetchFeed(url);
+    return items;
   }
   if (widget === "json") {
     const url = visitorHttpsUrl(body.options.json?.url);
     if (url == null) {
-      return null;
+      return undefined;
     }
     return loadLiveJsonOrScrape(url, body, live);
   }
   if (widget === "chips") {
     if (!isHttpLiveEnabled(host)) {
-      return null;
+      return undefined;
     }
     return loadLiveChips(body, live);
   }
-  return null;
+  return undefined;
 }
 
 async function loadLiveJsonOrScrape(
@@ -933,6 +1054,7 @@ async function filesForTarget(
   payload: unknown,
   host: RenderPreviewHost,
   source: PreviewPayloadSource = "fixture",
+  metric?: PreviewRenderInput["metric"],
 ): Promise<PreviewFile[]> {
   const files: PreviewFile[] = [];
   for (const member of themeMembersFor({
@@ -945,7 +1067,7 @@ async function filesForTarget(
     const filename = fileName(body, target, member.polarity);
     const mime = mimeFor(body.format);
     const resolvedPayload =
-      target.widget !== undefined
+      target.widget !== undefined && !metric
         ? payloadForWidget(target.widget, payload, body.options, source)
         : payload;
     const input: PreviewRenderInput = {
@@ -955,6 +1077,7 @@ async function filesForTarget(
       theme: member.theme,
       motion,
       payload: resolvedPayload,
+      ...(metric ? { metric } : {}),
       options: body.options,
       user: body.user,
     };
@@ -969,12 +1092,19 @@ async function filesForTarget(
     if (encoded === null) {
       continue;
     }
+    const summary = previewSummary(input, source) ?? encoded.summary;
     files.push({
       id,
       mime,
       bytesBase64: toBase64(encoded.baked),
       filename,
       animated: motion,
+      ...(target.widget === undefined ? {} : { widget: target.widget }),
+      polarity: member.polarity,
+      width: CARD_SIZE.width / (body.format === "ico" ? 2 : 1),
+      height: CARD_SIZE.height / (body.format === "ico" ? 2 : 1),
+      source,
+      ...(summary ? { summary } : {}),
       ...(encoded.layout === null
         ? {}
         : { layoutBytesBase64: toBase64(encoded.layout) }),
@@ -983,24 +1113,119 @@ async function filesForTarget(
   return files;
 }
 
+function previewSummary(
+  input: PreviewRenderInput,
+  source: PreviewPayloadSource,
+): string | undefined {
+  if (input.widget === "top-repos") {
+    const model = topReposViewModel(
+      input.payload,
+      input.options["top-repos"] ?? {},
+    );
+    const ranking =
+      model.source === "pinned"
+        ? "Pinned GitHub projects in profile order"
+        : "GitHub repositories by stars";
+    return [
+      ranking,
+      ...model.items.map((row) =>
+        [row.title, row.meta].filter(Boolean).join(" · "),
+      ),
+    ]
+      .join(". ")
+      .slice(0, 720);
+  }
+  if (
+    input.widget === "repo" &&
+    input.payload &&
+    typeof input.payload === "object" &&
+    "repository" in input.payload
+  ) {
+    const repo = input.payload.repository;
+    if (
+      repo &&
+      typeof repo === "object" &&
+      "fullName" in repo &&
+      typeof repo.fullName === "string"
+    )
+      return (
+        (source === "fixture" ? "Sample project " : "GitHub repository ") +
+        repo.fullName
+      );
+  }
+  if (input.widget === "stats") {
+    const include = input.options.stats?.include;
+    const { login, chips } = statsViewModel(
+      input.payload,
+      include ? { include: [...include] } : {},
+      source === "fixture",
+    );
+    return [
+      `GitHub statistics for ${login}`,
+      ...chips.map(({ label, value }) => `${label}: ${value}`),
+    ]
+      .join(". ")
+      .slice(0, 420);
+  }
+  if (input.widget === "languages") {
+    const { exclude, ...options } = input.options.languages ?? {};
+    const { rows } = languagesViewModel(input.payload, {
+      ...options,
+      ...(exclude === undefined ? {} : { exclude: [...exclude] }),
+    });
+    return rows.length
+      ? `Languages: ${rows.map(({ name, pct }) => `${name} ${pct}%`).join("; ")}`.slice(
+          0,
+          420,
+        )
+      : "No language data";
+  }
+  if (input.widget === "feed" && Array.isArray(input.payload)) {
+    const titles = (input.payload as FeedItem[])
+      .map(({ title }) => title)
+      .slice(0, 6);
+    return titles.length
+      ? `Feed articles: ${titles.join("; ")}`.slice(0, 420)
+      : "No feed items";
+  }
+  return undefined;
+}
+
+// Gallery examples must render even on a disconnected host. Never resolve a
+// sample's illustrative URL. Only pass bytes from our own static asset.
+async function galleryImage(): Promise<Uint8Array> {
+  return readFileSync(
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../public/brand/profile-bits-256.png",
+    ),
+  );
+}
+
 async function encodePreviewCard(
   input: PreviewRenderInput,
   host: RenderPreviewHost,
   source: PreviewPayloadSource,
-): Promise<{ baked: Uint8Array; layout: Uint8Array | null } | null> {
+): Promise<{
+  baked: Uint8Array;
+  layout: Uint8Array | null;
+  summary?: string;
+} | null> {
   const override = input.motion ? host.renderMotion : host.renderStill;
   if (override !== undefined) {
     const baked = toUint8(await override(input));
     return baked === null ? null : { baked, layout: null };
   }
   try {
-    const node = await previewNode(input);
+    const node = await previewNode(input, source);
     const images =
-      source === "live" &&
-      (input.widget === "repo" || input.widget === "stats") &&
-      host.createGithubClient === undefined
-        ? await prepareRenderImages(node, loadGithubMedia, host.signal)
-        : undefined;
+      input.bit !== undefined
+        ? await prepareRenderImages(node, galleryImage, host.signal)
+        : source === "live" &&
+            (input.widget === "repo" || input.widget === "stats") &&
+            host.createGithubClient === undefined
+          ? await prepareRenderImages(node, loadGithubMedia, host.signal)
+          : undefined;
     const { contents } = await renderCard(node, input.format, {
       animated: input.motion,
       images,
@@ -1012,12 +1237,13 @@ async function encodePreviewCard(
     }
     // Keep the baked output available if the optional layout backend fails.
     const layout =
-      host.includeLayout === false
+      host.includeLayout === false && !input.motion
         ? null
         : await renderWasmLayout(node, { images, signal: host.signal }).catch(
             () => null,
           );
-    return { baked, layout };
+    const summary = cardDescription(node).slice(0, 720);
+    return { baked, layout, summary };
   } catch (error) {
     host.signal?.throwIfAborted();
     if (input.motion) {
@@ -1027,11 +1253,17 @@ async function encodePreviewCard(
   }
 }
 
-async function previewNode(input: PreviewRenderInput) {
+async function previewNode(
+  input: PreviewRenderInput,
+  source: PreviewPayloadSource,
+) {
   if (input.bit !== undefined) {
     const node = await fromJsx(
       bitSampleElement(input.bit, input.theme) as Parameters<typeof fromJsx>[0],
     );
+    const title = `${input.bit} sample`;
+    node.attributes = { ...node.attributes, title };
+    if (!cardDescription(node)) node.attributes["aria-label"] = title;
     assertTakumiTree(node);
     return node;
   }
@@ -1063,7 +1295,8 @@ async function previewNode(input: PreviewRenderInput) {
     const value = input.payload;
     const node = jsonTemplate({
       value,
-      empty: isEmptyJsonResult(value),
+      empty: input.metric?.empty ?? isEmptyJsonResult(value),
+      ...(input.metric ? { label: input.metric.label } : {}),
       theme: palette,
     });
     assertTakumiTree(node);
@@ -1094,6 +1327,7 @@ async function previewNode(input: PreviewRenderInput) {
   }
   const node = await githubPreviewNode({
     widget,
+    canContributions: source === "fixture",
     theme: input.theme,
     payload: input.payload,
     options: input.options,
@@ -1142,9 +1376,6 @@ function payloadForWidget(
     return codingPayloadFrom(payload, options);
   }
   if (widget === "feed") {
-    if (source === "live" && Array.isArray(payload)) {
-      return sliceFeedItems(payload as FeedItem[], feedLimit(options));
-    }
     return feedItemsFrom(payload, options);
   }
   if (widget === "json") {
@@ -1161,7 +1392,7 @@ function payloadForWidget(
     return chipPayloadsFrom(payload, options);
   }
   if (widget === "repo" && source === "fixture") {
-    return withFixtureRepository(payload);
+    return withFixtureRepository(payload, options.repo?.repo);
   }
   if (
     widget === "contributions" &&
@@ -1172,17 +1403,16 @@ function payloadForWidget(
   ) {
     return { ...payload, calendar: fixtureCalendar };
   }
-  if (
-    widget === "top-repos" &&
-    source === "fixture" &&
-    options["top-repos"]?.source === "pinned"
-  ) {
-    return withFixturePins(payload);
+  if (widget === "top-repos" && source === "fixture") {
+    return withFixtureRepositories(
+      payload,
+      options["top-repos"]?.source === "pinned",
+    );
   }
   return payload;
 }
 
-function withFixturePins(payload: unknown): unknown {
+function withFixtureRepositories(payload: unknown, pinned: boolean): unknown {
   if (
     payload === null ||
     typeof payload !== "object" ||
@@ -1190,6 +1420,11 @@ function withFixturePins(payload: unknown): unknown {
     !Array.isArray(payload.repos)
   ) {
     return payload;
+  }
+  if (!pinned) {
+    return "repositories" in payload
+      ? payload
+      : { ...payload, repositories: payload.repos };
   }
   const pinnedItems = payload.repos
     .filter(
@@ -1211,7 +1446,7 @@ function withFixturePins(payload: unknown): unknown {
 }
 
 /** Map static octocat `repos[0]` (Hello-World) when loadPayload omitted `repository`. */
-function withFixtureRepository(payload: unknown): unknown {
+function withFixtureRepository(payload: unknown, subject?: string): unknown {
   if (
     payload == null ||
     typeof payload !== "object" ||
@@ -1222,6 +1457,20 @@ function withFixtureRepository(payload: unknown): unknown {
   const rec = payload as Record<string, unknown>;
   if (rec.repository != null) {
     return payload;
+  }
+  if (subject && fixtureRepository && subject !== fixtureRepository.fullName) {
+    const matched = Array.isArray(rec.repos)
+      ? rec.repos.find((item) => item?.fullName === subject)
+      : undefined;
+    return {
+      ...rec,
+      repository: matched ?? {
+        fullName: subject,
+        name: subject.split("/").at(-1),
+        description: "Sample project · Connect your repository to refresh.",
+        topics: ["example"],
+      },
+    };
   }
   const repos = rec.repos;
   if (!Array.isArray(repos) || repos.length === 0) {

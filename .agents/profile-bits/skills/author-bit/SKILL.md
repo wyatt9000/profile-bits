@@ -1,11 +1,11 @@
 ---
 name: author-bit
 description: >-
-  Completes shared UI bits under packages/bits. Use when authoring Theme, Chip,
-  other shipped bits, or a new OpenSpec-approved bit. NOT for yaml themes, palettes, packs,
-  widgets, MCP, or Shields.io badges.
+  Authors shared Takumi-safe primitives under packages/bits. Use to inspect
+  a live bit such as Theme or Chip, complete an existing bit, or plan a new
+  shared bit. Not for YAML theme selection, palettes, cards, or README badges.
 license: MIT
-compatibility: Requires the profile-bits repo; OpenSpec author-plugin spec; packages/bits and packages/core/src/types.ts.
+compatibility: Requires the profile-bits repo, the OpenSpec author-plugin contract, and packages/bits.
 metadata:
   author: profile-bits
   version: "0.1.0"
@@ -13,177 +13,77 @@ metadata:
 
 # Author bit
 
-Author shared Takumi-safe primitives in `packages/bits/src/<BitName>.tsx`.
-This skill owns bits, not yaml configuration, cards, packs, or palette hex.
-Load [destinations](references/destinations.md) only after empty arguments have
-been ruled out.
+Own the shared component, named export, inventory entry, and focused tests
+in `packages/bits`. Bits are not packs, YAML options, or palette data.
+
+## Empty args / help
+
+Show these modes and stop before reading package files, OpenSpec, or references:
+
+1. Inspect or complete an existing shared bit.
+2. Plan an absent shared bit (OpenSpec-first for a public addition).
+3. Route palettes, data sources, cards, and packs to their owning skills.
+
+Do not inventory, copy templates, or write files on this path.
 
 ## Dispatch
 
-| `$ARGUMENTS` | Result |
+| Intent | Route |
 | --- | --- |
-| *(empty)* / `help` | Show the gallery below and stop |
-| Complete a name in live `BIT_EXPORTS` | Inventory its source, export, and tests; complete missing work without replacing complete code |
-| Complete `Chip` | Inventory **both** Chip APIs (children-only and split), then stop as complete-existing if source+export exist. Not Shields.io |
-| Add a bit beyond the shipped set | Require an OpenSpec delta first, then use `templates/Bit.template` |
-| yaml `theme`, named palette, flavor, swatch, or token map | Stop → `author-palette` |
-| Bare `theme` with no destination | Stop → `author` gallery; do not guess |
-| widget/card or pack-level `bitsUsed` | Stop → `author-widget` or `author-plugin` |
-| data source / new API | Stop → `author-integration` |
-| README Shields.io badges | Stop → sibling `.agents/profile-bits-readme` or `add-badges` |
-| MCP, flattened Action input, dest containing parent traversal | Refuse |
+| Named shared primitive, `Theme` component, or in-card `Chip` | Inspect the live export, source, and tests using [destinations](references/destinations.md) |
+| `Cover` | Inspect `Image`; never create `Cover.tsx` |
+| Named theme, flavor, swatches, or token map | `author-palette`; consumer YAML only → sibling `render` |
+| Bare `theme` | `author` gallery; do not guess |
+| Card composition or pack-level `bitsUsed` | `author-widget` or `author-plugin` |
+| Data source | `author-integration` |
+| Shields.io README image | Sibling README tooling or `add-badges` |
 
-Natural-language `Theme bit` routes here. Bare `theme` without a destination is
-ambiguous and routes back to the `author` gallery. In-card `Chip` routes here;
-a Shields.io README image does not. Yaml theme and named palettes route to
-`author-palette`. Never create `author-theme` or `author-badge`.
+Refuse overlay primitives (`Dialog`, `Toast`, `Popover`, `Dropdown`, `Command`),
+MCP, flattened Action inputs, and destinations containing parent traversal.
+Do not create `author-theme`, `author-chip`, or `author-badge`.
 
-## Empty args
+## Inspect before writing
 
-Empty arguments and help sit above all reads. Show these modes and **stop**:
+1. Read `packages/bits/AGENTS.md`. Validate a single PascalCase name; resolve
+   the `Cover` alias before checking paths. Follow `BIT_EXPORTS` from
+   `packages/bits/src/index.ts` to `packages/bits/src/bit-names.ts`. Check
+   manifest membership, the named barrel export, the destination source,
+   and related tests. If the recipe exists, `just authoring plan bit
+   <PascalCase>` (optionally `--json`) can help inventory; it does not write.
+2. **Registered and complete:** report `complete-existing` when the bit has
+   live membership, source, and a named export, unless the request identifies
+   specific missing behavior or tests. Report any known gallery gap separately.
+   Do not copy a template, rewrite code, or run docs closeout on this stop.
+3. **Registered but incomplete:** repair only the missing source, export, or
+   behavior and tests when authorized. Never copy the generic template onto
+   a Frozen 11 component; that is a template lock, not an inventory list.
+4. **Library-only:** if component source or a named export exists outside
+   `BIT_EXPORTS`, report the occupied destination. Inspect or qualify it in
+   place; do not overwrite it, claim it is in the gallery, or silently add it
+   to the public bit inventory.
+5. **Absent:** no source, named export, or manifest entry. For a new shared
+   bit, require an OpenSpec-approved name and behavior before authoring or
+   registering it. Use the contained `templates/Bit.template` only for an
+   approved absent source outside Frozen 11. Add the named barrel export,
+   `BIT_EXPORTS` entry in `bit-names.ts`, and focused tests. For a local
+   template proof, keep the typed export and render sample in an isolated
+   fixture; do not add a public bit ID to the checkout just to prove it.
 
-1. Complete a shipped bit (Frozen 11, a README-card bit, or a useful bit).
-2. Propose a further shared bit through OpenSpec.
-3. Route yaml themes and named palettes to `author-palette`.
-4. Route data sources to `author-integration`.
-5. Route cards/packs to `author-widget` / `author-plugin`.
+Completing `Chip` inventories both the children-only and split APIs; see
+[destinations](references/destinations.md). Use typed, Takumi-safe `div`,
+`span`, and `img` with theme tokens; no DOM effects, portals, renderer engine
+imports, or hardcoded palette hex. Users never put `bits:` in YAML.
 
-Do not read `packages/bits`, `types.ts`, or OpenSpec. Do not copy a template,
-invent a bit name, or mutate files.
+## Completion and handoff
 
-## Frozen 11
+Run focused bit tests. The planned `just authoring check` uses an isolated
+fixture to typecheck the export and prove a real, non-fallback sample renders
+in both light and dark; it does not apply a scaffold, publish, or prove hosted
+registration. Run it when available and state which evidence was obtained.
 
-The complete-existing set is:
-
-`Theme`, `Frame`, `Stack`, `Row`, `Text`, `Muted`, `Stat`, `Bar`, `Chip`,
-`Avatar`, `Divider`.
-
-These are live exports in `packages/bits/src/index.ts`, not skill ids and not
-yaml keys. For any named frozen bit:
-
-1. Read `packages/bits/AGENTS.md`, the named source, `src/index.ts`, and related
-   tests.
-2. If the source and export already exist, report complete-existing and stop
-   (skip docs-closeout).
-3. If work is incomplete, extend only the missing source, export, or tests,
-   then load [docs-closeout](../../references/docs-closeout.md) and update
-   `packages/bits/AGENTS.md` when frozen-11 / Chip facts changed.
-4. Reserve `Bit.template` for a new, OpenSpec-approved name.
-
-Never grow the frozen 11 silently. README-card bits and useful bits are
-also complete-existing once their source and barrel export exist. A name
-outside that shipped set still needs an OpenSpec delta before code.
-
-## Shipped after Frozen 11
-
-README-card bits: `Image`, `Heatmap`, `Board`, `Icon`, `Grid`, `List`, `Time`.
-
-Useful bits: `Sparkline`, `Meter`, `Duration`, `Relative`, `Delta`,
-`Ordinal`, `Quote`, `Timeline`, `Empty`, `Figure`, `Table`, `StackBar`,
-`Compare`, `Legend`, `Code`, `Callout`, `Dot`, `Rating`, `Strip`, `Wrap`,
-`Ring`, `AvatarStack`, `KeyValue`, `Banner`, `Eyebrow`, `Status`.
-
-Completing any of those names inventories `packages/bits/src/<BitName>.tsx`
-and the barrel export, then stops as complete-existing when both exist.
-Do not copy `Bit.template` onto them. Ranking alias `Cover` is `Image`.
-`Dialog`, `Toast`, `Popover`, `Dropdown`, and `Command` stay refused.
-
-## Complete Chip
-
-`Chip` already ships two APIs in `packages/bits/src/Chip.tsx`. Completing Chip
-**inventories both**, then still **stops as complete-existing** when the
-source and `packages/bits/src/index.ts` export exist. Do not copy
-`Bit.template`. Do not rewrite complete Chip code.
-
-| API | Shape | Used by |
-| --- | --- | --- |
-| Children-only | `<Chip>followers</Chip>` | github `stats` / `languages` (bit-identical) |
-| Split | `{ label, message, messageColor? }` | http `chips` widget |
-
-Split chrome: pill `borderRadius` 999. Missing `messageColor` uses theme
-`accent`. Message ink is `readableInk(fill)` from `@profile-bits/themes`.
-Do not hardcode white. Do not invent flavor hex in bits. Related tests live
-in `packages/bits/src/index.test.ts`. Do not wrap `Stat` for split. Do not
-route Chip to Shields.io or create `author-badge`.
-
-## New bit workflow
-
-A name that is not already shipped (Frozen 11, README-card seven, or the
-useful set) changes the shared UI vocabulary and requires an OpenSpec delta
-before code.
-
-1. Confirm the request is a reusable bit rather than a card, palette, or pack.
-2. Reject names containing `/`, `..`, or anything outside PascalCase.
-3. Read `packages/bits/AGENTS.md`, all current bit sources, `src/index.ts`, and
-   the relevant OpenSpec contracts.
-4. Require the approved bit name and behavior in OpenSpec.
-5. Copy the single generic `templates/Bit.template` to
-   `packages/bits/src/<BitName>.tsx`; substitute `{{BitName}}`.
-6. Add one named export to `packages/bits/src/index.ts` and update
-   `BIT_EXPORTS`. Add focused tests.
-7. Load [docs-closeout](../../references/docs-closeout.md) and update
-   `packages/bits/AGENTS.md`.
-
-Do not create one template per frozen bit and do not rewrite the barrel unless
-an approved new bit actually lands.
-
-## Theme and badge split
-
-- `Theme` component in `packages/bits/src/Theme.tsx` → this skill.
-- Root yaml `theme`, named palettes, flavors, swatches, and seven-token maps →
-  `author-palette`. Never create `author-theme`.
-- `Chip` inside a rendered card → this skill. Completing Chip inventories
-  children-only **and** split `{ label, message, messageColor? }` here.
-- Shields.io `<img>` rows in a consumer README → sibling README tooling.
-  Completing Chip is not a Shields.io route.
-- A new pack that fetches badge data → OpenSpec, then
-  `author-integration` + `author-plugin` + `author-widget`.
-- A proposed `Badge` primitive → this skill only after OpenSpec; never create
-  `author-badge`.
-
-## Canonical terms
-
-- **Frozen 11:** Theme, Frame, Stack, Row, Text, Muted, Stat, Bar, Chip, Avatar, Divider.
-- **README-card bits:** Image, Heatmap, Board, Icon, Grid, List, Time.
-- **Useful bits:** Sparkline, Meter, Duration, Relative, Delta, Ordinal, Quote, Timeline, Empty, Figure, Table, StackBar, Compare, Legend, Code, Callout, Dot, Rating, Strip, Wrap, Ring, AvatarStack, KeyValue, Banner, Eyebrow, Status.
-- **Handwritten:** `packages/bits/AGENTS.md` after mutating success.
-- **Generated:** none for bits (`just generate-docs` does not rewrite AGENTS.md).
-
-## Critical rules
-
-1. Empty `$ARGUMENTS` / help show the gallery and stop (no reads, no writes).
-2. Complete-existing stops without rewriting `packages/bits/AGENTS.md`.
-3. A name outside Frozen 11, the README-card seven, and the useful set requires OpenSpec first; never silently grow `BIT_EXPORTS`.
-4. After mutating success, load docs-closeout and update `packages/bits/AGENTS.md`.
-5. Never copy into `DESIGN.md` or `apps/docs/**`.
-6. Never add MCP or flattened `plugin_*_*_*` inputs.
-7. Templates stay skill-local with no parent traversal.
-
-## Locks
-
-- Templates are skill-local and contain no parent traversal.
-- Users never put `bits:` in `.github/profile-bits.yml`.
-- Takumi imports stay in `@profile-bits/renderer`; bits use React-compatible
-  `div` / `span` / `img` only. No DOM effects, portals, or `document`.
-- Split Chip message ink uses `readableInk` from `@profile-bits/themes`. Do
-  not hardcode white. Do not invent flavor hex in bits.
-- Catalog decisions come from live `packages/core/src/types.ts`; never freeze a
-  first-party pack-id table here.
-- Never add MCP or flattened `plugin_<plugin>_<widget>_<option>` inputs.
-- Never call GitHub unauthenticated or use REST `/languages`.
-- Engine JSON is a subcommand flag; never run `openspec --json`.
-
-## Reference index
-
-Do not load all at once.
-
-| File | Load when |
-| --- | --- |
-| [destinations](references/destinations.md) | Named bit or approved new-bit work, after empty args |
-| [docs-closeout](../../references/docs-closeout.md) | Mutating success only |
-
-## Proof
-
-```bash
-pnpm dlx skills-ref@0.1.5 validate skills/author-bit
-```
+After a mutating success, use [docs closeout](../../references/docs-closeout.md)
+and update `packages/bits/AGENTS.md` if its facts changed. For a new or changed
+public bit sample, hand off `/generate/bits` coverage to the docs owner:
+verify a real sample in both polarities. Do not edit `apps/docs/**`,
+`DESIGN.md`, pack `bitsUsed`, or generated snapshots from this skill.
+`just generate-docs` refreshes playground fields only, not bit gallery samples.

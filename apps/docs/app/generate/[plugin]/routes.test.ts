@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { requestFromPathname } from "@/src/generate/shell";
+import { editorRequest } from "@/src/editor/route-state";
 import GenerateWidgetPage, {
   generateStaticParams as widgetParams,
 } from "./[widget]/page";
@@ -34,10 +34,7 @@ describe("generate catalog routes", () => {
       props: { "data-plugin": "steam", "data-widget": "recent" },
     });
     expect(
-      requestFromPathname(
-        "/generate/steam/recent",
-        "plugin=github&widget=stats",
-      ),
+      editorRequest("/generate/steam/recent", "plugin=github&widget=stats"),
     ).toMatchObject({ scope: "widget", plugin: "steam", widget: "recent" });
     await expect(
       GenerateWidgetPage({

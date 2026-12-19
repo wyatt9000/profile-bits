@@ -86,18 +86,22 @@ describe("runEngine wakatime publish probe", () => {
     }));
     const output: OutputPorts = { commitWidgets, gistWidgets };
 
-    const result = await runEngine(loaded({ output_action: "gist" }), {
-      probeCapabilities: () => GIST_CAPABILITIES,
-      renderWidget: renderCoding,
-      writeFiles,
-      output,
-    });
+    const result = await runEngine(
+      loaded({ output_action: "gist", committer_gist: "abc123" }),
+      {
+        probeCapabilities: () => GIST_CAPABILITIES,
+        renderWidget: renderCoding,
+        writeFiles,
+        output,
+      },
+    );
 
     expect(result.files).toEqual(["profile-bits/wakatime.svg"]);
     expect(result.did_commit).toBe(false);
     expect(writeFiles).toHaveBeenCalledOnce();
     expect(gistWidgets).toHaveBeenCalledOnce();
     expect(gistWidgets.mock.calls[0]?.[0]).toMatchObject({
+      gistId: "abc123",
       canGist: true,
       format: "svg",
     });
@@ -111,7 +115,7 @@ describe("runEngine wakatime publish probe", () => {
     const renderWidget = vi.fn<RenderWidget>(renderCoding);
 
     await expect(
-      runEngine(loaded({ output_action: "gist" }), {
+      runEngine(loaded({ output_action: "gist", committer_gist: "abc123" }), {
         renderWidget,
         writeFiles,
       }),

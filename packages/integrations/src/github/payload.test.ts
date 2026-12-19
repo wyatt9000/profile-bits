@@ -7,6 +7,7 @@ import {
   LANGUAGES_NODES_QUERY,
 } from "./graphql.js";
 import {
+  emptyGithubUser,
   type GithubLanguageAccumulator,
   languageBytesFromTotals,
   mergeGithubLanguageBytes,
@@ -79,6 +80,36 @@ function dumpOwnerRepo() {
 }
 
 describe("parseGithubUser", () => {
+  it("preserves real zero counts and omits missing, null and malformed values", () => {
+    const user = parseGithubUser({
+      login: OCTOCAT,
+      id: 1,
+      following: null,
+      public_repos: 0,
+      public_gists: Number.NaN,
+    });
+    expect(user).not.toHaveProperty("followers");
+    expect(user).not.toHaveProperty("following");
+    expect(user).not.toHaveProperty("publicGists");
+    expect(user?.publicRepos).toBe(0);
+    expect(emptyGithubUser(OCTOCAT)).not.toHaveProperty("followers");
+    const raw = {
+      id: 1,
+      node_id: "R_1",
+      name: "test",
+      stargazers_count: 0,
+      open_issues_count: "unknown",
+    };
+    for (const repo of [
+      parseGithubRepository(raw),
+      parseGithubOwnerRepository(raw),
+    ]) {
+      expect(repo?.stargazersCount).toBe(0);
+      expect(repo).not.toHaveProperty("forksCount");
+      expect(repo).not.toHaveProperty("subscribersCount");
+      expect(repo).not.toHaveProperty("openIssuesCount");
+    }
+  });
   it("keeps name, bio, avatar_url, and created_at from GET /users/{login}", () => {
     const user = parseGithubUser(dumpUser());
     expect(user).toEqual({

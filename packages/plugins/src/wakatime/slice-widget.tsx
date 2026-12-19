@@ -1,13 +1,6 @@
-import {
-  Frame,
-  List,
-  Muted,
-  Stack,
-  StackBar,
-  Text,
-  Theme,
-} from "@profile-bits/bits";
+import { Frame, Muted, StackBar, Theme } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel, moreLabel } from "../card-panel.js";
 import type { SliceViewRow } from "./slice.js";
 
 function listItem(row: SliceViewRow): { title: string; meta: string } {
@@ -34,8 +27,7 @@ export function SliceWidget({
   return (
     <Theme theme={theme}>
       <Frame>
-        <Stack gap={4}>
-          <Text size={14}>{title}</Text>
+        <CardPanel heading={title + moreLabel(rows.length, 8)}>
           {empty ? (
             <Muted>{emptyText}</Muted>
           ) : (
@@ -47,10 +39,10 @@ export function SliceWidget({
                   label: row.name,
                 }))}
               />
-              <List items={rows.map(listItem)} />
+              <CardList items={rows.map(listItem)} twoColumns />
             </>
           )}
-        </Stack>
+        </CardPanel>
       </Frame>
     </Theme>
   );

@@ -17,8 +17,9 @@ docs-dev:
     pnpm run docs-dev
 
 # Local CLI (`profile-bits render`). Extra flags after `--`.
+[positional-arguments]
 render *args:
-    pnpm render -- {{ args }}
+    @pnpm --silent run render "$@"
 
 # Core codegen (thin action.yml). Pass `--check` in pre-commit/CI.
 generate-action *args:
@@ -36,6 +37,11 @@ validate-agent-plugins:
 check:
     pnpm check
     just validate-agent-plugins
+
+# Offline workflow for humans, agents, and CI.
+[positional-arguments]
+authoring *args:
+    node scripts/authoring.mts "$@"
 
 openspec *args:
     pnpm exec openspec {{ args }}

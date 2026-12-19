@@ -14,7 +14,7 @@ export function ScrobblesWidget(
         ) : (
           <Sparkline
             values={props.values}
-            label={props.title === "" ? undefined : props.title}
+            {...(props.title === "" ? {} : { label: props.title })}
           />
         )}
       </Frame>

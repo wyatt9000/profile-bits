@@ -1,3 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+// Scope annotations to a single engine run, including nested provider callbacks.
+export const workflowCommands = new AsyncLocalStorage<boolean>();
+
 export function escapeWorkflowCommand(message: string): string {
   return message
     .replaceAll("%", "%25")
@@ -11,7 +16,9 @@ export function logWorkflowWarning(input: {
 }): void {
   const { message, group } = input;
   process.stderr.write(`${message}\n`);
-  if (process.env.GITHUB_ACTIONS !== "true") {
+  const enabled =
+    workflowCommands.getStore() ?? process.env.GITHUB_ACTIONS === "true";
+  if (!enabled) {
     return;
   }
   process.stdout.write(`::warning::${escapeWorkflowCommand(message)}\n`);

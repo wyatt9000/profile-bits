@@ -17,7 +17,10 @@ type RatingsCardInput = {
 export async function buildRatingsCard(input: RatingsCardInput): Promise<Node> {
   const model = ratingsViewModel(input.payload);
   const node = await fromJsx(
-    createElement(RatingsWidget, { ...model, theme: input.theme }),
+    createElement(RatingsWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

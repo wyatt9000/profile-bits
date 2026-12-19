@@ -55,7 +55,7 @@ export const README_MODE_CHECKLIST = [
   {
     id: "not-camo-oracle",
     label:
-      "This playground is a layout and time-axis preview. It is not a Camo, ?sanitize=true, or README HTML-sanitizer oracle. The checklist states baked-output constraints only and does not predict rewriting.",
+      "This editor previews layout and animation. It is not a Camo, ?sanitize=true, or README HTML-sanitizer oracle. The checklist states baked-output constraints only and does not predict rewriting.",
   },
 ] as const;
 
@@ -183,10 +183,19 @@ export function readmeEmbedMarkdown(
   const name = normalizeFilename(filename);
   const path = readmeEmbedPath(name, outputDir);
   if (path === "") return "";
-  const resolvedAlt = (alt ?? fileStem(name))
+  const resolvedAlt = escapeAlt(alt ?? fileStem(name))
     .replace(/[\r\n]/g, " ")
     .replace(/[\\[\]]/g, "\\$&");
   return `![${resolvedAlt}](${path})`;
+}
+
+function escapeAlt(value: string) {
+  return value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replace(/[\r\n]/g, " ");
 }
 
 function readmeEmbedPath(name: string, outputDir: string): string {
@@ -267,6 +276,27 @@ const CARD_ALTERNATIVES: Partial<Record<WidgetOutputFile["id"], string>> = {
   languages: "Programming language breakdown",
 };
 
+/** Group only the light and dark files belonging to one image instance. */
+export function readmeImage(
+  variants: readonly Pick<
+    WidgetOutputFile,
+    "filename" | "polarity" | "width"
+  >[],
+  outputDir: string,
+  alt: string,
+): string {
+  const light = variants.find(({ polarity }) => polarity === "light");
+  const dark = variants.find(({ polarity }) => polarity === "dark");
+  const lightPath = light && readmeEmbedPath(light.filename, outputDir);
+  const darkPath = dark && readmeEmbedPath(dark.filename, outputDir);
+  if (light && dark) {
+    if (!lightPath || !darkPath) return "";
+    return `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${darkPath}">\n  <img src="${lightPath}" alt="${escapeAlt(alt)}" width="${light.width}">\n</picture>`;
+  }
+  const single = light ?? dark;
+  return single ? readmeEmbedMarkdown(single.filename, alt, outputDir) : "";
+}
+
 export function exportWidgetReadme(
   files: readonly WidgetOutputFile[],
   outputDir: string,
@@ -274,53 +304,70 @@ export function exportWidgetReadme(
   const lines: string[] = [];
   const byWidget = Map.groupBy(files, ({ id }) => id);
   for (const [id, variants] of byWidget) {
-    const light = variants.find(({ polarity }) => polarity === "light");
-    const dark = variants.find(({ polarity }) => polarity === "dark");
     const alt =
-      CARD_ALTERNATIVES[id] ?? `${id.replaceAll("-", " ")} profile card`;
-    const lightPath = light && readmeEmbedPath(light.filename, outputDir);
-    const darkPath = dark && readmeEmbedPath(dark.filename, outputDir);
-    if (light && lightPath && darkPath) {
-      lines.push(
-        `<picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${darkPath}">\n  <img src="${lightPath}" alt="${alt}" width="${light.width}">\n</picture>`,
-      );
-    } else {
-      const single = light ?? dark;
-      if (single) {
-        const line = readmeEmbedMarkdown(single.filename, alt, outputDir);
-        if (line) lines.push(line);
-      }
-    }
+      id === "top-repos" && variants[0]?.ranking === "pinned"
+        ? "Pinned GitHub repositories"
+        : (CARD_ALTERNATIVES[id] ?? `${id.replaceAll("-", " ")} profile card`);
+    const line = readmeImage(variants, outputDir, alt);
+    if (line) lines.push(line);
   }
   return lines.length === 0 ? "" : `${lines.join("\n\n")}\n`;
 }
 
 export type ReadmeModeProps = Omit<ComponentProps<"section">, "children"> & {
   files?: readonly PreviewFile[];
+  isPaused?: (file: PreviewFile) => boolean;
 };
 
-function ReadmeFilePreview({ file }: { file: PreviewFile }) {
+function ReadmeFilePreview({
+  file,
+  paused,
+}: {
+  file: PreviewFile;
+  paused: boolean;
+}) {
   const filename = readmeDisplayFilename(file);
-  const embed = exportReadmeMarkdown([file]).trim();
+  const src = paused
+    ? file.layoutBytesBase64 &&
+      `data:image/png;base64,${file.layoutBytesBase64}`
+    : previewFileToDataUrl(file);
+  const width = paused ? README_CARD_WIDTH : (file.width ?? README_CARD_WIDTH);
+  const height = paused
+    ? README_CARD_HEIGHT
+    : (file.height ?? README_CARD_HEIGHT);
 
   return (
     <figure
       data-slot="readme-mode-file"
       data-file-id={file.id}
+      data-polarity={file.polarity}
       data-card-width={README_CARD_WIDTH}
       data-card-height={README_CARD_HEIGHT}
     >
-      <img
-        src={previewFileToDataUrl(file)}
-        alt={filename}
-        width={README_CARD_WIDTH}
-        height={README_CARD_HEIGHT}
-        decoding="async"
-      />
+      {src ? (
+        <img
+          src={src}
+          alt={
+            file.summary ??
+            `${(file.widget ?? file.id).replaceAll("-", " ")} card`
+          }
+          width={width}
+          height={height}
+          decoding="async"
+        />
+      ) : (
+        <p>
+          Still preview unavailable. The original file is available to download.
+        </p>
+      )}
       <figcaption>
         {filename}
-        {" · "}
-        {embed}
+        {file.polarity
+          ? ` · ${file.polarity === "dark" ? "Dark" : "Light"}`
+          : ""}
+        {file.source
+          ? ` · ${file.source === "live" ? "Live data" : "Sample data"}`
+          : ""}
       </figcaption>
     </figure>
   );
@@ -333,6 +380,7 @@ function ReadmeFilePreview({ file }: { file: PreviewFile }) {
  */
 export function ReadmeMode({
   files = [],
+  isPaused,
   className,
   ...props
 }: ReadmeModeProps) {
@@ -350,8 +398,17 @@ export function ReadmeMode({
         {README_MODE_CSS}
       </style>
       <p data-slot="readme-mode-caption">
-        Actual <code>renderSvg</code> / <code>renderAnimation</code> bytes.
+        {isPaused && visible.some(isPaused) ? (
+          <>Animations are paused here. Downloads contain the original files.</>
+        ) : (
+          <>
+            Actual <code>renderSvg</code> / <code>renderAnimation</code> bytes.
+          </>
+        )}{" "}
         Layout preview only.
+        {visible.length > 0
+          ? " Copy the embed for paired or single images from Repository files → README Markdown."
+          : null}
       </p>
       {visible.length === 0 ? (
         <p data-slot="readme-mode-empty">
@@ -361,7 +418,11 @@ export function ReadmeMode({
       ) : (
         <div data-slot="readme-mode-files">
           {visible.map((file) => (
-            <ReadmeFilePreview key={file.id} file={file} />
+            <ReadmeFilePreview
+              key={file.id}
+              file={file}
+              paused={isPaused?.(file) ?? false}
+            />
           ))}
         </div>
       )}

@@ -21,10 +21,16 @@ function bitImports(source: string): string[] {
   if (body === undefined) {
     return [];
   }
-  return body
+  const direct = body
     .split(",")
     .map((part) => part.trim())
     .filter((part) => part !== "");
+  if (source.includes("<CardList")) {
+    direct.push(
+      ...bitImports(readFileSync(join(packDir, "../card-panel.tsx"), "utf8")),
+    );
+  }
+  return direct;
 }
 
 describe("blueskyPlugin pack registry", () => {

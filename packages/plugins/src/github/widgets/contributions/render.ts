@@ -12,8 +12,14 @@ export function buildContributionsCard(input: {
   payload: unknown;
   options?: Partial<ContributionsOptions>;
   theme?: WidgetTheme;
+  canContributions?: boolean;
+  asOf?: string;
 }) {
-  const model = contributionsViewModel(input.payload);
+  const model = contributionsViewModel(
+    input.payload,
+    input.asOf,
+    input.canContributions,
+  );
   return fromJsxResult(
     createElement(ContributionsWidget, { ...model, theme: input.theme }),
   );

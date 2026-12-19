@@ -33,21 +33,16 @@ export function statsViewModel(
   const user = dumpUser(payload);
   const stats = asDumpRecord(record?.stats);
   const login =
-    stringField(user?.login) || stringField(record?.login) || "octocat";
+    stringField(user?.login).trim() ||
+    stringField(record?.login).trim() ||
+    "GitHub";
   const avatarUrl =
     options.avatar === false
       ? undefined
       : stringField(user?.avatarUrl) || stringField(user?.avatar_url);
-  const values = valuesFromPayload(payload, stats, user);
+  const values = valuesFromPayload(payload, stats, user, canContributions);
   const chips: StatsChip[] = [];
   for (const token of include) {
-    if (
-      token === "contributions" &&
-      !canContributions &&
-      values.contributions == null
-    ) {
-      continue;
-    }
     const value = values[token];
     if (value === undefined) {
       continue;
@@ -63,16 +58,9 @@ function valuesFromPayload(
   payload: unknown,
   stats: Record<string, unknown> | null,
   user: Record<string, unknown> | null,
+  canContributions: boolean,
 ): Partial<Record<StatsIncludeToken, number>> {
   const repos = dumpRepositories(payload);
-  const stars = repos.reduce(
-    (sum, repo) => sum + numberField(repo.stargazersCount),
-    0,
-  );
-  const forks = repos.reduce(
-    (sum, repo) => sum + numberField(repo.forksCount),
-    0,
-  );
   const values: Partial<Record<StatsIncludeToken, number>> = {};
   assignToken(
     values,
@@ -94,23 +82,25 @@ function valuesFromPayload(
   assignToken(
     values,
     "stars",
-    numberOrUndef(stats?.stars) ?? (repos.length > 0 ? stars : undefined),
+    numberOrUndef(stats?.stars) ?? sumIfComplete(repos, "stargazersCount"),
   );
   assignToken(
     values,
     "forks",
-    numberOrUndef(stats?.forks) ?? (repos.length > 0 ? forks : undefined),
+    numberOrUndef(stats?.forks) ?? sumIfComplete(repos, "forksCount"),
   );
   assignToken(
     values,
     "gists",
     numberOrUndef(stats?.gists) ?? numberOrUndef(user?.publicGists),
   );
-  assignToken(
-    values,
-    "contributions",
-    dumpContributions(payload) ?? numberOrUndef(stats?.contributions),
-  );
+  if (canContributions === true) {
+    assignToken(
+      values,
+      "contributions",
+      dumpContributions(payload) ?? numberOrUndef(stats?.contributions),
+    );
+  }
   return values;
 }
 
@@ -131,6 +121,16 @@ function formatCount(value: number): string {
   return String(value);
 }
 
-function numberField(value: unknown): number {
-  return typeof value === "number" && Number.isFinite(value) ? value : 0;
+function sumIfComplete(
+  repositories: readonly Record<string, unknown>[],
+  field: "stargazersCount" | "forksCount",
+): number | undefined {
+  if (repositories.length === 0) return undefined;
+  let total = 0;
+  for (const repo of repositories) {
+    const value = numberOrUndef(repo[field]);
+    if (value === undefined) return undefined;
+    total += value;
+  }
+  return total;
 }

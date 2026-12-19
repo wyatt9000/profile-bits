@@ -12,15 +12,18 @@
     "docs": "pnpm --filter @profile-bits/docs build",
     "docs-dev": "pnpm --filter @profile-bits/docs dev",
     "typecheck": "tsc --project tsconfig.production.json",
-    "render": "pnpm --filter @profile-bits/cli exec -- tsx --tsconfig tsconfig.runtime.json src/bin.ts render",
+    "render": "node packages/cli/node_modules/tsx/dist/cli.mjs --tsconfig packages/cli/tsconfig.runtime.json packages/cli/src/bin.ts render",
     "generate-action": "node --experimental-strip-types --disable-warning=ExperimentalWarning packages/core/src/codegen/cli.ts",
     "generate-docs": "node --experimental-strip-types --disable-warning=ExperimentalWarning packages/core/src/codegen/docs-cli.ts",
-    "check": "pnpm lint && pnpm test && pnpm generate-action --check && pnpm generate-docs --check"
+    "generate-project-icon": "pnpm --filter @profile-bits/cli exec -- tsx --tsconfig ../../scripts/tsconfig.json ../../scripts/generate-project-icon.ts",
+    "check": "pnpm lint && pnpm test && pnpm generate-action --check && pnpm generate-docs --check && pnpm generate-project-icon --check"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@fission-ai/openspec": "catalog:",
     "@types/node": "catalog:",
+    "@types/react": "19.3.0",
+    "react": "19.3.1",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

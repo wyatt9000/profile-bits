@@ -14,7 +14,10 @@ export async function buildProfileCard(input: {
 }) {
   const model = profileViewModel(input.payload);
   const node = await fromJsx(
-    createElement(ProfileWidget, { ...model, theme: input.theme }),
+    createElement(ProfileWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

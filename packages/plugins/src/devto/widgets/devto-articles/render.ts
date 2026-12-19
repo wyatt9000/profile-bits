@@ -14,7 +14,10 @@ export async function buildArticlesCard(input: {
 }) {
   const model = articlesViewModel(input.payload);
   const node = await fromJsx(
-    createElement(ArticlesWidget, { ...model, theme: input.theme }),
+    createElement(ArticlesWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

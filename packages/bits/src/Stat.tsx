@@ -3,9 +3,13 @@ import { useBitTheme } from "./Theme.js";
 export function Stat({
   label,
   value,
+  labelSize = 10,
+  valueSize = 16,
 }: {
   label: string;
   value: string | number;
+  labelSize?: number;
+  valueSize?: number;
 }) {
   const theme = useBitTheme();
   return (
@@ -17,7 +21,7 @@ export function Stat({
         style={{
           color: theme.muted,
           fontFamily: theme.font,
-          fontSize: 10,
+          fontSize: labelSize,
         }}
       >
         {label}
@@ -26,7 +30,7 @@ export function Stat({
         style={{
           color: theme.text,
           fontFamily: theme.font,
-          fontSize: 16,
+          fontSize: valueSize,
           fontWeight: 700,
         }}
       >

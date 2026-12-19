@@ -14,7 +14,10 @@ export async function buildRedditKarmaCard(input: {
 }) {
   const model = redditKarmaViewModel(input.payload);
   const node = await fromJsx(
-    createElement(RedditKarmaWidget, { ...model, theme: input.theme }),
+    createElement(RedditKarmaWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

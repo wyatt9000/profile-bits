@@ -1,3 +1,9 @@
+import type {
+  LookupAddress,
+  LookupAllOptions,
+  LookupOneOptions,
+  LookupOptions,
+} from "node:dns";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,9 +26,25 @@ const last7Days = JSON.parse(
   readFileSync(join(fixturesDir, "last_7_days.json"), "utf8"),
 ) as unknown;
 
-const publicLookup = (async () => [
-  { address: "1.1.1.1", family: 4 as const },
-]) as typeof import("node:dns/promises").lookup;
+function publicLookup(
+  hostname: string,
+  options: LookupAllOptions,
+): Promise<LookupAddress[]>;
+function publicLookup(
+  hostname: string,
+  options?: LookupOneOptions | number,
+): Promise<LookupAddress>;
+function publicLookup(
+  hostname: string,
+  options: LookupOptions,
+): Promise<LookupAddress | LookupAddress[]>;
+async function publicLookup(
+  _hostname: string,
+  options?: LookupOptions | number,
+): Promise<LookupAddress | LookupAddress[]> {
+  const address = { address: "1.1.1.1", family: 4 } satisfies LookupAddress;
+  return typeof options === "object" && options.all ? [address] : address;
+}
 
 const allTimeBody = {
   data: { total_seconds: 3600, text: "1 hr", is_up_to_date: true },
@@ -46,7 +68,7 @@ function jsonResponse(status: number, body: unknown = {}): Response {
   });
 }
 
-function requestUrl(input: RequestInfo | URL): string {
+function requestUrl(input: Parameters<typeof fetch>[0]): string {
   if (typeof input === "string") {
     return input;
   }
@@ -56,8 +78,8 @@ function requestUrl(input: RequestInfo | URL): string {
   return input.url;
 }
 
-function extraRouter(): ReturnType<typeof vi.fn> {
-  return vi.fn(async (input: RequestInfo | URL) => {
+function extraRouter() {
+  return vi.fn<typeof fetch>(async (input) => {
     const path = new URL(requestUrl(input)).pathname;
     if (path.endsWith("/stats/last_7_days")) {
       return jsonResponse(200, last7Days);

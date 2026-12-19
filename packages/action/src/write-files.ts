@@ -5,15 +5,18 @@ import {
   lstat,
   mkdir,
   mkdtemp,
+  readdir,
+  readFile,
   rename,
   rm,
   rmdir,
   writeFile,
 } from "node:fs/promises";
+import { hostname } from "node:os";
 import { dirname, join } from "node:path";
 import { findWidgetOutputPathConflict } from "@profile-bits/core";
 import type { WriteWidgetFiles } from "./engine.ts";
-import type { WidgetBlob } from "./output.ts";
+import type { DashboardDelivery, WidgetBlob } from "./output.ts";
 
 export class WriteFilesError extends Error {
   override readonly name = "WriteFilesError";
@@ -38,26 +41,185 @@ type StagedFile = {
   original?: string;
 };
 
+const LOCK = ".profile-bits-write.lock";
+const BUSY = `widget delivery lock exists (${LOCK}); check for another run or an interrupted delivery`;
+export const STALE_OUTPUT =
+  "Dashboard output contains unplanned files. Preserve them and choose a fresh, dedicated output_dir.";
+
+function validateDashboard(
+  dashboard: DashboardDelivery,
+  paths: readonly string[],
+) {
+  const { outputDir, paths: planned } = dashboard;
+  if (
+    normalizeWidgetPath(outputDir) !== outputDir ||
+    !planned.length ||
+    paths.length !== planned.length ||
+    paths.some(
+      (path, i) =>
+        normalizeWidgetPath(path) !== path ||
+        !path.startsWith(`${outputDir}/`) ||
+        path !== planned[i],
+    )
+  ) {
+    throw new WriteFilesError(
+      "Dashboard requires all planned files under one dedicated output_dir",
+    );
+  }
+  validateWidgetPaths(paths);
+}
+
+async function directoryExists(path: string): Promise<boolean> {
+  try {
+    if (!(await lstat(path)).isDirectory())
+      throw new WriteFilesError("Unsafe dashboard directory");
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
+    throw error;
+  }
+}
+
+/** Never replace a directory containing unrelated or stale user files. */
+export async function inspectDashboard(
+  cwd: string,
+  dashboard: DashboardDelivery,
+  root = join(cwd, dashboard.outputDir),
+): Promise<boolean> {
+  const { outputDir, paths } = dashboard;
+  validateDashboard(dashboard, paths);
+  await assertSafeWriteTargets(cwd, paths);
+  if (!(await directoryExists(root))) return false;
+  const visit = async (dir: string, prefix: string) => {
+    for (const entry of await readdir(dir, { withFileTypes: true })) {
+      const path = `${prefix}/${entry.name}`;
+      if (
+        entry.isDirectory() &&
+        paths.some((file) => file.startsWith(`${path}/`))
+      ) {
+        await visit(join(dir, entry.name), path);
+      } else if (!entry.isFile() || !paths.includes(path)) {
+        throw new WriteFilesError(STALE_OUTPUT);
+      }
+    }
+  };
+  await visit(root, outputDir);
+  return true;
+}
+
+function inventory({ outputDir, paths }: DashboardDelivery): string {
+  return JSON.stringify([outputDir, paths.toSorted()]);
+}
+
+/**
+ * A killed process may leave the previous directory between the two renames.
+ * Only take over a dead local PID's exact plan. An unknown lock is never stolen.
+ */
+export async function recoverInterruptedDashboard(
+  cwd: string,
+  dashboard: DashboardDelivery,
+) {
+  const lock = join(cwd, LOCK);
+  if (!(await directoryExists(lock))) return;
+  const marker = join(lock, "owner");
+  let owner: string;
+  try {
+    const info = await lstat(marker);
+    if (!info.isFile() || info.nlink !== 1 || info.size > 64 * 1024)
+      throw new Error();
+    owner = await readFile(marker, "utf8");
+    const { pid, host, plan } = JSON.parse(owner);
+    if (
+      host !== hostname() ||
+      !Number.isSafeInteger(pid) ||
+      pid <= 0 ||
+      plan !== inventory(dashboard)
+    )
+      throw new Error();
+    try {
+      process.kill(pid, 0);
+      throw new Error();
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  } catch {
+    throw new WriteFilesError(BUSY);
+  }
+  const claim = join(lock, "recovering");
+  try {
+    await mkdir(claim);
+  } catch {
+    throw new WriteFilesError(BUSY);
+  }
+  try {
+    if ((await readFile(marker, "utf8")) !== owner)
+      throw new WriteFilesError(BUSY);
+    const previous = join(lock, "previous");
+    const next = join(lock, "next");
+    const entries = await readdir(lock);
+    if (
+      entries.some(
+        (name) => !["previous", "next", "owner", "recovering"].includes(name),
+      )
+    )
+      throw new WriteFilesError(BUSY);
+    const exists = await inspectDashboard(cwd, dashboard);
+    const staged = await inspectDashboard(cwd, dashboard, next);
+    if (await inspectDashboard(cwd, dashboard, previous)) {
+      if (!exists) {
+        await rename(previous, join(cwd, dashboard.outputDir));
+      } else {
+        // A completed swap can leave only the backup, never another candidate.
+        if (staged) throw new WriteFilesError(BUSY);
+        for (const file of dashboard.paths) {
+          if (!(await existingFile(join(cwd, file))))
+            throw new WriteFilesError(BUSY);
+        }
+      }
+    }
+  } catch (error) {
+    await rmdir(claim);
+    throw error;
+  }
+  await rm(lock, { recursive: true });
+}
+
 /** Serialize delivery in a checkout, including writes from concurrent processes. */
 export async function withWidgetDeliveryLock<Value>(
   cwd: string,
   deliver: () => Promise<Value>,
+  dashboard?: DashboardDelivery,
 ): Promise<Value> {
-  const lock = join(cwd, ".profile-bits-write.lock");
+  const lock = join(cwd, LOCK);
+  if (dashboard) await recoverInterruptedDashboard(cwd, dashboard);
   try {
-    await mkdir(lock);
+    await mkdir(lock, { mode: 0o700 });
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new WriteFilesError(
-        "widget delivery lock exists (.profile-bits-write.lock); check for another run or an interrupted delivery",
-      );
+      throw new WriteFilesError(BUSY);
     }
     throw error;
   }
   try {
+    if (dashboard) {
+      const owner = {
+        pid: process.pid,
+        host: hostname(),
+        plan: inventory(dashboard),
+      };
+      await writeFile(join(lock, "owner"), JSON.stringify(owner), {
+        flag: "wx",
+      });
+    }
     return await deliver();
   } finally {
-    await rmdir(lock);
+    if (dashboard) {
+      // Leave an uncertain rollback intact for recovery instead of discarding it.
+      if (!(await directoryExists(join(lock, "previous"))))
+        await rm(lock, { recursive: true });
+    } else {
+      await rmdir(lock);
+    }
   }
 }
 
@@ -69,11 +231,21 @@ export function createWriteWidgetFiles(
   host: Partial<WriteFilesHost> = {},
 ): WriteWidgetFiles {
   const resolved = resolveHost(host);
-  return async (files) => {
+  return async (files, dashboard) => {
     const located = locateFiles(files, resolved.cwd);
+    if (dashboard)
+      validateDashboard(
+        dashboard,
+        located.map(({ relative }) => relative),
+      );
     if (located.length === 0) return [];
-    return withWidgetDeliveryLock(resolved.cwd, () =>
-      stageAndWrite(located, resolved),
+    return withWidgetDeliveryLock(
+      resolved.cwd,
+      () =>
+        dashboard
+          ? stageDashboard(located, resolved, dashboard)
+          : stageAndWrite(located, resolved),
+      dashboard,
     );
   };
 }
@@ -82,8 +254,77 @@ export function createWriteWidgetFiles(
 export async function writeStagedWidgetFiles(
   files: readonly WidgetBlob[],
   cwd: string,
+  dashboard?: DashboardDelivery,
 ): Promise<readonly string[]> {
-  return stageAndWrite(locateFiles(files, cwd), resolveHost({ cwd }));
+  const located = locateFiles(files, cwd);
+  const host = resolveHost({ cwd });
+  return dashboard
+    ? stageDashboard(located, host, dashboard)
+    : stageAndWrite(located, host);
+}
+
+/**
+ * Verify every staged byte before the two directory renames. Readers can see a
+ * brief absence during replacement but never a mix of the two generations.
+ */
+async function stageDashboard(
+  located: readonly LocatedFile[],
+  host: WriteFilesHost,
+  dashboard: DashboardDelivery,
+) {
+  const { outputDir, paths, signal } = dashboard;
+  validateDashboard(
+    dashboard,
+    located.map(({ relative }) => relative),
+  );
+  signal?.throwIfAborted();
+  const destination = join(host.cwd, outputDir);
+  const next = join(host.cwd, LOCK, "next");
+  const previous = join(host.cwd, LOCK, "previous");
+  const exists = await inspectDashboard(host.cwd, dashboard);
+  let identical = exists;
+  await mkdir(next);
+  if (exists) await chmod(next, (await lstat(destination)).mode & 0o777);
+  for (const { relative, absolute, bytes } of located) {
+    signal?.throwIfAborted();
+    const original = await existingFile(absolute);
+    if (!original || !(await readFile(absolute)).equals(bytes))
+      identical = false;
+    const staged = join(next, relative.slice(outputDir.length + 1));
+    await host.mkdir(dirname(staged));
+    await host.writeFile(staged, bytes);
+    if (original) await chmod(staged, original.mode & 0o777);
+  }
+  await inspectDashboard(host.cwd, dashboard, next);
+  for (const { relative, bytes } of located) {
+    const staged = join(next, relative.slice(outputDir.length + 1));
+    if (
+      !bytes.length ||
+      !(await existingFile(staged)) ||
+      !(await readFile(staged)).equals(bytes)
+    ) {
+      throw new WriteFilesError("Staged dashboard failed byte validation");
+    }
+  }
+  signal?.throwIfAborted();
+  if (identical) return paths;
+  await host.mkdir(dirname(destination));
+  if ((await inspectDashboard(host.cwd, dashboard)) !== exists)
+    throw new WriteFilesError(STALE_OUTPUT);
+  if (exists) await rename(destination, previous);
+  try {
+    // A user file may have appeared since the final working-tree check.
+    if (exists) await inspectDashboard(host.cwd, dashboard, previous);
+    signal?.throwIfAborted();
+    await host.replaceFile(next, destination);
+  } catch (error) {
+    if (!(await directoryExists(next)) && (await directoryExists(destination)))
+      await rename(destination, next);
+    if (exists) await rename(previous, destination);
+    throw error;
+  }
+  if (exists) await rm(previous, { recursive: true });
+  return paths;
 }
 
 function locateFiles(files: readonly WidgetBlob[], cwd: string): LocatedFile[] {

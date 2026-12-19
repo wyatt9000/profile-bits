@@ -21,8 +21,8 @@ export async function buildDemoCard(input: {
   const result = await fromJsxResult(
     createElement(DemoWidget, {
       text: input.text,
-      subtitle: input.subtitle,
-      theme: input.theme,
+      ...(input.subtitle === undefined ? {} : { subtitle: input.subtitle }),
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
     }),
   );
   if (!input.animate) {

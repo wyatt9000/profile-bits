@@ -38,6 +38,13 @@ import {
   type WakatimeWidgetsConfig,
 } from "./types.js";
 
+/** Serialize the editor's repeatable settings without leaking internal scheduling fields. */
+export function configDocument(config: Config) {
+  if (!config.dashboard) return config;
+  const { plugins: _, ...document } = config;
+  return document;
+}
+
 export {
   CONFIG_DEFAULTS,
   DEMO_OPTION_DEFAULTS,

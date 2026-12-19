@@ -19,4 +19,4 @@ Only the destination skill loads [docs closeout](references/docs-closeout.md) af
 
 Human install: `npx skills add ./.agents/profile-bits` (no `--all` or `-a claude-code`). Agents never run it, create `.claude/`, copy skills, or edit generated OpenSpec projections/markers. Keep `.agents/skills/author*` as tracked relative `120000` symlinks to this tree; `.agents/plugins/marketplace.json` is a projection, not source.
 
-From repo root: `just validate-agent-plugins` checks packaging and generated drift, not model behavior or shipped registration. Run destination checks too.
+From repo root: `just validate-agent-plugins` checks packaging, eval manifests, and generated drift, not model behavior or shipped registration. Run destination checks too.

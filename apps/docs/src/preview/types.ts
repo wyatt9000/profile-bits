@@ -13,9 +13,10 @@ import {
   HTTP_CHIP_PRESETS,
   HTTP_CHIP_TYPES,
   OUTPUT_FORMATS,
+  type Theme,
 } from "@profile-bits/core";
 import { NAMED_THEME_IDS, type ThemeId } from "@profile-bits/themes";
-import { PREVIEW_PACK_DESCRIPTORS } from "./preview-registry";
+import { PREVIEW_PACK_DESCRIPTORS } from "./preview-registry.ts";
 
 export const PREVIEW_SCOPES = ["plugin", "widget", "bit"] as const;
 export type PreviewScope = (typeof PREVIEW_SCOPES)[number];
@@ -291,6 +292,20 @@ export type WidgetPreviewRequest = PreviewGlobals & {
   bit?: undefined;
 };
 
+/** A dashboard snapshot is POST-only. These fields never enter picker or permalink options. */
+export type DashboardMetric = {
+  path: string;
+  label: string;
+  theme: Theme;
+};
+
+export type DashboardPreviewRequest = WidgetPreviewRequest & {
+  widget: "json";
+  plugin: "http";
+  format: "png" | "svg";
+  dashboardMetrics: readonly DashboardMetric[];
+};
+
 export type BitPreviewRequest = PreviewGlobals & {
   scope: "bit";
   plugin?: PreviewPluginId;
@@ -319,6 +334,7 @@ export const DEFAULT_PREVIEW_REQUEST: PluginPreviewRequest = {
 
 export type PreviewFile = {
   id: string;
+  dashboardIndex?: number;
   mime: string;
   bytesBase64: string;
   filename: string;
@@ -326,12 +342,19 @@ export type PreviewFile = {
   layoutBytesBase64?: string;
   /** Whether the baked bytes contain animation. */
   animated?: boolean;
+  widget?: PreviewWidgetId;
+  polarity?: "light" | "dark";
+  width?: number;
+  height?: number;
+  source?: "fixture" | "live";
+  summary?: string;
 };
 
 export type PreviewResponse = {
   files: PreviewFile[];
   provenance: PreviewProvenance;
   generatedAt: string;
+  missing?: string[];
 };
 
 export function isPreviewScope(value: string): value is PreviewScope {

@@ -33,7 +33,7 @@ See `proposal.md` Why. Thin inputs, node24, orphan `@v1`, and README-not-patched
    - Why: README assets already exist and match DESIGN.md stills; Camo is not an oracle.
    - Alternative: scrape GitHub Camo at listing time — rejected.
 
-4. **Owner pin `wyattowalsh/profile-bits@v1`.**
+4. **Owner pin `wyatt9000/profile-bits@v1`.**
    - Why: git remote owner is `wyattowalsh`; `@v1` is the floating tag on orphan `release/v1` only.
    - Alternative: pin a SHA or `main` — rejected; `dist/` is gitignored on `main`. Never tag `v1` at `main`.
 

@@ -1,6 +1,7 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createMDX } from "fumadocs-mdx/next";
 
 const repoRoot = path.resolve(fileURLToPath(new URL("../..", import.meta.url)));
 
@@ -50,6 +51,20 @@ const nextConfig = {
   agentRules: false,
   // The preview route runs in Node, where Takumi locates its native and WASM files.
   serverExternalPackages: ["@takumi-rs/core", "@takumi-rs/wasm"],
+  outputFileTracingRoot: repoRoot,
+  outputFileTracingIncludes: {
+    // Preview loaders resolve these fixture and rendering paths at runtime.
+    "/api/preview": [
+      "./public/brand/profile-bits-256.png",
+      "../../packages/integrations/src/static/fixtures/octocat.json",
+      "../../packages/integrations/src/http/fixtures/chips/{shieldcn,shields}/*.json",
+      "../../packages/integrations/src/rss/fixtures/rss2.xml",
+      "../../packages/integrations/src/html-scrape/fixtures/public.html",
+      "../../packages/integrations/src/wakatime/fixtures/last_7_days.json",
+      "../../packages/renderer/fonts/Geist-*.woff2",
+      "../../node_modules/.pnpm/@takumi-rs+core-linux-x64-gnu@*/node_modules/@takumi-rs/core-linux-x64-gnu/{package.json,*.node}",
+    ],
+  },
   transpilePackages: [
     "@profile-bits/bits",
     "@profile-bits/core",
@@ -99,4 +114,6 @@ const nextConfig = {
   // Node runtime required for ImageResponse (Wave 3 preview). Do not set output: "export".
 };
 
-export default nextConfig;
+const withMDX = createMDX({ macro: { include: ["**/docs-source.ts"] } });
+
+export default withMDX(nextConfig);

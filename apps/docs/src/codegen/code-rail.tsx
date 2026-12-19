@@ -3,6 +3,7 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { CopyButton } from "../preview/copy-button";
+import { EXPORT_CONFIG_PATH, EXPORT_WORKFLOW_PATH } from "./export-workflow";
 
 export const CODE_RAIL_TARGET_IDS = ["workflow", "config", "readme"] as const;
 export type CodeRailTargetId = (typeof CODE_RAIL_TARGET_IDS)[number];
@@ -33,6 +34,12 @@ const VALUE_KEY: Record<CodeRailTargetId, keyof CodeRailValues> = {
   readme: "readmeMd",
 };
 
+const DESTINATION: Record<CodeRailTargetId, string> = {
+  workflow: EXPORT_WORKFLOW_PATH,
+  config: EXPORT_CONFIG_PATH,
+  readme: "README.md",
+};
+
 const CODE_RAIL_CSS = `
 [data-slot="code-rail"] {
   display: grid;
@@ -48,8 +55,16 @@ const CODE_RAIL_CSS = `
 }
 [data-slot="code-rail-toolbar"] {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.5rem;
   margin-block-end: 0.5rem;
+}
+[data-slot="code-rail-destination"] {
+  font-size: 0.8125rem;
+  color: var(--color-fd-muted-foreground);
+  overflow-wrap: anywhere;
 }
 [data-slot="code-rail-source"] {
   margin: 0;
@@ -82,6 +97,7 @@ export function codeRailTargets(values: CodeRailValues): CodeRailTarget[] {
 export type CodeRailProps = CodeRailValues & {
   tab?: CodeRailTargetId;
   defaultTab?: CodeRailTargetId;
+  copyLabel?: string;
   onTabChange?: (tab: CodeRailTargetId) => void;
   className?: string;
 };
@@ -96,6 +112,7 @@ export function CodeRail({
   readmeMd,
   tab,
   defaultTab = CODE_RAIL_DEFAULT_TAB,
+  copyLabel,
   onTabChange,
   className,
 }: CodeRailProps) {
@@ -112,7 +129,7 @@ export function CodeRail({
       </style>
       <section
         data-slot="code-rail"
-        aria-label="Playground copy targets"
+        aria-label="Repository exports"
         className={cn(className)}
       >
         <Tabs
@@ -124,7 +141,7 @@ export function CodeRail({
             }
           }}
         >
-          <TabsList>
+          <TabsList aria-label="Export files">
             {targets.map((target) => (
               <TabsTrigger key={target.id} value={target.id}>
                 {target.label}
@@ -134,7 +151,13 @@ export function CodeRail({
           {targets.map((target) => (
             <TabsContent key={target.id} value={target.id}>
               <div data-slot="code-rail-toolbar">
-                <CopyButton value={target.value} />
+                <span data-slot="code-rail-destination">
+                  {target.id === "readme" ? "Add to " : "Save as "}
+                  <code>{DESTINATION[target.id]}</code>
+                </span>
+                {target.value ? (
+                  <CopyButton value={target.value} label={copyLabel} />
+                ) : null}
               </div>
               <pre
                 data-slot="code-rail-source"

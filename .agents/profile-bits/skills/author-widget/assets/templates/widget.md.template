@@ -2,14 +2,6 @@
 
 {{WIDGET_DESCRIPTION}}
 
-Canonical filename: `widget.md`. Omit `source`.
-
-Action GFM only: `remark-parse` → `remark-gfm` → `remark-rehype` →
-sanitize → stringify → `fromHtml`. Keep CommonMark/GFM; no PascalCase
-tags (`import` / `export` / JSX promote `.md` to `mdx`).
-
-Do not put mermaid fences in this file (fail parse). Do not add
-`md.families` to profile yaml (`profile-bits.yml`).
 
 - Stat: count
 - Chip: label

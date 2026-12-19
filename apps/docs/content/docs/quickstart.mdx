@@ -1,0 +1,79 @@
+---
+title: Quick start
+description: Download a sample image without signing in, then render GitHub stats and languages locally for your README.
+---
+
+## Pick your cards
+
+For a first image, open the [GitHub stats example](/generate/github/stats), select **Edit image** and download a sample. For a slide, try the [portfolio dashboard](/generate/github?dashboard=portfolio) and download `portfolio.png`. These examples use sample values. The [showcase](/generate/showcase) has more starting points.
+
+To render your own GitHub profile, open [Repository setup for stats and languages](/playground/github?enabled=%5B%22stats%22%2C%22languages%22%5D). You can also save this starter as `.github/profile-bits.yml` in your target repository. An empty GitHub pack selects just these two widgets.
+
+```yaml title=".github/profile-bits.yml"
+version: 1
+plugins:
+  github: {}
+```
+
+## Render the files
+
+<Tabs items={['Local CLI', 'GitHub Actions']}>
+  <Tab value="Local CLI">
+
+In a Profile Bits checkout, use Node.js 24 and the pnpm version pinned in `package.json`. Set `GITHUB_TOKEN` or `GH_TOKEN` in your environment. Replace `YOUR_LOGIN` and the config path below. Run these commands from the checkout root.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm render -- --user YOUR_LOGIN --config /path/to/your/repository/.github/profile-bits.yml
+```
+
+You can try the bundled config with `--config "$PWD/examples/profile-bits.yml"`. Both examples produce `profile-bits/stats.svg` and `profile-bits/languages.svg` under the directory where you run the command. The CLI defaults to `output_action: none`. Inspect the images and copy the `profile-bits` directory into your target repository.
+
+  </Tab>
+  <Tab value="GitHub Actions">
+
+<Callout type="warn" title="Check the release before enabling this workflow">
+`wyatt9000/profile-bits@v1` is the planned Action target. Use the local CLI until you can verify the owner, repository and packaged `v1` release. The source branch lacks the release bundle.
+</Callout>
+
+Once verified, save this manual workflow in the target repository alongside the config. It uses the repository owner for the account and the workflow token for GitHub access. Choose a separate `user` for a different account. Confirm that the workflow can write to the branch.
+
+```yaml title=".github/workflows/profile-bits.yml"
+name: Profile Bits
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  profile-bits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: wyatt9000/profile-bits@v1
+        with:
+          output_action: commit
+```
+
+The workflow writes image files to your repository. Check the resulting commit before enabling [scheduled updates](/docs/playground#choose-workflow-delivery).
+
+  </Tab>
+</Tabs>
+
+## Add the images to your README
+
+Commit the images and add these lines to your root `README.md`. Adjust the descriptions for your account.
+
+```markdown title="README.md"
+![GitHub account stats](./profile-bits/stats.svg)
+![Most-used GitHub languages](./profile-bits/languages.svg)
+```
+
+For a light and dark pair, use the [picture example](/docs/configuration#output-and-theme). To combine several sources into one image, follow [Set up a dashboard](/docs/playground#set-up-a-dashboard).
+
+## If a card is missing or stale
+
+- **Missing image** — Check the branch, output directory, filename and extension against the committed file.
+- **Old image** — Check whether the workflow published new files. A dry run or render-only workflow leaves the repository unchanged.
+- **Unexpected numbers** — Check the source, the [GitHub pack settings](/docs/github) and any sample label in the editor.

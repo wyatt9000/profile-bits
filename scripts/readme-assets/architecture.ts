@@ -1,3 +1,4 @@
+import { createElement, type ReactElement } from "react";
 import {
   Frame,
   Muted,
@@ -6,10 +7,6 @@ import {
   Theme,
   useBitTheme,
 } from "../../packages/bits/src/index.ts";
-import {
-  createElement,
-  type ReactElement,
-} from "../../packages/renderer/node_modules/react/index.js";
 import type { CompositionExtras, ThemeName } from "./types.ts";
 
 const NODES = [

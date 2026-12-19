@@ -1,4 +1,6 @@
-@import "fumadocs-ui/style.css";
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 /* Shadcn tokens. Fumadocs UI maps --color-fd-* onto these for the shadcn theme. */
 :root {
@@ -84,34 +86,258 @@ body {
 }
 
 .docs-home {
-  width: min(48rem, 100%);
+  --home-accent: #6942c2;
+  --home-tint: #efe8ff;
+  width: min(78rem, 100%);
   margin-inline: auto;
-  padding: 3rem 1rem 4rem;
+  padding: clamp(1rem, 4vw, 3.5rem) clamp(1rem, 4vw, 3rem) 4rem;
   display: grid;
   gap: 1rem;
 }
 
-.docs-home h1 {
-  margin: 0;
-  font-size: 2rem;
-  font-weight: 700;
-  line-height: 1.2;
+.dark .docs-home {
+  --home-accent: #bfa6ff;
+  --home-tint: #252047;
 }
 
-.docs-home p,
-.docs-home ul {
+.docs-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.88fr);
+  align-items: center;
+  gap: clamp(1.5rem, 5vw, 4.5rem);
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(ellipse at 90% 15%, var(--home-tint), transparent 70%),
+    var(--color-fd-card);
+}
+
+.docs-hero-copy {
+  display: grid;
+  min-width: 0;
+  gap: 1.1rem;
+  justify-items: start;
+}
+
+.docs-hero h1 {
   margin: 0;
+  max-width: 13ch;
+  font-size: clamp(2.15rem, 5vw, 4.25rem);
+  font-weight: 700;
+  letter-spacing: -0.065em;
+  line-height: 1.01;
+  text-wrap: balance;
+}
+
+.docs-hero :where(h1) span {
+  color: var(--home-accent);
+}
+
+.docs-hero-copy p {
+  max-width: 35ch;
+  margin: 0;
+  font-size: clamp(1rem, 1.75vw, 1.18rem);
+  line-height: 1.55;
   color: var(--color-fd-muted-foreground);
 }
 
-.docs-home a {
-  color: var(--color-fd-primary);
+.docs-hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  margin-block-start: 0.35rem;
+}
+
+.docs-home-primary,
+.docs-home-secondary {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 2.75rem;
+  padding-inline: 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.7rem;
+  font-size: 0.875em;
+  font-weight: 600;
+}
+
+.docs-home-primary {
+  background: #6036b6;
+  color: #fff;
+}
+
+.docs-home-primary:hover {
+  background: #37278d;
+}
+
+.docs-home-secondary {
+  border-color: var(--color-fd-border);
+  background: var(--color-fd-background);
+}
+
+.docs-home-secondary:hover,
+.docs-home-tools > a:hover {
+  border-color: var(--home-accent);
+}
+
+.docs-home a:focus-visible {
+  outline: 2px solid var(--home-accent);
+  outline-offset: 3px;
+}
+
+.docs-hero-gallery {
+  display: grid;
+  gap: 0.7rem;
+  min-width: 0;
+  margin: 0;
+  padding: clamp(0.65rem, 2vw, 1rem);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1rem;
+  background: color-mix(in srgb, var(--color-fd-background) 88%, transparent);
+  box-shadow: 0 1rem 2.25rem
+    color-mix(in srgb, var(--home-accent) 12%, transparent);
+}
+
+.docs-hero-gallery figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.5rem;
+  padding: 0.15rem 0.15rem 0.35rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.docs-hero-gallery :where(figcaption) a {
+  color: var(--home-accent);
+  font-size: 0.8rem;
+}
+
+.docs-hero-gallery :where(figcaption) a:hover {
   text-decoration: underline;
 }
 
-.docs-home code {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.875em;
+.docs-hero-card img {
+  width: 100%;
+  height: auto;
+}
+
+.docs-hero-card .docs-card-dark,
+.dark .docs-hero-card .docs-card-light {
+  display: none;
+}
+
+.dark .docs-hero-card .docs-card-dark {
+  display: block;
+}
+
+.docs-home-tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.docs-home-tools > a {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 1.15rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1rem;
+  background: var(--color-fd-card);
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.docs-home-tool-title {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  color: var(--color-fd-foreground);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.docs-home-tool-title > span {
+  color: var(--home-accent);
+}
+
+.docs-portfolio {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  padding: clamp(1.25rem, 4vw, 3.5rem);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 1.5rem;
+  background-color: var(--color-fd-card);
+}
+.docs-portfolio > div,
+.docs-portfolio figure > p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.docs-portfolio h2 {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  font-weight: 670;
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+}
+.docs-portfolio > div p {
+  color: var(--color-fd-muted-foreground);
+  margin-top: 0.5rem;
+}
+.docs-portfolio figure {
+  display: grid;
+  align-content: center;
+  gap: clamp(0.75rem, 3vw, 2rem);
+  padding: clamp(0.7rem, 3vw, 2.5rem);
+  background:
+    radial-gradient(circle at 96% 8%, #6037a7, transparent 48%), #251642;
+  border-radius: 1rem;
+  color: white;
+}
+.docs-portfolio figure > p {
+  font-size: clamp(1.1rem, 3vw, 2.5rem);
+  font-weight: 650;
+  letter-spacing: -0.04em;
+}
+.docs-portfolio figure span {
+  color: #cdffe2;
+  font:
+    600 0.85rem ui-monospace,
+    monospace;
+  letter-spacing: 0;
+}
+.docs-portfolio figure img {
+  width: 100%;
+  height: auto;
+}
+.docs-portfolio code {
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+@media (width <= 760px) {
+  .docs-hero,
+  .docs-home-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-home {
+    padding: 0.8rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-portfolio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .docs-hero-gallery {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

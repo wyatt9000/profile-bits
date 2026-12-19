@@ -612,117 +612,100 @@ Widget `latest` MUST use integration `rss` only. Options MUST be: `filename` (de
 - **THEN** it MUST declare integration `rss` only
 
 ### Requirement: Frozen top-repos widget options
-Widget `top-repos` MUST use integration `github` only. Options MUST be:
-`filename` (default `top-repos`); `limit` integer 1–16 default 8;
-`animate` bool default false. Yaml MUST NOT accept `url`, `headers`,
-`bits`, `include_private`, `include_forks`, `include_archived`, or `repo`
-on `top-repos`. Unknown keys MUST fail parse. Empty `limit` below 1 or
-above 16 MUST fail parse.
 
-The widget MUST bind to exactly one Takumi template. Card size MUST be
-480×160. Default format MUST be svg (baked still: no `<style>`,
-`@keyframes`, SMIL, or `foreignObject`). Theme tokens MUST be limited to
-`bg`, `card`, `text`, `muted`, `accent`, `border`, and `font`. The
-template MUST render a ranked owner-crawl list (name plus stars meta)
-using pack bits, including `List`. The widget MUST NOT use http `chips`
-split-Chip chrome and MUST NOT wrap http badge payloads. The widget MUST
-consume the cached github owner-crawl dump and MUST NOT perform HTTP
-itself. A load helper in the widget folder MAY map the cached payload;
-the template MUST have fetch none. `animate` MUST be plumbed; gif/apng
-motion for `top-repos` is not required. A skipped `top-repos` widget
-MUST NOT write files (inherited skip-without-write).
+Widget `top-repos` MUST use integration `github` only. Options MUST be `filename` (default `top-repos`), `limit` (integer 1–16, default 8), `animate` (boolean, default false), and `source` (`stars` or `pinned`, default `stars`). Unknown keys and out-of-bounds or non-integer limits MUST fail YAML parsing. This includes `url`, `headers`, `bits`, `include_private`, `include_forks`, `include_archived`, and `repo`.
 
-`top-repos` MUST be opt-in on pack `github` like `demo` and `repo` and
-MUST NOT become a pack default. Playground preview for `top-repos` MUST
-use fixtures (or an App token) and MUST NOT treat `POST /api/preview` as
-a public embed API.
+The widget MUST bind to exactly one Takumi template at 480×160. The default format MUST be baked still SVG, with no `<style>`, `@keyframes`, SMIL, or `foreignObject`. Theme tokens MUST be limited to `bg`, `card`, `text`, `muted`, `accent`, `border`, and `font`. The template MUST render the selected repository list using pack bits, including `List`. It MUST NOT use HTTP chips chrome or HTTP badge payloads. The widget MUST consume cached GitHub data, and its template MUST perform zero HTTP requests. `animate` MUST be plumbed, with GIF and APNG motion optional. A skipped `top-repos` widget MUST NOT write files.
+
+`top-repos` MUST remain opt-in on the GitHub pack alongside `demo` and `repo`. Playground preview MUST use fixtures or an App token, use `POST /api/preview`, and MUST NOT treat that route as a public embed API.
 
 #### Scenario: Top-repos defaults
-- **WHEN** `top-repos` is enabled with no option overrides
-- **THEN** `filename` MUST be `top-repos`, `limit` MUST be 8, `animate`
-  MUST be false, the card MUST be 480×160 svg, and the widget MUST NOT
-  perform HTTP
+
+- **WHEN** `top-repos` is enabled without option overrides
+- **THEN** the filename MUST be `top-repos`, the limit MUST be 8, `animate` MUST be false, `source` MUST be `stars`, and the widget MUST render a 480×160 SVG without performing HTTP requests
 
 #### Scenario: limit bounds
-- **WHEN** yaml `limit` is 0, 17, or a non-integer
-- **THEN** parse MUST fail
+
+- **WHEN** YAML `limit` is 0, 17, or a non-integer
+- **THEN** parsing MUST fail
 
 #### Scenario: top-repos url headers bits fail parse
-- **WHEN** yaml `widgets.top-repos` includes `url`, `headers`, `bits`,
-  `include_private`, `include_forks`, `include_archived`, or `repo`
-- **THEN** parse MUST fail
+
+- **WHEN** YAML `widgets.top-repos` includes `url`, `headers`, `bits`, `include_private`, `include_forks`, `include_archived`, or `repo`
+- **THEN** parsing MUST fail
+
+#### Scenario: unknown top-repos source fails parse
+
+- **WHEN** YAML `widgets.top-repos.source` is outside `stars` and `pinned`
+- **THEN** parsing MUST fail
 
 #### Scenario: widget declares github only
-- **WHEN** widget `top-repos` is registered
-- **THEN** it MUST declare integration `github` only and MUST NOT be a
-  new plugin id
+
+- **WHEN** `top-repos` is registered
+- **THEN** it MUST declare the GitHub integration only and MUST NOT be a new plugin ID
 
 #### Scenario: pack defaults omit top-repos
-- **WHEN** the github plugin is enabled with no widget list
-- **THEN** the enabled widgets MUST be `stats` and `languages` and
-  `top-repos` MUST remain disabled until explicitly enabled
+
+- **WHEN** the GitHub plugin is enabled without a widget list
+- **THEN** the enabled widgets MUST be `stats` and `languages`, and `top-repos` MUST remain disabled until explicitly enabled
 
 #### Scenario: playground preview is not an embed API
-- **WHEN** the docs playground previews widget `top-repos`
-- **THEN** it MUST use fixtures or an App token, MUST go through
-  `POST /api/preview`, and MUST NOT document or cache that route as a
-  public embed API
+
+- **WHEN** the docs playground previews `top-repos`
+- **THEN** it MUST use fixtures or an App token through `POST /api/preview` and MUST NOT document or cache that route as a public embed API
 
 ### Requirement: top-repos ranks the owner-crawl dump
-Widget `top-repos` MUST select from the cached github dump
-`repositories` list (owner crawl stars/forks already fetched). It MUST
-rank rows by stars descending, then forks descending, then title, and
-MUST apply `limit` widget-side. Ranking and `limit` MUST NOT drop
-repository fields at fetch. The widget MUST NOT call GitHub, MUST NOT
-call REST `/repos/{owner}/{repo}/languages`, and MUST NOT invent a
-second crawl. Extra dump keys MUST NOT fail widget parse. HTTP 200 with
-zero stars or forks MUST still rank and render those zeros when the row
-is included.
+
+With `source: stars`, the top-repositories widget MUST select from the cached GitHub owner-crawl `repositories` list and rank it by stars descending, forks descending, then title. With `source: pinned`, the Action MUST request the GitHub `pinnedItems` resource and the widget MUST consume the cached pins in their original order. A pinned row MUST be a repository with `visibility: PUBLIC` and `isPrivate: false`. The pinned mode MUST label the list as pinned repositories and show available language, star and fork metadata. Both modes MUST apply `limit` widget-side. Selection MUST NOT drop fields from the cached payload. Extra dump keys MUST NOT fail widget parse. An available zero count MUST still render when the row is included. The widget MUST NOT call GitHub, use REST `/repos/{owner}/{repo}/languages`, or invent a second crawl.
 
 #### Scenario: Ranks owner crawl by stars then forks
-- **WHEN** the cached dump includes owner repositories with stars and
-  forks
-- **THEN** the card MUST list them by stars descending, then forks
-  descending, then title, sliced to `limit`
+
+- **WHEN** `source` is `stars` and the cached dump includes owner repositories with stars and forks
+- **THEN** the card MUST list them by stars descending, then forks descending, then title, sliced to `limit`
+
+#### Scenario: Preserves public pin order
+
+- **WHEN** YAML selects `source: pinned` and the cached pins include explicitly public repositories, private or unknown-visibility entries, or gists
+- **THEN** the Action MUST request `pinnedItems` and the card MUST list only explicitly public repositories in pin order, sliced to `limit`
 
 #### Scenario: limit stays widget-side
-- **WHEN** yaml `limit` is 1 and the dump has more than one repository
-- **THEN** the widget MUST render one row and MUST NOT refetch or shrink
-  the cached crawl
+
+- **WHEN** YAML `limit` is 1 and the selected dump list has more than one usable repository
+- **THEN** the widget MUST render one row and MUST NOT refetch or shrink the cached data
 
 #### Scenario: Extra dump keys do not fail parse
-- **WHEN** the cached dump includes fields the current card does not
-  render
-- **THEN** widget `top-repos` MUST still parse and MUST NOT fail because
-  extra keys are present
+
+- **WHEN** the cached dump includes fields that the card does not render
+- **THEN** the widget MUST still parse and MUST NOT fail because extra keys are present
 
 #### Scenario: zeros render for included counts
+
 - **WHEN** a dump repository has zero stars
-- **THEN** the widget MUST still include that row when it ranks inside
-  `limit` and MUST render `0`
+- **THEN** the widget MUST still include that row when it falls inside `limit` and MUST render `0`
 
 #### Scenario: template performs no HTTP
-- **WHEN** the top-repos template renders
-- **THEN** it MUST NOT call `fetch` and MUST consume the already-fetched
-  owner-crawl dump
+
+- **WHEN** the top-repositories template renders
+- **THEN** it MUST NOT call `fetch` and MUST consume the selected resource from the already-fetched dump
 
 ### Requirement: top-repos empty card and fetch none
-Empty or unusable owner-crawl payload after a successful fetch (no
-named repositories) MUST render a “No repositories” card and MUST NOT
-crash. The template MUST NOT call `fetch`. Tests MUST assert zero live
-network and MUST spy `globalThis.fetch` unused on the template. A
-skipped `top-repos` widget MUST NOT write files.
+
+An empty or unusable source payload after a successful fetch MUST render the selected source's empty card. The template MUST NOT call `fetch`. Tests MUST assert zero live network and MUST spy `globalThis.fetch` unused on the template. A skipped `top-repos` widget MUST NOT write files.
 
 #### Scenario: empty payload renders No repositories
-- **WHEN** the owner-crawl dump has no usable repository names
-- **THEN** the widget MUST render a “No repositories” card and MUST NOT
-  crash
+
+- **WHEN** the stars source has no usable repository names
+- **THEN** the widget MUST render “No repositories” and MUST NOT crash
+
+#### Scenario: Empty pins render No pinned repositories
+
+- **WHEN** `source: pinned` has no usable explicitly public repositories
+- **THEN** the widget MUST render “No pinned repositories” even if the owner crawl contains repositories
 
 #### Scenario: skipped top-repos does not write
-- **WHEN** the top-repos widget is skipped per inherited
-  skip-without-write policy
-- **THEN** the Action MUST NOT write or overwrite that widget’s output
-  file and MUST NOT treat it as `data-changed`
+
+- **WHEN** the widget is skipped per inherited skip-without-write policy
+- **THEN** the Action MUST NOT write or overwrite the widget's output file and MUST NOT treat it as `data-changed`
 
 ### Requirement: Wave 3 widget ids are globally unique
 Widget ids MUST be globally unique across packs. Wave 3 MUST append these ids to `FIRST_PARTY_WIDGET_IDS` and `WIDGET_INTEGRATIONS`:
@@ -927,16 +910,7 @@ parse.
   and MUST NOT invent `0`
 
 ### Requirement: steam recent widget selects from the dump
-Widget `recent` MUST declare integration `steam` only. It MUST consume
-the cached GetRecentlyPlayedGames dump and MUST NOT perform HTTP. The
-card MUST compose Frozen 11 `Stat` plus README-card `Image` (game icon;
-Cover maps to `Image`). Yaml `limit` MUST be 1–16 default 5 and MUST
-apply in the widget reader, not by dropping `games[]` at fetch. Default
-`filename` MUST be `recent` and `animate` MUST default false. Empty
-`games[]` MUST render an empty-state card and MUST NOT invent `0`. Extra
-dump keys MUST NOT fail parse. `recent` MUST be opt-in (not a pack
-default). `POST /api/preview` remains layout preview, not a public embed
-API.
+Widget `recent` MUST declare integration `steam` only. It MUST consume the cached GetRecentlyPlayedGames dump and MUST NOT perform HTTP. The card MUST compose useful bit `Duration` for playtime and README-card `Image` for the game icon (Cover maps to `Image`; the system MUST NOT create `Cover.tsx`). Playtime MUST pass `Math.round(hours * 3600)` seconds into `Duration` when `hours` is present. Yaml `limit` MUST be 1–16 default 5 and MUST apply in the widget reader, not by dropping `games[]` at fetch. Default `filename` MUST be `recent` and `animate` MUST default false. Empty `games[]` MUST render an empty-state card and MUST NOT invent `0`. Extra dump keys MUST NOT fail parse. `recent` MUST be opt-in (not a pack default). `POST /api/preview` remains layout preview, not a public embed API.
 
 #### Scenario: recent declares steam only
 - **WHEN** widget `recent` is resolved
@@ -944,22 +918,113 @@ API.
 
 #### Scenario: recent reads the dump without HTTP
 - **WHEN** widget `recent` renders
-- **THEN** it MUST select fields from the cached steam dump and MUST NOT
-  perform HTTP
+- **THEN** it MUST select fields from the cached steam dump and MUST NOT perform HTTP
 
 #### Scenario: recent limit is widget-side
-- **WHEN** yaml `limit` is `1` and the dump `games[]` has more than one
-  game
-- **THEN** the widget MUST apply `limit` while reading the dump and the
-  cached dump MUST still contain the unsliced list
+- **WHEN** yaml `limit` is `1` and the dump `games[]` has more than one game
+- **THEN** the widget MUST apply `limit` while reading the dump and the cached dump MUST still contain the unsliced list
 
 #### Scenario: empty recent dump is an empty card
-- **WHEN** GetRecentlyPlayedGames returns `total_count` 0 or an empty
-  `games[]`
-- **THEN** the widget MUST render an empty-state card, MUST NOT crash,
-  and MUST NOT invent `0`
+- **WHEN** GetRecentlyPlayedGames returns `total_count` 0 or an empty `games[]`
+- **THEN** the widget MUST render an empty-state card, MUST NOT crash, and MUST NOT invent `0`
 
 #### Scenario: recent uses Stat and Image
 - **WHEN** widget `recent` is registered
-- **THEN** it MUST use bits `Stat` and `Image` and MUST NOT create
-  `Cover.tsx`
+- **THEN** the game icon MUST be `Image`, playtime MUST be `Duration` instead of a `Stat` value string, and `Cover.tsx` MUST NOT be created
+
+#### Scenario: recent uses Duration and Image
+- **WHEN** widget `recent` renders a game that includes `hours`
+- **THEN** it MUST use bits `Duration` and `Image`, MUST convert hours to seconds, and MUST NOT create `Cover.tsx`
+
+### Requirement: Package source failures MUST preserve healthy sibling cards
+
+Existing npm and PyPI card IDs and option keys MUST remain available. A failed metadata source MUST NOT suppress an enabled downloads card whose source succeeded. A failed downloads source MUST NOT suppress an enabled metadata card whose source succeeded.
+
+#### Scenario: Paired downloads with unavailable metadata
+
+- **WHEN** a package selects both widgets and light/dark output, downloads succeed, and metadata fails
+- **THEN** the Action MUST emit both downloads files and skip the metadata files
+
+### Requirement: PyPI download counts MUST name their aggregation periods
+
+The PyPI downloads card MUST display valid day, week, and month aggregates with distinct labels in that order. It MUST distinguish zero from an omitted value and MUST NOT graph overlapping totals as one time series.
+
+#### Scenario: Omitted week count
+
+- **WHEN** PyPI Stats supplies zero for the last day and a valid count for the last month but omits the last week
+- **THEN** the card MUST show the labeled zero and monthly total and omit the weekly count
+
+### Requirement: Explicit and bounded card media preparation
+
+Widget encoders MUST accept prepared static image bytes for SVG, still raster, animation, and the WebAssembly layout preview. A renderer MUST NOT retrieve arbitrary remote resources from a widget tree. Live preparation MUST use an explicit provider-host HTTPS policy, pinned validated addresses, bounded data and dimensions, and the caller cancellation signal. Fixture rendering MUST use local media bytes. Missing media SHOULD leave other card content available.
+
+#### Scenario: One prepared image renders across formats
+
+- **WHEN** an image source has matching prepared bytes
+- **THEN** the corresponding SVG, still, animation and layout outputs MUST incorporate the image without a renderer network request
+
+#### Scenario: A source is unavailable or outside policy
+
+- **WHEN** an image is unavailable, oversized, invalid, or from a source outside the loader policy
+- **THEN** the media path MUST omit those bytes and preserve other drawable card content
+
+#### Scenario: Image preparation reaches its deadline
+
+- **WHEN** the shared media preparation deadline expires with a loader still pending
+- **THEN** the renderer MUST stop waiting, retain completed valid images, and skip later image requests
+- **AND** an explicit caller cancellation MUST stop the enclosing render
+
+### Requirement: Compact cards may carry bounded source context
+
+The repository widget MUST retain selected metrics and MAY include its bounded public description and topics when available. The editorial widget MUST preserve title, URL and date and MAY show a bounded plain-text summary and source from the existing feed dump. Omitted metadata MUST NOT be replaced with fabricated values.
+
+#### Scenario: Article metadata is available
+
+- **WHEN** a feed article includes a summary and an HTTPS source URL
+- **THEN** the editorial card MUST show only bounded text and the showcase MAY link to the validated source URL
+
+### Requirement: A current contribution streak has a reference date
+
+The contribution widget MUST calculate current streaks against an explicit UTC calendar date. A streak MUST end on that date or the immediately preceding day. When the last recorded day is older, the current streak MUST be zero and the historical longest streak remains available.
+
+#### Scenario: A stale calendar is rendered at a later reference date
+
+- **WHEN** the latest positive day precedes the reference date by more than one day
+- **THEN** historical longest remains available and current MUST be zero
+
+#### Scenario: A non-empty contribution calendar is displayed
+
+- **WHEN** the contribution card renders a calendar
+- **THEN** the current streak label MUST show the UTC date used for calculation, both streak values MUST include day units, and active cells MUST have a visible mark and legend that distinguish activity without color alone
+
+### Requirement: Submission heatmaps retain elapsed weeks
+
+The LeetCode heatmap MUST display a contiguous sequence of up to 26 UTC weeks ending in the latest recorded submission week. Weeks with no submissions MUST occupy empty columns without creating submission counts.
+
+#### Scenario: Submissions have an inactive week between them
+
+- **WHEN** the cached data contains submissions separated by a complete inactive UTC week
+- **THEN** the widget MUST keep the inactive column if it falls within the displayed window
+
+### Requirement: Spotify now-playing MUST identify the displayed playback source
+
+The now-playing widget MUST distinguish active and paused current playback using `is_playing`, unknown playback state when the field is absent, and a track shown from listening history. A valid history timestamp MAY be displayed in UTC. The widget MUST NOT imply that a recent track is currently playing.
+
+#### Scenario: Paused track and a recent track
+
+- **WHEN** the current playback contains a track and `is_playing` is `false`
+- **THEN** the card MUST retain the current track with a paused label
+
+#### Scenario: Recent track after no current playback
+
+- **WHEN** the card has no current item and uses the first valid recent track
+- **THEN** the card MUST label the track as recently played
+
+### Requirement: The coding card MUST disclose a reported time window
+
+The WakaTime coding card MUST derive its visible window from provider-reported dates and range text. Date-only inputs MUST retain their calendar date. Timestamps MUST use the declared timezone when usable and identify any UTC fallback. The card MUST retain its existing total and one daily summary series.
+
+#### Scenario: No dated bounds
+
+- **WHEN** the provider gives a readable range label without a valid date pair
+- **THEN** the card MUST display the range label and MUST NOT invent new dates

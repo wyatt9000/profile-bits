@@ -13,6 +13,7 @@ import type {
   WidgetRenderResult,
 } from "../engine.ts";
 import { mapRenderError } from "../map-render-error.ts";
+import { RenderSnapshots } from "../render-snapshots.ts";
 import { logWorkflowWarning } from "../workflow-log.ts";
 
 export class UnhandledChessWidgetError extends Error {
@@ -29,23 +30,19 @@ export function createChessRenderWidget(
     load?: (user: string) => Promise<ChessLoadedDump>;
   } = {},
 ): RenderWidget {
-  let pendingUser = "";
-  let pending: Promise<ChessLoadedDump> | undefined;
+  const snapshots = new RenderSnapshots<ChessLoadedDump>();
   const load = (
     user: string,
     signal?: AbortSignal,
   ): Promise<ChessLoadedDump> => {
-    if (pending === undefined || pendingUser !== user) {
-      pendingUser = user;
-      pending =
-        input.load !== undefined
-          ? input.load(user)
-          : loadChessDump(user, {
-              ...(input.fetch === undefined ? {} : { fetch: input.fetch }),
-              signal,
-            });
-    }
-    return pending;
+    return snapshots.get(user, signal, (sharedSignal) =>
+      input.load !== undefined
+        ? input.load(user)
+        : loadChessDump(user, {
+            ...(input.fetch === undefined ? {} : { fetch: input.fetch }),
+            signal: sharedSignal,
+          }),
+    );
   };
   return async (request) => renderChessWidget(load, request);
 }
@@ -89,6 +86,7 @@ async function renderChessWidget(
       files: [{ path: `${options.filename}.${extension}`, contents }],
     };
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     const mapped = mapRenderError(error);
     logWorkflowWarning({
       message: `chess ${request.id} fail_widget`,

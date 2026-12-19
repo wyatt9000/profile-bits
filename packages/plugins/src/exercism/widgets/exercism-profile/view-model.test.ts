@@ -8,9 +8,8 @@ describe("exercism profileViewModel", () => {
       profileViewModel({ profile: { handle: "iHiD", completed: 0, total: 4 } }),
     ).toEqual({ empty: false, title: "", handle: "iHiD", value: 0 });
     expect(
-      profileViewModel({ profile: { handle: "iHiD", completed: 1, total: 4 } })
-        .value,
-    ).toBe(25);
+      profileViewModel({ profile: { handle: "iHiD", completed: 1, total: 4 } }),
+    ).toMatchObject({ empty: false, value: 25 });
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });

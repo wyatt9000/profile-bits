@@ -1,5 +1,5 @@
 import type { FeedOptions, LatestOptions } from "@profile-bits/core";
-import type { RssClient } from "@profile-bits/integrations";
+import type { RssClient, RssFeedDump } from "@profile-bits/integrations";
 import { renderCard, resolveWidgetTheme } from "@profile-bits/renderer";
 import {
   feedTemplate,
@@ -12,6 +12,7 @@ import type {
   WidgetRenderResult,
 } from "./engine.ts";
 import { mapRenderError } from "./map-render-error.ts";
+import { RenderSnapshots } from "./render-snapshots.ts";
 import { logWorkflowWarning } from "./workflow-log.ts";
 
 export class UnhandledFeedWidgetError extends Error {
@@ -25,8 +26,15 @@ export class UnhandledFeedWidgetError extends Error {
 export function createFeedRenderWidget(input: {
   client: RssClient;
 }): RenderWidget {
-  const { client } = input;
-  return async (request) => renderFeedWidget(client, request);
+  const snapshots = new RenderSnapshots<RssFeedDump>();
+  return (request) =>
+    renderFeedWidget(
+      {
+        fetchFeed: (url) =>
+          snapshots.get(url, request.signal, () => input.client.fetchFeed(url)),
+      },
+      request,
+    );
 }
 
 async function renderFeedWidget(
@@ -58,7 +66,7 @@ async function renderFeedWidget(
     const { contents, extension } = await renderCard(
       node,
       request.config.format,
-      { animated, stylesheets },
+      { animated, stylesheets, signal: request.signal },
     );
     return {
       id: request.id,
@@ -66,6 +74,7 @@ async function renderFeedWidget(
       files: [{ path: `${options.filename}.${extension}`, contents }],
     };
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     const mapped = mapRenderError(error);
     const group = `rss ${request.id}`;
     logWorkflowWarning({

@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   type FeedItem,
   feedLines,
+  feedTemplate,
   NO_FEED_ITEMS,
   readFeedItem,
   renderFeedFromClient,
@@ -114,6 +115,34 @@ describe("feed widget", () => {
     assertBakedStillSvg(limit8);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it("lays out eight headlines with a header and single-line overflow", async () => {
+    const headline =
+      "A long title that should not displace the next headline. ".repeat(5);
+    const items = Array.from({ length: 8 }, () => ({
+      ...ATOM_ITEM_1,
+      title: headline,
+    }));
+    const tree = feedTemplate(items);
+    expect(tree).toMatchObject({
+      children: [
+        { children: [{ text: "RSS feed" }, { text: "8 articles" }] },
+        {
+          children: Array.from({ length: 8 }, (_, index) => ({
+            style: { height: 14 },
+            children: [
+              { text: `${index + 1}.` },
+              {
+                text: headline,
+                style: { whiteSpace: "nowrap", textOverflow: "ellipsis" },
+              },
+            ],
+          })),
+        },
+      ],
+    });
+    assertBakedStillSvg(await renderFeedSvg({ items, limit: 8 }));
   });
 
   it("bakes mocha card hex instead of Primer dark", async () => {

@@ -22,7 +22,7 @@ export type GraphqlClassifyInput = Omit<
   "graphql"
 > & {
   graphql?: boolean;
-  logger?: RateLimitLogger;
+  logger?: RateLimitLogger | undefined;
   operation?: string;
 };
 

@@ -73,7 +73,7 @@ export type GithubGraphqlFetch = GithubRestFetch;
 export class GithubGraphqlError extends Error {
   override readonly name = "GithubGraphqlError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
+  readonly status: number | undefined;
 
   constructor(
     outcome: SkipFailOutcome,
@@ -327,7 +327,7 @@ export async function graphqlPost(input: {
   query: string;
   variables: unknown;
   operation: string;
-  logger?: RateLimitLogger;
+  logger?: RateLimitLogger | undefined;
   budget: GithubRequestBudget;
 }): Promise<unknown> {
   assertToken(input.token);

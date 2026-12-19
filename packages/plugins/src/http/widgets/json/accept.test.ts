@@ -38,11 +38,12 @@ plugins:
       { address: PUBLIC_V4, family: 4 },
     ]);
     const client = createHttpClient({ fetch, lookup });
+    const { timeout_ms, headers } = json ?? {};
     const svg = await renderJsonFromClient(client, {
       url: json?.url ?? FIXTURE_URL,
       jmespath: json?.jmespath ?? "@",
-      timeout_ms: json?.timeout_ms,
-      headers: json?.headers,
+      ...(timeout_ms === undefined ? {} : { timeout_ms }),
+      ...(headers === undefined ? {} : { headers }),
     });
 
     expect(svg).toMatch(/<svg\b[^>]*\bwidth="480"/);

@@ -33,13 +33,64 @@ export function feedTemplate(
   items: readonly FeedItem[],
   theme: ThemePalette = resolveTheme("dark", THEME_REGISTRY),
 ): Node {
-  const empty = items.length === 0;
-  const children: Node[] = feedLines(items).map((line) =>
-    text(line, {
-      color: empty ? theme.muted : theme.text,
-      fontFamily: theme.font,
-      fontSize: empty ? 16 : 12,
-      fontWeight: empty ? 600 : 400,
+  const count = items.length;
+  const compact = count > 6;
+  const heading = container({
+    style: {
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "space-between",
+      height: 23,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.border,
+      paddingBottom: 4,
+    },
+    children: [
+      text("RSS feed", {
+        color: theme.text,
+        fontFamily: theme.font,
+        fontSize: 15,
+        fontWeight: 700,
+      }),
+      text(`${count} ${count === 1 ? "article" : "articles"}`, {
+        color: theme.muted,
+        fontFamily: theme.font,
+        fontSize: 11,
+      }),
+    ],
+  });
+  const rows = feedLines(items).map((line, index) =>
+    container({
+      style: {
+        display: "flex",
+        alignItems: "center",
+        gap: 8,
+        height: count === 0 ? 76 : compact ? 14 : 18,
+      },
+      children: [
+        ...(count > 0
+          ? [
+              text(`${index + 1}.`, {
+                color: theme.accent,
+                fontFamily: theme.font,
+                fontWeight: 600,
+                fontSize: compact ? 10 : 11,
+                width: 16,
+                flexShrink: 0,
+              }),
+            ]
+          : []),
+        text(line, {
+          color: count === 0 ? theme.muted : theme.text,
+          fontFamily: theme.font,
+          fontSize: count === 0 ? 14 : compact ? 11 : 13,
+          flexGrow: 1,
+          minWidth: 0,
+          overflow: "hidden",
+          whiteSpace: "nowrap",
+          textOverflow: "ellipsis",
+        }),
+      ],
     }),
   );
   return container({
@@ -48,12 +99,17 @@ export function feedTemplate(
       height: percentage(100),
       display: "flex",
       flexDirection: "column",
-      justifyContent: empty ? "center" : "flex-start",
+      padding: "10px 16px",
       backgroundColor: theme.card,
-      borderColor: theme.border,
       color: theme.text,
       fontFamily: theme.font,
     },
-    children,
+    children: [
+      heading,
+      container({
+        style: { display: "flex", flexDirection: "column", paddingTop: 5 },
+        children: rows,
+      }),
+    ],
   });
 }

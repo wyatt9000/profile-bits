@@ -1,17 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { COPY_BUTTON_LABEL } from "../preview/copy-button";
-import {
-  PREVIEW_GITHUB_WIDGET_IDS,
-  PREVIEW_HTTP_WIDGET_IDS,
-  PREVIEW_OUTPUT_FORMATS,
-  PREVIEW_PLUGIN_IDS,
-  PREVIEW_RSS_WIDGET_IDS,
-  PREVIEW_WAKATIME_WIDGET_IDS,
-  type PreviewPluginId,
-} from "../preview/types";
+import { describe, expect, it, vi } from "vitest";
 
 const navigation = vi.hoisted(() => ({
   pathname: "/playground/github",
@@ -23,10 +13,12 @@ vi.mock("next/link", () => ({
   default: ({
     href,
     children,
+    prefetch: _prefetch,
     ...rest
   }: {
     href: string;
     children?: import("react").ReactNode;
+    prefetch?: boolean | null;
   }) => createElement("a", { href, ...rest }, children),
 }));
 
@@ -37,7 +29,6 @@ vi.mock("next/navigation", () => ({
 }));
 
 import {
-  GENERATE_BUTTON_LABEL,
   PLAYGROUND_PLUGIN,
   PlaygroundShell,
   playgroundHref,
@@ -47,7 +38,6 @@ import {
 } from "./shell";
 
 const LAYOUT_URL = new URL("../../app/playground/layout.tsx", import.meta.url);
-const SHELL_URL = new URL("./shell.tsx", import.meta.url);
 
 describe("playground layout (server)", () => {
   it("is a server layout with no client directive", async () => {
@@ -172,153 +162,47 @@ describe("playground request navigation", () => {
   });
 });
 
-describe("PlaygroundShell (client island)", () => {
-  beforeEach(() => {
+describe("Playground editor entry", () => {
+  it.each([
+    ["/generate/github/stats", "", "image"],
+    ["/playground/github/stats", "mode=image", "image"],
+    ["/playground/github/stats", "", "repository"],
+    ["/generate/github/stats", "mode=repository", "repository"],
+  ])("orders keyboard stops for %s?%s", (pathname, query, mode) => {
+    navigation.pathname = pathname;
+    navigation.query = query;
+    const html = renderToStaticMarkup(createElement(PlaygroundShell));
+    const slots = Array.from(
+      html.matchAll(
+        /<(?:aside|section|div)\b[^>]*data-slot="(playground-tuners|playground-stage|quick-edit)"/g,
+      ),
+      (match) => match[1],
+    );
+    expect(slots).toEqual(
+      mode === "image"
+        ? ["playground-stage", "quick-edit", "playground-tuners"]
+        : ["playground-tuners", "playground-stage"],
+    );
+  });
+
+  it("uses the same editor in repository mode by default", () => {
     navigation.pathname = "/playground/github";
     navigation.query = "";
-    navigation.push.mockReset();
-  });
-
-  it("declares a client module that statically imports sibling chrome", async () => {
-    const source = await readFile(SHELL_URL, "utf8");
-    const firstLine = source.split("\n").find((line) => line.trim() !== "");
-
-    expect(firstLine).toBe('"use client";');
-    expect(source).toContain('data-slot="playground-tuners"');
-    expect(source).toContain('data-slot="playground-stage"');
-    expect(source).toContain('data-slot="playground-emit"');
-    expect(source).toContain("SchemaForm");
-    expect(source).toContain("GlobalBar");
-    expect(source).toContain("PreviewStage");
-    expect(source).toContain("CodeRail");
-    expect(source).toContain("PackEmitter");
-    expect(source).toContain("packEmitterState");
-    expect(source).toContain("exportWidgetReadme");
-    expect(source).toContain("FixturePill");
-    expect(source).toContain("CrossLink");
-    expect(source).toContain("usePreview");
-    expect(source).toContain("PREVIEW_PLUGIN_IDS");
-    expect(source).toContain("pluginFromPathname");
-    expect(source).toContain("widgetsForPlugin");
-    expect(source).toContain("defaultWidgetsForPlugin");
-    expect(source).toContain(GENERATE_BUTTON_LABEL);
-    expect(source).toContain("source-drop");
-    expect(source).not.toContain("plugin_github_stats_include");
-    expect(source).not.toMatch(/\bDownload\b/);
-    expect(source).not.toMatch(/\bShare\b/);
-  });
-
-  it("renders three-column github codegen chrome with Copy as primary CTA", () => {
     const html = renderToStaticMarkup(createElement(PlaygroundShell));
-
-    expect(html).toContain('data-slot="playground-shell"');
-    expect(html).toContain('data-plugin="github"');
-    expect(html).toContain('data-slot="playground-tuners"');
-    expect(html).toContain('data-slot="playground-stage"');
-    expect(html).toContain('data-slot="playground-emit"');
-    expect(html).toContain('data-slot="plugin-selector"');
-    expect(html).toContain('data-slot="widget-checkboxes"');
-    expect(html).toContain('data-slot="schema-form"');
+    expect(html).toContain('data-editor-mode="repository"');
     expect(html).toContain('data-slot="preview-stage"');
-    expect(html).toContain('data-slot="code-rail"');
-    expect(html).toContain('data-slot="pack-emitter"');
-    expect(html).toContain('data-slot="global-bar"');
-    expect(html).toContain('data-slot="fixture-pill"');
-    expect(html).toContain('data-slot="cross-link"');
-    expect(html).toContain('data-slot="copy-button"');
-    expect(html).toContain('data-slot="playground-page"');
-    expect(html).toContain(COPY_BUTTON_LABEL);
-    expect(html).toContain('value="github"');
-    expect(html).toContain("/generate/github");
-    expect(html).not.toMatch(/<a[^>]+\bdownload(?:[= >])/i);
-    expect(html.toLowerCase()).not.toContain("share");
-    expect(html).toContain("source-drop");
-    expect(html).toContain("plugins:");
-    expect(html).toContain("github:");
-
-    for (const pack of PREVIEW_PLUGIN_IDS) {
-      expect(html).toContain(`value="${pack}"`);
-    }
-    expect((html.match(/<option /g) ?? []).length).toBe(
-      PREVIEW_PLUGIN_IDS.length,
-    );
-
-    for (const widget of PREVIEW_GITHUB_WIDGET_IDS) {
-      expect(html).toContain(`value="${widget}"`);
-    }
-    expect(html).not.toContain('value="coding"');
-    expect(html).not.toContain('value="feed"');
-    expect(html).not.toContain('data-group="coding"');
-    expect(html).not.toContain('data-group="feed"');
-    expect(html).not.toContain('data-group="json"');
-    expect(html).not.toContain('data-group="chips"');
-    expect(html).not.toContain("plugin_github_stats_include");
-    for (const format of PREVIEW_OUTPUT_FORMATS) {
-      expect(html).toContain(`value="${format}"`);
-    }
-    expect(PREVIEW_OUTPUT_FORMATS).toEqual(
-      expect.arrayContaining(["gif", "apng", "webp"]),
-    );
-    expect(PLAYGROUND_PLUGIN).toBe("github");
+    expect(html).toContain("<h1>Playground · github</h1>");
+    expect(html).toContain("Repository setup");
+    expect(html).not.toContain('data-slot="cross-link"');
+    expect(html).not.toContain("source-drop");
   });
 
-  it.each([
-    ["wakatime", PREVIEW_WAKATIME_WIDGET_IDS, "coding", "wakatime:"] as const,
-    ["rss", PREVIEW_RSS_WIDGET_IDS, "feed", "rss:"] as const,
-    ["http", PREVIEW_HTTP_WIDGET_IDS, "chips", "http:"] as const,
-  ])(
-    "honors /playground/%s with pack-local widgets and plugins.%s yaml",
-    (plugin: PreviewPluginId, widgets, defaultWidget, rail) => {
-      navigation.pathname = `/playground/${plugin}`;
-      const html = renderToStaticMarkup(createElement(PlaygroundShell));
-
-      expect(html).toContain(`data-plugin="${plugin}"`);
-      expect(html).toContain(`Playground · ${plugin}`);
-      expect(html).toContain(`/generate/${plugin}`);
-      expect(html).toContain(rail);
-      expect(html).toContain(`${defaultWidget}:`);
-      for (const pack of PREVIEW_PLUGIN_IDS) {
-        expect(html).toContain(`value="${pack}"`);
-      }
-      for (const widget of widgets) {
-        expect(html).toContain(`value="${widget}"`);
-      }
-      expect(html).not.toContain('value="demo"');
-      expect(html).not.toContain('data-group="demo"');
-      expect(html).not.toContain("plugin_wakatime");
-      expect(html).not.toContain("plugin_rss");
-      expect(html).not.toContain("plugin_http");
-    },
-  );
-
-  it("renders children into the shell", () => {
-    const html = renderToStaticMarkup(
-      createElement(
-        PlaygroundShell,
-        null,
-        createElement("p", null, "injected"),
-      ),
-    );
-    expect(html).toContain("injected");
-    expect(html).toContain('data-slot="playground-page"');
-  });
-
-  it("copies only the pack selection in the current path query", () => {
-    navigation.query = 'scope=plugin&plugin=github&enabled=["languages"]';
-    const html = renderToStaticMarkup(createElement(PlaygroundShell));
-    expect(html).toContain("languages:");
-    expect(html).not.toContain("stats:");
-    expect(html).not.toContain("demo:");
-  });
-
-  it("renders the selected provider’s controls", () => {
+  it("keeps the selected pack when opening Image mode", () => {
     navigation.pathname = "/playground/chess/game";
-    const html = renderToStaticMarkup(
-      createElement(PlaygroundShell, null, createElement("h2", null, "game")),
-    );
-    expect(html).toContain("game");
-    expect(html).toContain('data-slot="preview-stage"');
+    navigation.query = "mode=image";
+    const html = renderToStaticMarkup(createElement(PlaygroundShell));
+    expect(html).toContain('data-editor-mode="image"');
     expect(html).toContain('data-plugin="chess"');
-    expect(html).toContain("game: {}");
+    expect(html).not.toContain('data-slot="code-rail"');
   });
 });

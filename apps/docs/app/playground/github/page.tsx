@@ -14,9 +14,9 @@ export const GITHUB_WIDGET_IDS = PREVIEW_GITHUB_WIDGET_IDS;
 export const PRIMARY_CTA = "Copy";
 
 export const metadata: Metadata = {
-  title: "Playground · github",
+  title: "Playground · GitHub",
   description:
-    "Codegen playground for the github pack (demo, stats, languages, repo). Primary action is Copy.",
+    "Prepare repository files for GitHub profile stats, languages, projects, and activity.",
 };
 
 /**
@@ -32,12 +32,12 @@ export default function GitHubPlaygroundPage() {
       data-primary-cta={PRIMARY_CTA}
     >
       <p>
-        Canonical {GITHUB_PLAYGROUND_HREF} codegen playground for the{" "}
-        <code>{PLAYGROUND_PLUGIN}</code> pack. Widgets{" "}
+        Cards in the <code>{PLAYGROUND_PLUGIN}</code> pack:{" "}
         {GITHUB_WIDGET_IDS.map((id) => (
-          <code key={id}>{id}</code>
+          <span key={id} className="me-2">
+            <code>{id}</code>
+          </span>
         ))}
-        . Primary CTA is {PRIMARY_CTA}.
       </p>
     </section>
   );

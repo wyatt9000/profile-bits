@@ -35,7 +35,7 @@ export type { RssFetch, RssLookup };
 export class RssClientError extends Error {
   override readonly name = "RssClientError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
+  readonly status: number | undefined;
 
   constructor(
     outcome: SkipFailOutcome,
@@ -114,10 +114,10 @@ function parseFeedUrl(urlString: string): URL {
 async function loadFeed(
   url: string,
   deps: {
-    fetch?: RssFetch;
-    lookup?: RssLookup;
+    fetch?: RssFetch | undefined;
+    lookup?: RssLookup | undefined;
     sleep: (ms: number) => Promise<void>;
-    logger?: RunLogSink;
+    logger?: RunLogSink | undefined;
     signal?: AbortSignal | undefined;
   },
 ): Promise<RssFeedDump> {

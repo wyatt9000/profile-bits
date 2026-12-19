@@ -43,6 +43,7 @@ const ARCHIVE_NAME = /\.zip$/i;
 const PACK_STAGE_CSS = `
 [data-slot="pack-stage"] {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 [data-slot="pack-pair"] {
@@ -53,9 +54,8 @@ const PACK_STAGE_CSS = `
 [data-slot="pack-card"],
 [data-slot="pack-skeleton"] {
   box-sizing: border-box;
-  width: ${CARD_WIDTH}px;
-  height: ${CARD_HEIGHT}px;
-  max-width: 100%;
+  width: min(${CARD_WIDTH}px, 100%);
+  aspect-ratio: ${CARD_WIDTH} / ${CARD_HEIGHT};
   margin: 0;
   border: 1px solid var(--color-fd-border);
   border-radius: 0.375rem;
@@ -65,7 +65,7 @@ const PACK_STAGE_CSS = `
 }
 [data-slot="pack-card"] img {
   display: block;
-  width: ${CARD_WIDTH}px;
+  width: 100%;
   height: auto;
   max-width: 100%;
   animation: none;
@@ -262,9 +262,8 @@ function PackSkeleton({ label }: { label: string }) {
       data-card-height={CARD_HEIGHT}
       role="status"
       aria-label={label}
-      style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
     >
-      <Skeleton style={{ width: CARD_WIDTH, height: CARD_HEIGHT }} />
+      <Skeleton style={{ width: "100%", height: "100%" }} />
       <figcaption>{label}</figcaption>
     </figure>
   );
@@ -279,7 +278,6 @@ function PackCard({ file }: { file: PreviewFile | undefined }) {
       data-slot="pack-card"
       data-card-width={CARD_WIDTH}
       data-card-height={CARD_HEIGHT}
-      style={{ width: CARD_WIDTH, height: CARD_HEIGHT }}
     >
       {file ? (
         <img
@@ -323,6 +321,7 @@ export type PackStageProps = {
   request: PreviewRequest;
   origin: string;
   loading?: boolean;
+  showActions?: boolean;
   output_pair?: boolean;
   format?: PreviewOutputFormat;
   /** Animated WebP (gif/apng are always motion). */
@@ -338,6 +337,7 @@ export function PackStage({
   request,
   origin = "",
   loading = false,
+  showActions = true,
   output_pair = request.output_pair,
   format = request.format,
   motion = false,
@@ -442,37 +442,39 @@ export function PackStage({
                 );
               })}
         </div>
-        <div data-slot="pack-actions">
-          <button
-            type="button"
-            data-slot="pack-download"
-            data-primary-cta="download"
-            aria-label={DOWNLOAD_LABEL}
-            disabled={!canExport}
-            onClick={onDownload}
-          >
-            {DOWNLOAD_LABEL}
-          </button>
-          <button
-            type="button"
-            data-slot="pack-share"
-            data-primary-cta="share"
-            aria-label={SHARE_LABEL}
-            disabled={!canExport}
-            onClick={(event) => {
-              void onShare(event);
-            }}
-          >
-            {SHARE_LABEL}
-          </button>
-          <div
-            data-slot="pack-copy-link"
-            data-primary-cta="copy-link"
-            data-permalink={permalink}
-          >
-            <CopyButton value={permalink} label={COPY_LINK_LABEL} />
+        {showActions ? (
+          <div data-slot="pack-actions">
+            <button
+              type="button"
+              data-slot="pack-download"
+              data-primary-cta="download"
+              aria-label={DOWNLOAD_LABEL}
+              disabled={!canExport}
+              onClick={onDownload}
+            >
+              {DOWNLOAD_LABEL}
+            </button>
+            <button
+              type="button"
+              data-slot="pack-share"
+              data-primary-cta="share"
+              aria-label={SHARE_LABEL}
+              disabled={!canExport}
+              onClick={(event) => {
+                void onShare(event);
+              }}
+            >
+              {SHARE_LABEL}
+            </button>
+            <div
+              data-slot="pack-copy-link"
+              data-primary-cta="copy-link"
+              data-permalink={permalink}
+            >
+              <CopyButton value={permalink} label={COPY_LINK_LABEL} />
+            </div>
           </div>
-        </div>
+        ) : null}
         {reduced ? (
           <p data-slot="reduced-motion-notice" role="status">
             {REDUCED_MOTION_NOTICE}

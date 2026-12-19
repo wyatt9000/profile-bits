@@ -297,6 +297,21 @@ describe("SchemaForm", () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it("provides input instructions for comma-separated values", () => {
+    const html = renderForm({
+      options: { languages: { exclude: ["CSS", "HTML"] } },
+    });
+    const control = html.match(
+      /<input[^>]*name="languages\.exclude"[^>]*>/,
+    )?.[0];
+    expect(control).toContain(
+      'aria-describedby="playground-languages-exclude-hint"',
+    );
+    expect(control).toContain('value="CSS, HTML"');
+    expect(html).toContain('id="playground-languages-exclude-hint"');
+    expect(html).toContain("Separate values with commas.");
+  });
+
   it("does not render a free-text theme field for a custom mix", () => {
     const html = renderForm({
       theme: {

@@ -1,0 +1,48 @@
+---
+title: Contributor workbench
+description: Build and verify custom widgets in a checkout or fork, or prepare an upstream contribution.
+---
+
+## Choose your path
+
+| Goal | Start here |
+| --- | --- |
+| Use existing cards in your README | Follow the [Quick start](/docs/quickstart) and edit `.github/profile-bits.yml`. The sibling `render` skill covers YAML, local rendering, and README delivery. |
+| Build a custom widget for your own use | Work in a Profile Bits checkout or fork. Use the existing pack's widget layout and test your code with fixtures. |
+| Contribute a feature upstream | Read the root and package `AGENTS.md` files and the relevant OpenSpec contracts. Get approval for new public IDs or YAML shapes before implementing or registering them. |
+
+Consumer YAML selects from registered widgets. To use custom code, register the widget in your fork's schema and runtime, then build the fork. Test your [Playground](/generate) and Action builds independently. Upstream availability depends on review, registration and release.
+
+## Inspect before you scaffold
+
+For a custom card on an existing pack, inspect `packages/plugins/src/<pack>/plugin.ts` and the neighboring widget directories. Build the card against fixture data and use the renderer through `@profile-bits/renderer`. Put any data fetching in an integration. Record `bitsUsed` on the pack and maintain any existing per-widget inputs that the pack or gallery uses.
+
+- **Registered** — Verify the implementation and the YAML, Action and preview surfaces you intend to support. A registered ID can still have unfinished work.
+- **Library-only** — A local source or catalog entry exists without registration. Test it in place and describe its availability accurately.
+- **Absent** — When both source and registration are missing, seek approval for a new public ID.
+
+Use the live `FIRST_PARTY_*` registries for packs, widgets, and integrations, `BIT_EXPORTS` for shared bits, and `NAMED_THEME_IDS` for palettes. For a bit, also check its named export and component source. The read-only `author` skill routes to the owning skill and reports unfinished handoffs.
+
+## Local authoring checks
+
+From the repository root, run the same authoring checks used by CI. If `just` is unavailable, use `node scripts/authoring.mts` with the same arguments.
+
+```text
+just authoring inspect [--json]
+just authoring plan bit <PascalCase> [--json]
+just authoring plan palette <id>
+just authoring plan pack <id>
+just authoring plan integration <id>
+just authoring plan widget <pack> <id>
+just authoring check [--json]
+```
+
+`inspect` and `plan` are read-only. Plans show occupied destinations, ownership, and unfinished handoffs. `check` verifies local artifacts and isolated fixtures without credentials, a model, a native client, or publishing. There is no scaffold apply command in this slice.
+
+## Know what passed
+
+- **Fixture proof** — Check that the bit typechecks and renders against isolated light and dark fixtures. Adding a sample to the [bit gallery](/generate/bits) needs separate review and verification in both themes.
+- **Generated fields** — If named palette IDs change, hand off a `playground-fields.json` refresh. `just generate-docs --check` detects drift; `just generate-docs` refreshes that snapshot only. It does not write gallery samples, README, or architecture docs.
+- **Skill evidence** — Verify the portable skills and the tracked relative symlink projections offline. Native-client discovery and behavioral model evaluation remain unverified. See the official [Agent Skills specification](https://agentskills.io/specification) for the portable format.
+
+Report which checks ran and which owner still needs to act. Hand off downstream files to their owners. Use the Playground for previews and the [local CLI](/docs/quickstart#render-the-files) for reusable images.

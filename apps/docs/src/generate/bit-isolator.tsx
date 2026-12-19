@@ -86,10 +86,6 @@ export function BitIsolator({
     return () => observer.disconnect();
   }, [visible]);
 
-  useEffect(() => {
-    preview.setRequest(requestFromSearch(bit, searchKey));
-  }, [bit, preview.setRequest, searchKey]);
-
   const files = filesProp ?? preview.files;
   const loading = loadingProp ?? preview.loading;
   const file = files[0];
@@ -113,14 +109,23 @@ export function BitIsolator({
       aria-busy={loading}
       style={{ width: CARD_WIDTH, height: CARD_HEIGHT, maxWidth: "100%" }}
     >
-      {file !== undefined ? (
+      {file !== undefined &&
+      (!file.animated || !preview.reducedMotion || file.layoutBytesBase64) ? (
         <img
-          alt={file.filename}
+          alt={`${bit} building block sample`}
           width={CARD_WIDTH}
           height={CARD_HEIGHT}
           style={{ maxWidth: "100%", height: "auto" }}
-          src={`data:${file.mime};base64,${file.bytesBase64}`}
+          src={
+            file.animated && preview.reducedMotion
+              ? `data:image/png;base64,${file.layoutBytesBase64}`
+              : `data:${file.mime};base64,${file.bytesBase64}`
+          }
         />
+      ) : preview.error ? (
+        <button type="button" onClick={preview.generate}>
+          Retry bit preview
+        </button>
       ) : (
         <Skeleton
           style={{ width: CARD_WIDTH, height: CARD_HEIGHT, maxWidth: "100%" }}

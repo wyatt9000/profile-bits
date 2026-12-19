@@ -1,5 +1,10 @@
 import type { WidgetId } from "@profile-bits/core";
-import { type Node, renderWasmLayout } from "@profile-bits/renderer";
+import {
+  cardDescription,
+  type Node,
+  renderWasmLayout,
+} from "@profile-bits/renderer";
+import { contrastRatio } from "@profile-bits/themes";
 import { afterEach, expect, it, vi } from "vitest";
 import { originalPackPreviewNode } from "./original-pack-preview";
 
@@ -12,7 +17,7 @@ const FIXTURE_CASES = [
   ["now-playing", "Mr. Brightside"],
   ["top", "Blinding Lights"],
   ["solved", "123"],
-  ["heatmap", "█"],
+  ["heatmap", "LeetCode · 8 submissions"],
   ["ratings", "2740"],
   ["game", "hikaru vs opponent"],
   ["player", "Octo"],
@@ -27,6 +32,36 @@ function cardText(node: Node): string {
     ? (node.children ?? []).map(cardText).join(" ")
     : "";
 }
+
+function activeMarks(node: Node): number[] {
+  if (node.type !== "container") return [];
+  const fill = node.style?.backgroundColor;
+  const mark = node.children?.[0]?.style;
+  if (
+    typeof fill === "string" &&
+    typeof mark?.backgroundColor === "string" &&
+    mark.width === 5 &&
+    mark.height === 5 &&
+    mark.borderRadius === 2.5
+  ) {
+    return [contrastRatio(mark.backgroundColor, fill)];
+  }
+  return (node.children ?? []).flatMap(activeMarks);
+}
+
+it.each(["light", "dark"] as const)(
+  "shows three active days with non-color marks in %s",
+  async (theme) => {
+    const node = await originalPackPreviewNode("heatmap", theme);
+    if (!node) throw new Error("Missing heatmap");
+    expect(cardDescription(node)).toContain(
+      "2023-11-14 – 2023-11-18 · Dot = day with submissions",
+    );
+    const contrasts = activeMarks(node);
+    expect(contrasts).toHaveLength(3);
+    expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+  },
+);
 
 it.each(FIXTURE_CASES)(
   "renders %s fixture content as a 480×160 PNG with no network",

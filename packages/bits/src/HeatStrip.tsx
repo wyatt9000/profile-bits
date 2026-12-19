@@ -74,6 +74,7 @@ export function HeatStrip({
   const peak = resolvePeak(counts, maxCount);
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-row"
       style={{
         display: "flex",

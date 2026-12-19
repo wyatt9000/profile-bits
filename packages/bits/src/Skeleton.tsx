@@ -28,6 +28,7 @@ export function Skeleton({ count = 3, height = 12, gap = 6 }: SkeletonProps) {
   const blockHeight = skeletonHeight(height);
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-col w-full"
       style={{
         display: "flex",

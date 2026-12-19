@@ -1,8 +1,4 @@
-import {
-  CODING_API_DOMAIN_DEFAULT,
-  isMissingToken,
-  type RunLogSink,
-} from "@profile-bits/core";
+import { isMissingToken, type RunLogSink } from "@profile-bits/core";
 import {
   createGithubClient,
   createWakatimeClient,
@@ -20,6 +16,7 @@ import {
   type ProviderCredentials,
   resolveProviderCredentials,
 } from "./provider-credentials.ts";
+import { renderPlan } from "./render-plan.ts";
 
 export type ActionClientFactories = {
   createGithubClient?: typeof createGithubClient;
@@ -30,6 +27,7 @@ export type ActionClientFactories = {
 };
 
 export type CreateActionClientsOptions = ActionClientFactories & {
+  plan?: ReturnType<typeof renderPlan>;
   logger?: RunLogSink;
   providerCredentials?: ProviderCredentials;
   signal?: AbortSignal | undefined;
@@ -60,18 +58,26 @@ export function createActionClients(
   const createLeetcode = factories.createLeetcodeClient ?? createLeetcodeClient;
   const createSteam = factories.createSteamClient ?? createSteamClient;
   const logger = factories.logger;
+  const plan = factories.plan ?? renderPlan(loaded.config, loaded.inputs);
   const credentials =
     factories.providerCredentials ??
-    resolveProviderCredentials(loaded.inputs, loaded.config.plugins);
+    resolveProviderCredentials(loaded.inputs, plan.credentials);
 
   return {
-    github: createGithubClientIfEnabled(
+    github: plan.github
+      ? createGithubClientIfEnabled(
+          loaded,
+          createGithub,
+          logger,
+          factories.signal,
+        )
+      : undefined,
+    wakatime: createWakatimeClientIfPackOn(
       loaded,
-      createGithub,
+      plan.wakatimeDomain,
+      createWakatime,
       logger,
-      factories.signal,
     ),
-    wakatime: createWakatimeClientIfPackOn(loaded, createWakatime, logger),
     spotify:
       credentials.spotify === undefined
         ? undefined
@@ -79,11 +85,11 @@ export function createActionClients(
             ...credentials.spotify,
             ...(logger === undefined ? {} : { logger }),
           }),
-    leetcode: createLeetcodeClientIfPackOn(
-      loaded,
-      createLeetcode,
-      factories.signal,
-    ),
+    leetcode: plan.leetcode
+      ? createLeetcode(
+          factories.signal === undefined ? {} : { signal: factories.signal },
+        )
+      : undefined,
     steam:
       credentials.steam === undefined
         ? undefined
@@ -123,9 +129,6 @@ function createGithubClientIfEnabled(
   logger?: RunLogSink,
   signal?: AbortSignal,
 ): GithubClient | undefined {
-  if (!hasEnabledGithubWidget(loaded)) {
-    return undefined;
-  }
   return createGithub({
     token: loaded.inputs.github_token,
     configuredUser: loaded.inputs.user ?? "",
@@ -141,10 +144,11 @@ function createGithubClientIfEnabled(
 
 function createWakatimeClientIfPackOn(
   loaded: LoadedActionConfig,
+  apiDomain: string | undefined,
   createWakatime: typeof createWakatimeClient,
   logger?: RunLogSink,
 ): WakatimeClient | undefined {
-  if (loaded.config.plugins.wakatime === undefined) {
+  if (apiDomain === undefined) {
     return undefined;
   }
   const token = loaded.inputs.wakatime_token;
@@ -153,36 +157,7 @@ function createWakatimeClientIfPackOn(
   }
   return createWakatime({
     token: token.trim(),
-    apiDomain: wakatimeApiDomain(loaded),
+    apiDomain,
     ...(logger === undefined ? {} : { logger }),
   });
-}
-
-function createLeetcodeClientIfPackOn(
-  loaded: LoadedActionConfig,
-  createLeetcode: typeof createLeetcodeClient,
-  signal?: AbortSignal,
-): ReturnType<typeof createLeetcodeClient> | undefined {
-  if (loaded.config.plugins.leetcode === undefined) {
-    return undefined;
-  }
-  return createLeetcode(signal === undefined ? {} : { signal });
-}
-
-function hasEnabledGithubWidget(loaded: LoadedActionConfig): boolean {
-  const widgets = loaded.config.plugins.github?.widgets;
-  return (
-    widgets?.stats !== undefined ||
-    widgets?.languages !== undefined ||
-    widgets?.repo !== undefined ||
-    widgets?.["top-repos"] !== undefined ||
-    widgets?.contributions !== undefined
-  );
-}
-
-function wakatimeApiDomain(loaded: LoadedActionConfig): string {
-  return (
-    loaded.config.plugins.wakatime?.widgets?.coding?.api_domain ??
-    CODING_API_DOMAIN_DEFAULT
-  );
 }

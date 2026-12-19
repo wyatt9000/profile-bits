@@ -1,6 +1,7 @@
-import { Empty, Frame, List, Stack, Text, Theme } from "@profile-bits/bits";
+import { Empty, Frame, Stack, Theme } from "@profile-bits/bits";
 import type { TopReposOptions } from "@profile-bits/core";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel, moreLabel } from "../../../card-panel.js";
 
 export const NO_REPOSITORIES = "No repositories";
 const NO_PINNED_REPOSITORIES = "No pinned repositories";
@@ -25,14 +26,24 @@ export function TopReposWidget({
   return (
     <Theme theme={theme}>
       <Frame>
-        <Stack gap={6}>
-          <Text size={14}>{pinned ? "Pinned repositories" : "Top repos"}</Text>
+        <CardPanel
+          heading={
+            (pinned ? "Pinned repositories" : "Top repos") +
+            moreLabel(items.length, pinned ? 5 : 8)
+          }
+        >
           {empty || items.length === 0 ? (
             <Empty>{pinned ? NO_PINNED_REPOSITORIES : NO_REPOSITORIES}</Empty>
           ) : (
-            <List items={items} />
+            <Stack>
+              <CardList
+                items={items}
+                metaWidth={pinned ? 232 : 75}
+                twoColumns={!pinned}
+              />
+            </Stack>
           )}
-        </Stack>
+        </CardPanel>
       </Frame>
     </Theme>
   );

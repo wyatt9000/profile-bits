@@ -1,5 +1,7 @@
-import { Frame, List, Text, Theme, Timeline } from "@profile-bits/bits";
+import { Frame, Text, Theme, Timeline } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel, moreLabel } from "../../../card-panel.js";
+import { fitCardText } from "../../../card-text.js";
 import type { PostItem, PostsViewModel } from "./view-model.js";
 
 export function PostsWidget({
@@ -11,7 +13,16 @@ export function PostsWidget({
   return (
     <Theme theme={theme}>
       <Frame>
-        <PostsBody empty={empty} title={title} items={items} />
+        <CardPanel
+          heading={`Bluesky posts${moreLabel(items.length)}`}
+          extra={
+            items.length > 1 && items.every((item) => item.meta) ? (
+              <Text>Likes</Text>
+            ) : undefined
+          }
+        >
+          <PostsBody empty={empty} title={title} items={items} />
+        </CardPanel>
       </Frame>
     </Theme>
   );
@@ -31,9 +42,20 @@ function PostsBody({
   }
   const only = items.length === 1 ? items[0] : undefined;
   if (only !== undefined) {
-    return <Timeline events={[timelineEvent(only)]} />;
+    return (
+      <div
+        role="note"
+        aria-label={[only.title, only.time].filter(Boolean).join(" · ")}
+      >
+        <Timeline
+          events={[
+            timelineEvent({ ...only, title: fitCardText(only.title, 240, 14) }),
+          ]}
+        />
+      </div>
+    );
   }
-  return <List items={items.map(listItem)} />;
+  return <CardList items={items.map(listItem)} metaWidth={164} />;
 }
 
 function timelineEvent(item: PostItem): { label: string; time?: string } {

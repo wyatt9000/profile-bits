@@ -6,7 +6,13 @@ import { GenerateShell } from "@/src/generate/shell";
 export default function GenerateLayout({ children }: { children: ReactNode }) {
   return (
     <HomeLayout {...baseOptions()}>
-      <Suspense>
+      <Suspense
+        fallback={
+          <div className="mx-auto w-full min-w-0 max-w-5xl px-4 py-6">
+            {children}
+          </div>
+        }
+      >
         <GenerateShell>{children}</GenerateShell>
       </Suspense>
     </HomeLayout>

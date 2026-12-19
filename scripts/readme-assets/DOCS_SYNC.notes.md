@@ -28,7 +28,7 @@ Homepage still saying **“v0 github only”** will contradict the merged README
 
 | Source | Issue |
 | --- | --- |
-| `git remote` | `wyattowalsh/profile-bits`. Consumer pin is `wyattowalsh/profile-bits@v1` (never `wyatt/`). |
+| `git remote` | `wyatt9000/profile-bits`. Consumer pin is `wyatt9000/profile-bits@v1` (never `wyatt/`). |
 | Tags | No `v1` / `v1.*` in this clone. Draft says pin a published orphan release tag, never `main`. |
 | `DESIGN.md` Catalog table | `http` widgets listed as `json` only; live types include `chips`. “Code vs archived spec” engine-hole prose may lag `packages/action/AGENTS.md` (engine enumerates github + `coding` + `json` + `chips` + `feed`). |
 | Root `AGENTS.md` Locks | Abbreviated thin-input list vs full live `action.yml` (draft documents the generated file). |

@@ -1,6 +1,6 @@
 import type { CodingIncludeToken } from "@profile-bits/core";
 import type {
-  CodingPayload,
+  WakatimeDump,
   WakatimeSliceItem,
 } from "@profile-bits/integrations";
 import {
@@ -30,6 +30,23 @@ export type CodingViewModel = {
   series?: readonly number[];
 };
 
+export type CodingReader = Pick<
+  WakatimeDump,
+  | "total_seconds"
+  | "human_readable_total"
+  | "human_readable_range"
+  | "start"
+  | "end"
+  | "timezone"
+  | "languages"
+  | "editors"
+  | "projects"
+  | "operating_systems"
+> &
+  WakatimeDumpBitsSource & {
+    os?: readonly WakatimeSliceItem[];
+  };
+
 function reportedTime(value: string | undefined): number | undefined {
   if (
     value === undefined ||
@@ -49,7 +66,7 @@ function reportedTime(value: string | undefined): number | undefined {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 
-function codingWindow(payload: CodingPayload): string | undefined {
+function codingWindow(payload: CodingReader): string | undefined {
   const range = payload.human_readable_range?.trim();
   const start = reportedTime(payload.start);
   const end = reportedTime(payload.end);
@@ -95,11 +112,6 @@ function toRows(
     totalSeconds: item.total_seconds,
   }));
 }
-
-type CodingReader = CodingPayload &
-  WakatimeDumpBitsSource & {
-    operating_systems?: readonly WakatimeSliceItem[];
-  };
 
 /** `os` is the widget include token. The stats dump stores `operating_systems`. */
 function sourceRows(

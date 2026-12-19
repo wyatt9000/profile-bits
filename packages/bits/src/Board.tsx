@@ -7,19 +7,15 @@ export const STARTING_FEN =
 
 const FILES = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
 
-const FEN_GLYPHS: Readonly<Record<string, string>> = {
-  K: "♔",
-  Q: "♕",
-  R: "♖",
-  B: "♗",
-  N: "♘",
-  P: "♙",
-  k: "♚",
-  q: "♛",
-  r: "♜",
-  b: "♝",
-  n: "♞",
-  p: "♟",
+// Geist has no chess symbols. Standard FEN letters distinguish both sides
+// even in monochrome, while the alternative names the occupied squares.
+const PIECES: Readonly<Record<string, string>> = {
+  k: "king",
+  q: "queen",
+  r: "rook",
+  b: "bishop",
+  n: "knight",
+  p: "pawn",
 };
 
 export type BoardSquare = string | null;
@@ -35,11 +31,17 @@ function emptySquares(): BoardSquare[] {
   return Array.from({ length: BOARD_SIZE * BOARD_SIZE }, () => null);
 }
 
-function glyphFor(square: BoardSquare): string | null {
-  if (square == null || square === "") {
-    return null;
-  }
-  return FEN_GLYPHS[square] ?? square;
+function description(cells: readonly BoardSquare[]) {
+  const occupied = cells.flatMap((piece, index) => {
+    if (!piece) return [];
+    const position = `${FILES[index % 8]}${8 - Math.floor(index / 8)}`;
+    const kind = PIECES[piece.toLowerCase()];
+    const side = piece === piece.toUpperCase() ? "white" : "black";
+    return [kind ? `${position} ${side} ${kind}` : `${position} ${piece}`];
+  });
+  return occupied.length
+    ? `Chess position. ${occupied.join(", ")}`
+    : "Empty chess board";
 }
 
 function squaresFromFen(fen: string): BoardSquare[] {
@@ -58,7 +60,7 @@ function squaresFromFen(fen: string): BoardSquare[] {
           squares.push(null);
         }
         files += count;
-      } else if (Object.hasOwn(FEN_GLYPHS, ch)) {
+      } else if (Object.hasOwn(PIECES, ch.toLowerCase())) {
         squares.push(ch);
         files += 1;
       } else {
@@ -110,6 +112,8 @@ export function Board({
 
   return (
     <div
+      role="img"
+      aria-label={description(cells)}
       tw="flex flex-col"
       style={{
         display: "flex",
@@ -147,7 +151,6 @@ export function Board({
               const file = FILES[fileIndex] ?? "a";
               const rankFromBottom = BOARD_SIZE - 1 - rankIndex;
               const dark = (fileIndex + rankFromBottom) % 2 === 0;
-              const glyph = glyphFor(square);
               return (
                 <div
                   key={`${file}${rankName}`}
@@ -165,7 +168,7 @@ export function Board({
                     fontWeight: 700,
                   }}
                 >
-                  {glyph}
+                  {square}
                 </div>
               );
             })}

@@ -36,6 +36,7 @@ export {
   applyGithubPackDefaults,
   applyWakatimePackDefaults,
   type ConfigOverrides,
+  configDocument,
   createEmptyPluginsConfig,
   createGithubPackDefaultConfig,
   DEFAULT_CONFIG,
@@ -46,13 +47,16 @@ export {
   wakatimeWidgetListSpecified,
   widgetListSpecified,
 } from "./config.js";
+export * from "./dashboard.js";
 export {
   DiscoverSourceError,
   discoverSource,
 } from "./discover-source.js";
+export * from "./layout.js";
 export * from "./md-action-policy.js";
 export {
   applyPolarityFilename,
+  checkOutputPath,
   findWidgetOutputPathConflict,
   type OutputFileExtension,
   outputFileExtension,

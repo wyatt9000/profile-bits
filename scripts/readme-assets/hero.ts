@@ -1,3 +1,4 @@
+import { createElement, type ReactElement } from "react";
 import {
   Chip,
   Divider,
@@ -10,10 +11,6 @@ import {
   Theme,
   useBitTheme,
 } from "../../packages/bits/src/index.ts";
-import {
-  createElement,
-  type ReactElement,
-} from "../../packages/renderer/node_modules/react/index.js";
 import type { CompositionExtras, ThemeName } from "./types.ts";
 
 const SAMPLE_W = 320;
@@ -149,11 +146,11 @@ function HeroBody({ extras }: { extras?: CompositionExtras }): ReactElement {
               createElement(Chip, null, "480×160"),
               createElement(Chip, null, "Geist"),
             ),
-        createElement(Text, { size: 40, weight: 700 }, "profile-bits"),
+        createElement(Text, { size: 40, weight: 700 }, "Profile Bits"),
         createElement(
           Muted,
           { size: 16 },
-          "GitHub profile widgets, rendered from JSX by Takumi.",
+          "Turn data into images you can reuse.",
         ),
         createElement(
           Row,

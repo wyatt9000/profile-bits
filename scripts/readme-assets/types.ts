@@ -1,4 +1,4 @@
-import type { ReactElement } from "../../packages/renderer/node_modules/react/index.js";
+import type { ReactElement } from "react";
 
 export type ThemeName = "dark" | "light";
 

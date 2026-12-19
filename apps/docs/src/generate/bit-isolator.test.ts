@@ -155,7 +155,7 @@ describe("bit isolator island", () => {
     expect(html).toContain(
       `aria-label="Theme bit stage ${CARD_WIDTH} by ${CARD_HEIGHT}"`,
     );
-    expect(html).toContain('alt="Theme.svg"');
+    expect(html).toContain('alt="Theme building block sample"');
     expect(html).toContain(
       `src="data:${THEME_FILE.mime};base64,${THEME_FILE.bytesBase64}"`,
     );

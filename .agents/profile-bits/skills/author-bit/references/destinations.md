@@ -2,81 +2,42 @@
 
 Load only for named bit work after the empty-args stop.
 
-## Complete-existing table
+## Live inventory
 
-| Bit | Source |
+| Evidence | Location |
 | --- | --- |
-| `Theme` | `packages/bits/src/Theme.tsx` |
-| `Frame` | `packages/bits/src/Frame.tsx` |
-| `Stack` | `packages/bits/src/Stack.tsx` |
-| `Row` | `packages/bits/src/Row.tsx` |
-| `Text` | `packages/bits/src/Text.tsx` |
-| `Muted` | `packages/bits/src/Muted.tsx` |
-| `Stat` | `packages/bits/src/Stat.tsx` |
-| `Bar` | `packages/bits/src/Bar.tsx` |
-| `Chip` | `packages/bits/src/Chip.tsx` (children-only **and** split; both shipped) |
-| `Avatar` | `packages/bits/src/Avatar.tsx` |
-| `Divider` | `packages/bits/src/Divider.tsx` |
+| Live `BIT_EXPORTS` | `packages/bits/src/bit-names.ts`, re-exported by `packages/bits/src/index.ts` |
+| Named export | `packages/bits/src/index.ts` |
+| Component source | `packages/bits/src/<BitName>.tsx` |
+| Focused behavior and inventory tests | `packages/bits/src/index.test.ts` and related bit tests |
+| Contained template, approved absent sources only | `templates/Bit.template` relative to the skill root |
 
-All 11 are exported by `packages/bits/src/index.ts`. If the named source and
-export already exist, stop as complete-existing. Do not copy the generic
-template onto a frozen bit or replace complete code.
-
-README-card bits (`Image`, `Heatmap`, `Board`, `Icon`, `Grid`, `List`,
-`Time`) and useful bits (`Sparkline`, `Meter`, `Duration`, `Relative`,
-`Delta`, `Ordinal`, `Quote`, `Timeline`, `Empty`, `Figure`, `Table`,
-`StackBar`, `Compare`, `Legend`, `Code`, `Callout`, `Dot`, `Rating`,
-`Strip`, `Wrap`, `Ring`, `AvatarStack`, `KeyValue`, `Banner`, `Eyebrow`,
-`Status`) follow the same complete-existing stop when
-`packages/bits/src/<BitName>.tsx` and the barrel export exist. Do not copy
-`Bit.template` onto them. `Cover` is `Image`. Overlay names stay refused.
+Occupancy is independent of registration. Registered and complete means live
+membership, source, and a named export; an implementation gap is not a new
+name. Source or a barrel export without live membership is library-only, not
+an empty scaffold target. Absence is not approval. `Cover` means `Image` and
+is not itself an export. The existing Frozen 11 template lock does not define
+the set of shipped bits.
 
 ## Chip APIs
 
-Completing Chip inventories **both** live APIs, then still stops as
-complete-existing when `packages/bits/src/Chip.tsx` and the barrel export
-exist. Tests: `packages/bits/src/index.test.ts`.
+Inspect both live APIs in `packages/bits/src/Chip.tsx` and related assertions in
+`packages/bits/src/index.test.ts`. If complete, stop without replacing code.
 
 | API | Shape | Used by |
 | --- | --- | --- |
-| Children-only | `<Chip>followers</Chip>` | github `stats` / `languages` (bit-identical) |
-| Split | `{ label, message, messageColor? }` | http `chips` widget |
+| Children-only | `<Chip>followers</Chip>` | GitHub `stats` / `languages` |
+| Split | `{ label, message, messageColor? }` | HTTP `chips` |
 
-Split pill `borderRadius` is 999. Missing `messageColor` uses theme `accent`.
-Message ink is `readableInk(fill)` from `@profile-bits/themes`. Do not
-hardcode white. Do not invent flavor hex in bits. Do not wrap `Stat` for
-split. Do not route to Shields.io or create `author-badge`.
+Split uses a pill radius of 999 and defaults `messageColor` to the theme
+accent. It passes the fill and card backdrop to `readableInk` from
+`@profile-bits/themes`; don't hardcode white or wrap `Stat` to emulate split.
 
-## New bit destination
+## Gallery handoff
 
-After an approved OpenSpec delta:
-
-- Template: `templates/Bit.template`
-- Destination: `packages/bits/src/<BitName>.tsx`
-- Barrel: one export plus one `BIT_EXPORTS` entry in
-  `packages/bits/src/index.ts`
-- Tests: focused behavior and frozen-export membership
-
-The template is generic and only for an OpenSpec-approved name that is not
-already shipped.
-
-## Routing boundaries
-
-Exactly six skills: `author`, `author-bit`, `author-palette`,
-`author-integration`, `author-widget`, and `author-plugin`.
-
-| Request | Owner |
-| --- | --- |
-| `Theme` UI component | `author-bit` (`packages/bits/src/Theme.tsx`) |
-| in-card `Chip` primitive (children-only **and** split) | `author-bit` (`packages/bits/src/Chip.tsx`) |
-| yaml `theme` / custom role map | `author-palette` (yaml config; not this skill) |
-| named palette / flavors, swatches, tokens | `author-palette` (`packages/themes/src/families/<family>.ts`) |
-| Bare `theme` with no destination | `author` gallery; stop; do not guess |
-| data source / new API | `author-integration` |
-| Shields.io README image row | sibling README tooling or `add-badges` |
-| card composition and pack-level `bitsUsed` | `author-widget` / `author-plugin` |
-| nested `packages/bits/AGENTS.md` | this skill, after mutating success (docs-closeout) |
-| data-backed badge pack | OpenSpec, then `author-integration` + `author-plugin` + `author-widget` |
-
-Do not write yaml theme or named-palette files from this skill. Do not create
-`author-theme`, `author-chip`, or `author-badge`.
+Bit code and focused tests stay in `packages/bits`. A public bit's docs
+preview is a separate check: the docs owner wires or updates the sample in
+`apps/docs/src/generate/bit-samples.ts` or `standalone-bit-samples.ts` and
+uses the gallery tests to check real, non-fallback output in both polarities.
+Report the handoff without patching those files. A fixture-only check does
+not add the bit to the `/generate/bits` collection.

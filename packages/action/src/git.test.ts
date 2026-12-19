@@ -825,6 +825,145 @@ async function inDisposableRepository(
 }
 
 describe("Git output in a disposable repository", () => {
+  const dashboard = {
+    outputDir: OUTPUT_DIR,
+    paths: [STATS_RELATIVE, LANGUAGES_RELATIVE],
+  };
+  const pairedFiles = dashboard.paths.map((path) => ({ path, contents: SVG }));
+
+  it("blocks incomplete or empty generations before calling Git", async () => {
+    const { ports, run, writeFile } = createHarness();
+    for (const files of [
+      [],
+      pairedFiles.slice(1),
+      pairedFiles.toReversed(),
+      [pairedFiles[0], { path: LANGUAGES_RELATIVE, contents: "" }],
+    ]) {
+      await expect(
+        ports.commitWidgets(commitInput({ dashboard, files })),
+      ).rejects.toThrow(/Incomplete dashboard publication/);
+    }
+    expect(run).not.toHaveBeenCalled();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("retains a stale file on the publishing branch even when absent locally", async () => {
+    await inDisposableRepository(async (cwd, run) => {
+      const ports = createGitOutputPorts({ cwd, run, env: {} });
+      const input = commitInput({ dashboard, files: pairedFiles });
+      await ports.commitWidgets(input);
+      const head = await run(["rev-parse", "HEAD"]);
+      await rm(join(cwd, LANGUAGES_RELATIVE));
+      const reduced = commitInput({
+        dashboard: { outputDir: OUTPUT_DIR, paths: [STATS_RELATIVE] },
+        files: [{ path: STATS_RELATIVE, contents: "new" }],
+      });
+      await expect(ports.commitWidgets(reduced)).rejects.toThrow(
+        /fresh, dedicated output_dir/,
+      );
+      expect(await readFile(join(cwd, STATS_RELATIVE), "utf8")).toBe(SVG);
+      expect(await run(["rev-parse", "HEAD"])).toEqual(head);
+      expect(
+        (await run(["ls-remote", "origin", "refs/heads/main"])).stdout,
+      ).toContain(head.stdout.trim());
+    });
+  }, 60_000);
+
+  it("reconciles a dashboard push with lost acknowledgement and guards unchanged members", async () => {
+    await inDisposableRepository(async (cwd, run) => {
+      await writeFile(join(cwd, "README.md"), "untouched");
+      let pushes = 0;
+      const ports = createGitOutputPorts({
+        cwd,
+        env: {},
+        run: async (args, opts) => {
+          const result = await run(args, opts);
+          if (args[0] !== "push") return result;
+          expect(result.code).toBe(0);
+          pushes++;
+          return { code: 1, stdout: "", stderr: "lost acknowledgement" };
+        },
+      });
+      const input = commitInput({ dashboard, files: pairedFiles });
+      await expect(ports.commitWidgets(input)).rejects.toThrow(
+        /lost acknowledgement/,
+      );
+      const head = await run(["rev-parse", "HEAD"]);
+      expect(
+        (await run(["ls-remote", "origin", "refs/heads/main"])).stdout,
+      ).toContain(head.stdout.trim());
+      await expect(ports.commitWidgets(input)).resolves.toEqual({
+        didCommit: false,
+        files: [],
+      });
+      expect(pushes).toBe(1);
+      expect(
+        (await run(["ls-tree", "-r", "--name-only", "HEAD"])).stdout
+          .trim()
+          .split("\n"),
+      ).toEqual(dashboard.paths.toSorted());
+      await writeFile(join(cwd, STATS_RELATIVE), "local edit");
+      await expect(
+        ports.commitWidgets({
+          ...input,
+          files: [
+            { path: STATS_RELATIVE, contents: SVG },
+            { path: LANGUAGES_RELATIVE, contents: "changed" },
+          ],
+        }),
+      ).rejects.toThrow(/uncommitted working tree/);
+      expect(await readFile(join(cwd, STATS_RELATIVE), "utf8")).toBe(
+        "local edit",
+      );
+      expect(await readFile(join(cwd, LANGUAGES_RELATIVE), "utf8")).toBe(SVG);
+      expect(await readFile(join(cwd, "README.md"), "utf8")).toBe("untouched");
+      expect(await run(["rev-parse", "HEAD"])).toEqual(head);
+    });
+  }, 60_000);
+
+  it("reads the exact dashboard PR before retrying an uncertain creation", async () => {
+    await inDisposableRepository(async (cwd, run) => {
+      const methods: string[] = [];
+      const ports = createGitOutputPorts({
+        cwd,
+        run,
+        env: {
+          GITHUB_REPOSITORY: "owner/profile",
+          GITHUB_TOKEN: TOKEN,
+          GITHUB_REF_NAME: "main",
+        },
+        fetch: async (url, options) => {
+          const method = options?.method ?? "GET";
+          methods.push(method);
+          if (method === "POST") throw new Error("request timed out");
+          expect(new URL(url).searchParams.get("head")).toBe("owner:review");
+          return jsonResponse(
+            200,
+            methods.length === 1
+              ? []
+              : [{ head: { label: "owner:review" }, base: { ref: "main" } }],
+          );
+        },
+      });
+      const input = commitInput({
+        mode: "pull-request",
+        branch: "review",
+        dashboard,
+        files: pairedFiles,
+      });
+      await expect(ports.commitWidgets(input)).rejects.toThrow(
+        "request timed out",
+      );
+      const tip = await run(["rev-parse", "HEAD"]);
+      await expect(ports.commitWidgets(input)).resolves.toEqual({
+        didCommit: false,
+        files: [],
+      });
+      expect(await run(["rev-parse", "HEAD"])).toEqual(tip);
+      expect(methods).toEqual(["GET", "POST", "GET"]);
+    });
+  }, 60_000);
+
   it.each([
     "staged",
     "staged deletion",

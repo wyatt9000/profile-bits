@@ -1,0 +1,47 @@
+---
+title: GitHub pack
+description: Choose repository metrics, pinned or starred projects, language usage, account stats and contribution calendars.
+---
+
+Open [Repository setup for GitHub](/playground/github) to configure the pack, or compare two projects in the [portfolio dashboard](/generate/github?dashboard=portfolio). Use the [catalog](/generate/catalog) to add data from other providers.
+
+## Widgets
+
+| Widget | Use it for |
+| --- | --- |
+| `demo` | Sample text and styling. |
+| `stats` | Selected account metrics such as followers, repositories and stars. [Try a stats card](/generate/github/stats). |
+| `languages` | Language usage by bytes across the selected repositories. |
+| `repo` | Metrics for one explicit `owner/name`. |
+| `top-repos` | Projects ranked by stars or selected from an account's GitHub pins. |
+| `contributions` | Contribution calendar and activity streaks. |
+
+An empty `plugins.github` enables `stats` and `languages`. A `widgets` map selects a specific set. The standalone editor can show an extra `demo` while exploring. For `top-repos`, use `source: pinned` to show curated projects. The default ranks by stars.
+
+```yaml title=".github/profile-bits.yml"
+version: 1
+plugins:
+  github:
+    widgets:
+      repo:
+        repo: octocat/Hello-World
+        include: [stars, forks, issues, license]
+      top-repos:
+        source: pinned
+```
+
+In a dashboard, the card's `source` identifies the account or project. Set `options.source` to `pinned` on a top-repositories card to change its ranking. Give each repository card its own project source.
+
+## Account access
+
+For public cards the workflow normally reads GitHub using its built-in token. Standalone account cards use the configured `user` or the repository owner. Dashboard account cards name a `user` on the source.
+
+For `include_private` on stats or languages, the contributions widget, or contributions in `stats.include`, supply a token with the necessary read access for the selected account. Generated workflows use the `PROFILE_BITS_GITHUB_TOKEN` repository secret for that token. Use one account for all private and contribution cards in a workflow. Keep the publishing token separate.
+
+Review the actual output before sharing. Access limits can make metrics unavailable. Missing counters do not imply zero, and a required card with insufficient access can stop a dashboard run.
+
+## Preview and render
+
+Browse [themes](/generate/themes) and choose a named palette or a custom mix in YAML. GitHub previews start with sample data. Live previews, when configured, use public data only.
+
+Use the [local CLI](/docs/quickstart#render-the-files) to create images for a README. The `POST /api/preview` endpoint serves the editor. For persistent links, commit the files and use repository-relative paths. Review [delivery modes](/docs/configuration#delivery-modes) before setting up automated refreshes.

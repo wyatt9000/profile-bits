@@ -14,7 +14,10 @@ export async function buildRedditPostsCard(input: {
 }) {
   const model = redditPostsViewModel(input.payload);
   const node = await fromJsx(
-    createElement(RedditPostsWidget, { ...model, theme: input.theme }),
+    createElement(RedditPostsWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

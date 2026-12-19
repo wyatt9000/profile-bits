@@ -1,44 +1,11 @@
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { URL as NodeUrl } from "node:url";
+import { fileURLToPath, URL as NodeUrl } from "node:url";
 import type { Renderer as NativeRenderer } from "@takumi-rs/core";
 import type { Renderer as WasmRenderer } from "@takumi-rs/wasm/node";
+import { GEIST_FACES } from "./card-assets.js";
 
-export const CARD_WIDTH = 480;
-export const CARD_HEIGHT = 160;
-
-const GEIST_FACES = [
-  {
-    file: new URL("../fonts/Geist-Light.woff2", import.meta.url),
-    stem: "Geist-Light",
-    weight: 300,
-  },
-  {
-    file: new URL("../fonts/Geist-Regular.woff2", import.meta.url),
-    stem: "Geist-Regular",
-    weight: 400,
-  },
-  {
-    file: new URL("../fonts/Geist-Medium.woff2", import.meta.url),
-    stem: "Geist-Medium",
-    weight: 500,
-  },
-  {
-    file: new URL("../fonts/Geist-SemiBold.woff2", import.meta.url),
-    stem: "Geist-SemiBold",
-    weight: 600,
-  },
-  {
-    file: new URL("../fonts/Geist-Bold.woff2", import.meta.url),
-    stem: "Geist-Bold",
-    weight: 700,
-  },
-  {
-    file: new URL("../fonts/Geist-ExtraBold.woff2", import.meta.url),
-    stem: "Geist-ExtraBold",
-    weight: 800,
-  },
-] as const;
+export { CARD_HEIGHT, CARD_WIDTH } from "./card-assets.js";
 
 type SharedRenderer =
   | { backend: "native"; renderer: NativeRenderer }
@@ -75,16 +42,23 @@ async function createWasmRenderer(): Promise<WasmRenderer> {
   return registerFonts(new Renderer());
 }
 
+function fontFile(file: URL | string, stem: string): URL | string {
+  if (typeof file === "string") {
+    // ncc emits the absolute path of each WOFF2 beside dist/index.js.
+    const bundled = new NodeUrl(`./${stem}.woff2`, import.meta.url);
+    if (file === fileURLToPath(bundled)) return file;
+  } else if (file.protocol === "file:") {
+    return file;
+  }
+  // Server Components can resolve the asset to a browser URL.
+  return new NodeUrl(`../fonts/${stem}.woff2`, import.meta.url);
+}
+
 async function registerFonts<Renderer extends SharedRenderer["renderer"]>(
   renderer: Renderer,
 ): Promise<Renderer> {
   for (const face of GEIST_FACES) {
-    // The Server Component build can turn a literal asset URL into a browser
-    // path. Resolve the same vendored bytes with a real Node file URL in that case.
-    const file =
-      face.file.protocol === "file:"
-        ? face.file
-        : new NodeUrl(`../fonts/${face.stem}.woff2`, import.meta.url);
+    const file = fontFile(face.file, face.stem);
     const data = await readFile(/* turbopackIgnore: true */ file);
     await renderer.registerFont({
       name: "Geist",

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { BitIsolator } from "@/src/generate/bit-isolator";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/src/generate/constants";
+import { PaletteLink } from "@/src/generate/palette-link";
 import { GENERATE_PATH_PREFIX } from "@/src/preview/permalink";
 import { PREVIEW_BIT_IDS, type PreviewBitName } from "@/src/preview/types";
 
@@ -134,11 +136,13 @@ export default function GenerateBitsPage() {
       <ul data-slot="generate-bits-list">
         {entries.map((entry) => (
           <li key={entry.id} data-bit={entry.id} data-slot="generate-bits-item">
-            <a data-slot="generate-bits-link" href={entry.href}>
+            <PaletteLink data-slot="generate-bits-link" href={entry.href}>
               {entry.name}
-            </a>
+            </PaletteLink>
             <div data-slot="generate-bits-sample">
-              <BitIsolator bit={entry.id} lazy />
+              <Suspense>
+                <BitIsolator bit={entry.id} lazy />
+              </Suspense>
             </div>
           </li>
         ))}

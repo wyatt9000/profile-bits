@@ -21,7 +21,7 @@ Expected live URL after publish: `https://github.com/marketplace/actions/profile
 - [ ] `action.yml` name is `Profile Bits widgets`, description is `Generate GitHub profile widgets from committed yaml.`, branding is `icon: layout` / `color: blue`.
 - [ ] Marketplace default `output_action` is `commit` in generated `action.yml`. CLI default `none` (`packages/cli` `CLI_OUTPUT_ACTION_DEFAULT`) is **not** the listing default.
 - [ ] Thin inputs only. No `plugin_<plugin>_<widget>_<option>`. No `plugin_wakatime` / `plugin_rss` / `plugin_http` bools. `plugin_github` pack bool is allowed.
-- [ ] `action/README.md` pin snippet is `uses: wyattowalsh/profile-bits@v1` and never `@main`. Body says the Action does **not** patch consumer `README.md`.
+- [ ] `action/README.md` pin snippet is `uses: wyatt9000/profile-bits@v1` and never `@main`. Body says the Action does **not** patch consumer `README.md`.
 - [ ] `.gitignore` ignores `dist/` on `main` (`# dist/ is gitignored on main; committed only on orphan release/v1`).
 - [ ] `.github/workflows/release.yml` is `on: workflow_dispatch` only (no `push`). Requires `refs/heads/main`. Refuses when orphan SHA equals main SHA. Tags `v1` at the **orphan** SHA only. Never `git checkout release/v1`.
 - [ ] Listing stills exist as committed PNGs (dark defaults; spec names hero, stats, chips, architecture):
@@ -51,7 +51,7 @@ Screenshots are **not** in the orphan tree (`publish-action-tree.sh` copies `act
 Human operator only. 2FA. This workflow is the **only** pusher of `release/v1` and floating `v1`.
 
 - [ ] Confirm the working tree you care about is already on `origin/main`. Do **not** dispatch from a feature branch.
-- [ ] Open [Release workflow](https://github.com/wyattowalsh/profile-bits/actions/workflows/release.yml) → **Run workflow** → branch **`main`** → **Run workflow**.
+- [ ] Open [Release workflow](https://github.com/wyatt9000/profile-bits/actions/workflows/release.yml) → **Run workflow** → branch **`main`** → **Run workflow**.
 - [ ] Wait for green. Job **Require main** must pass (`GITHUB_REF` is `refs/heads/main`).
 - [ ] Log line `orphan release/v1 <orphan_sha> (main <main_sha>)` has **two different SHAs**. If they match, the workflow refused (or you must not proceed).
 - [ ] Confirm remotely **without** checking out `release/v1`:
@@ -80,7 +80,7 @@ Docs: [Publishing actions in GitHub Marketplace](https://docs.github.com/en/acti
 ### 4. Confirm live listing (OpenSpec 5.2)
 
 - [ ] Live page exists (expected `https://github.com/marketplace/actions/profile-bits-widgets`).
-- [ ] Usage snippet is exactly `uses: wyattowalsh/profile-bits@v1` and MUST NOT use `@main`.
+- [ ] Usage snippet is exactly `uses: wyatt9000/profile-bits@v1` and MUST NOT use `@main`.
 - [ ] Listing / `action.yml` default `output_action` is **`commit`**. CLI default `none` is **not** shown as the Marketplace default. `cli-vs-action` stills explain the split; they are optional extras, not a license to advertise `none` on the listing.
 - [ ] Consumer `with:` keeps yaml SSOT (`config: .github/profile-bits.yml`). No flattened `plugin_*_*_*` keys. No `plugin_wakatime` / `plugin_rss` / `plugin_http` bools.
 - [ ] Copy presents the Action as **committing widget files**, not as a README patcher, not as a public embed API, not as `/generate/catalog` marketplace, not as gist-as-CDN.

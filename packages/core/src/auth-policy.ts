@@ -79,7 +79,7 @@ export function loginsMatch(
 /**
  * Identity-probe → capability flags. Probe login ≠ configured user disables
  * private and contributions (do not invent `0`). Gist write follows token class:
- * only a user PAT can create gists.
+ * only a user PAT may update a Gist.
  */
 export function capabilitiesFromProbe(input: {
   probeLogin: string;
@@ -131,16 +131,26 @@ export function decideIncludePrivate(input: {
   return input.includePrivate && !input.canPrivate ? "fail_widget" : "render";
 }
 
-/** Gist output needs `canGist` and svg; otherwise fail the run. */
+export const GIST_TARGET_ERROR =
+  "output_action: gist requires committer_gist with the ID of an existing Gist";
+
+/** Accept the ID only. A URL, path, or collection endpoint is never a target. */
+export function gistUpdateId(value: string | undefined): string | undefined {
+  const id = value?.trim();
+  return id && /^[a-f0-9]+$/i.test(id) ? id : undefined;
+}
+
+/** A local rehearsal still checks the Gist format but needs no write access. */
 export function decideGistOutput(input: {
   outputAction: OutputAction;
   format: OutputFormat;
   canGist: boolean;
+  dryRun?: boolean;
 }): AuthDecision {
   if (input.outputAction !== "gist") {
     return "render";
   }
-  if (!input.canGist || input.format !== "svg") {
+  if ((!input.dryRun && !input.canGist) || input.format !== "svg") {
     return "fail_run";
   }
   return "render";

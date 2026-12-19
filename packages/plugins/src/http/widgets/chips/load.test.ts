@@ -22,13 +22,13 @@ import {
 
 const PUBLIC_V4 = "93.184.216.34";
 
-const CHIPS_OPTIONS: ChipsOptions = {
+const CHIPS_OPTIONS = {
   ...CHIPS_OPTION_DEFAULTS,
   preset: "shieldcn",
   types: ["npm", "stars"],
   package: "react",
   repo: "vercel/next.js",
-};
+} satisfies ChipsOptions;
 
 function chipsUrl(type: ChipsOptions["types"][number]): string {
   return expandChipsRequest({

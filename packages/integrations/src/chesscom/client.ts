@@ -37,7 +37,7 @@ export type ChesscomRunContext = CreateChesscomClientInput;
 
 export const CHESSCOM_ORIGIN = "https://api.chess.com";
 export const CHESSCOM_USER_AGENT =
-  "profile-bits-chesscom/0 (+https://github.com/wyattowalsh/profile-bits)";
+  "profile-bits-chesscom/0 (+https://github.com/wyatt9000/profile-bits)";
 export const CHESSCOM_GRAPHQL_URL = "https://example.invalid/graphql";
 
 const REST_LANGUAGES = /\/repos\/[^/]+\/[^/]+\/languages(?:\?|$)/i;
@@ -45,7 +45,7 @@ const REST_LANGUAGES = /\/repos\/[^/]+\/[^/]+\/languages(?:\?|$)/i;
 export class ChesscomClientError extends Error {
   override readonly name = "ChesscomClientError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
+  readonly status: number | undefined;
 
   constructor(
     outcome: SkipFailOutcome,
@@ -126,7 +126,7 @@ export function assertPinnedChesscomUrl(urlString: string): URL {
 export class ChesscomClient {
   readonly scopes = CHESSCOM_SCOPES;
   private readonly fetchImpl: ChesscomFetch;
-  private readonly signal?: AbortSignal;
+  private readonly signal: AbortSignal | undefined;
   private readonly cache = new RequestCache();
 
   constructor(context: ChesscomRunContext = {}) {

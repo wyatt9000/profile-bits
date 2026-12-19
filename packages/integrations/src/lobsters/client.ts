@@ -17,7 +17,7 @@ import { type LobstersDump, parseLobstersDump } from "./payload.js";
 import { normalizeLobstersUser } from "./user.js";
 
 export const LOBSTERS_USER_AGENT =
-  "profile-bits-lobsters/0 (+https://github.com/wyattowalsh/profile-bits)";
+  "profile-bits-lobsters/0 (+https://github.com/wyatt9000/profile-bits)";
 
 export class LobstersClientError extends Error {
   override readonly name = "LobstersClientError";

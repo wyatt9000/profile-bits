@@ -212,3 +212,103 @@ When no live preview credential or typed live URL applies, preview MUST render n
 #### Scenario: Default feed preview is non-empty
 - **WHEN** a visitor previews rss `feed` without a typed live https url
 - **THEN** the SVG MUST render the Atom fixture and MUST NOT contain `No feed items`
+
+### Requirement: Searchable documentation guides
+
+The docs application SHALL serve local MDX guides under `/docs` for setup, the generator, the playground, configuration, and GitHub widgets. Site navigation SHALL link to the guides and both workspaces. Search SHALL index the rendered guide collection.
+
+#### Scenario: Find and open a guide
+
+- **WHEN** a visitor searches for a topic in a guide
+- **THEN** the search results contain a link to the guide or its matching heading
+- **AND** the guide displays its content in the documentation layout
+
+### Requirement: Generator catalog filter
+
+The generator catalog SHALL support filtering the registered packs and widgets by name while retaining each entry's pack-scoped route.
+
+#### Scenario: Filter by pack and widget
+
+- **WHEN** a visitor enters a pack and widget name
+- **THEN** matching cards retain links to their canonical generator routes
+- **AND** the catalog announces the result count or reports an empty result
+
+### Requirement: Workflow export controls
+
+The playground SHALL let visitors choose the Action delivery mode, scheduled plus manual or manual-only operation, and dry run. These settings SHALL affect the copied workflow without changing the preview or its permalink. The workflow SHALL request permissions for the selected delivery mode only when writing is enabled.
+
+#### Scenario: Copy a manual dry-run workflow
+
+- **WHEN** a visitor enables dry run and chooses manual-only operation
+- **THEN** the workflow has `workflow_dispatch`, omits `schedule`, and sets `dry_run: true`
+- **AND** the workflow omits repository write permissions and publishing credentials
+
+#### Scenario: Select a Gist-compatible format
+
+- **WHEN** a visitor selects Gist delivery with SVG
+- **THEN** the publishing workflow references the documented repository secret and variable
+- **AND** changing to a format other than SVG produces a render-only workflow and a visible explanation
+
+### Requirement: Showcase cards use offline fixtures
+
+The showcase MUST render card families using existing fixtures and render paths with live inputs disabled. It MUST provide responsive fallback images and text or links that convey the visible card's purpose and data.
+
+#### Scenario: View the showcase on a narrow screen
+
+- **WHEN** a user opens the standalone showcase at 320 CSS pixels
+- **THEN** the cards and their descriptions MUST remain within the content area
+
+### Requirement: Preview work is bounded
+
+The preview route MUST bound JSON input before parsing, admit a bounded number of requests per process, and reject responses that exceed a bounded serialization budget. Preview processing MUST stop at cooperative cancellation boundaries. Work that is still running MUST continue to occupy its admission slot. The route MUST keep its no-store response contract.
+
+#### Scenario: Oversized body without a declared length
+
+- **WHEN** a JSON request stream exceeds the preview input limit
+- **THEN** the route MUST stop reading and return 413 without rendering
+
+#### Scenario: Admission limit reached
+
+- **WHEN** all preview slots are occupied
+- **THEN** the route MUST return 503 with a retry interval and no preview bytes
+
+#### Scenario: Preview body stream times out
+
+- **WHEN** a request stream remains incomplete past the read deadline
+- **THEN** the route MUST cancel the read and release the slot after the read stops
+
+### Requirement: Preview file identities follow Action output
+
+The preview service MUST use the shared output descriptors for widget, format and polarity when naming files. The current preview MUST correspond to the current selection or show an explicit actionable state.
+
+#### Scenario: Multiple selected widgets
+
+- **WHEN** two different widgets are selected with their default filenames
+- **THEN** preview metadata MUST name each generated file according to the corresponding Action output descriptor
+
+#### Scenario: Abort the active request
+
+- **WHEN** an edit supersedes a pending manual render
+- **THEN** the UI MUST clear the old loading state without presenting the outdated result
+
+#### Scenario: Preview without a GitHub login
+
+- **WHEN** the playground has no GitHub login
+- **THEN** GitHub previews MUST use fixture data
+- **AND** an explicitly configured public RSS feed or HTTP JSON source MAY preview through its existing provider policy
+
+#### Scenario: Preview motion and workflow export
+
+- **WHEN** the user changes the playground's global animation setting
+- **THEN** the setting MUST round-trip through the permalink and workflow export
+- **AND** reduced-motion preferences MUST suppress preview animation without changing the exported setting
+
+#### Scenario: A preview fails
+
+- **WHEN** an automatic or manual preview reports a failure
+- **THEN** the UI MUST expose an action to retry the current request
+
+#### Scenario: A pasted GitHub credential resembles a preview field
+
+- **WHEN** the login or public URL field contains a recognized GitHub credential
+- **THEN** preview requests and permalinks MUST omit the credential

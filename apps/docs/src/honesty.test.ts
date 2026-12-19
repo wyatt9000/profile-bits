@@ -98,7 +98,9 @@ describe("docs honesty (DESIGN.md + apps/docs/AGENTS.md)", () => {
       expect(source).not.toContain("**Zero live URLs.**");
     }
 
-    expect(design).toContain("Landing redirect stays github");
+    expect(design).toContain(
+      "`/playground` landing still opens `/playground/github`",
+    );
     expect(agents).toContain("`/playground` redirects to `/playground/github`");
     expect(design).toContain("non-empty fixtures");
     expect(agents).toContain("non-empty fixtures");

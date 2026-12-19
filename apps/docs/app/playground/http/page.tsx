@@ -17,9 +17,8 @@ export const HTTP_WIDGET_IDS = PREVIEW_HTTP_WIDGET_IDS;
 export const PRIMARY_CTA = "Copy";
 
 export const metadata: Metadata = {
-  title: "Playground · http",
-  description:
-    "Codegen playground for the http pack (json, chips). Fixtures default. Primary action is Copy.",
+  title: "Playground · HTTP",
+  description: "Prepare repository files for HTTP JSON and badge cards.",
 };
 
 /**
@@ -35,12 +34,12 @@ export default function HttpPlaygroundPage() {
       data-primary-cta={PRIMARY_CTA}
     >
       <p>
-        Canonical {HTTP_PLAYGROUND_HREF} codegen playground for the{" "}
-        <code>{HTTP_PLAYGROUND_PLUGIN}</code> pack. Widgets{" "}
+        Cards in the <code>{HTTP_PLAYGROUND_PLUGIN}</code> pack:{" "}
         {HTTP_WIDGET_IDS.map((id) => (
-          <code key={id}>{id}</code>
+          <span key={id} className="me-2">
+            <code>{id}</code>
+          </span>
         ))}
-        . Primary CTA is {PRIMARY_CTA}.
       </p>
     </section>
   );

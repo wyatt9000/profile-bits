@@ -76,7 +76,7 @@ export type WakatimeClientErrorCode =
 export class WakatimeClientError extends Error {
   override readonly name = "WakatimeClientError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
+  readonly status: number | undefined;
   readonly code: WakatimeClientErrorCode;
 
   constructor(outcome: SkipFailOutcome, message: string, status?: number) {
@@ -614,7 +614,7 @@ function emitWakatimeCall(
   input: {
     url: URL;
     durationMs: number;
-    status?: number;
+    status?: number | undefined;
     outcome?: RunLogEvent["outcome"];
     message?: string;
     secrets: readonly (string | undefined | null)[];
@@ -647,7 +647,7 @@ function emitWakatimeCall(
 async function performGet(
   url: URL,
   options: {
-    fetch?: typeof fetch;
+    fetch?: typeof fetch | undefined;
     addresses: readonly HttpLookupAddress[];
     signal: AbortSignal;
     auth: string;

@@ -41,7 +41,7 @@ export function resolveChipColor(
   const key = trimmed.toLowerCase();
   // Own keys only — `__proto__` / `constructor` must not walk Object.prototype.
   if (Object.hasOwn(SHIELDS_NAMED_COLORS, key)) {
-    return SHIELDS_NAMED_COLORS[key];
+    return SHIELDS_NAMED_COLORS[key] ?? accent;
   }
   const hex = normalizeHexColor(trimmed);
   if (hex != null) {

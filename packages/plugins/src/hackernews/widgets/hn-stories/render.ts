@@ -14,7 +14,10 @@ export async function buildStoriesCard(input: {
 }) {
   const model = storiesViewModel(input.payload);
   const node = await fromJsx(
-    createElement(StoriesWidget, { ...model, theme: input.theme }),
+    createElement(StoriesWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

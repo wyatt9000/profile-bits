@@ -1,10 +1,10 @@
 import { BIT_EXPORTS } from "@profile-bits/bits";
+import { WIDGET_INTEGRATIONS } from "@profile-bits/core";
 import { describe, expect, it } from "vitest";
 import {
   deriveIntegrationUnion,
   {{PLUGIN_ID}}Plugin,
   {{PLUGIN_ID_UPPER}}_BITS_USED,
-  WIDGET_INTEGRATIONS,
 } from "./plugin.js";
 
 describe("{{PLUGIN_ID}}Plugin pack registry", () => {
@@ -34,15 +34,10 @@ describe("{{PLUGIN_ID}}Plugin pack registry", () => {
     }
   });
 
-  it("does not invent integrations the widgets do not consume", () => {
+  it("uses exactly the integrations declared by its widgets", () => {
     const consumed = new Set(
-      {{PLUGIN_ID}}Plugin.widgets.flatMap((widgetId) => {
-        const ids = WIDGET_INTEGRATIONS[widgetId as keyof typeof WIDGET_INTEGRATIONS];
-        return ids === undefined ? [] : [...ids];
-      }),
+      {{PLUGIN_ID}}Plugin.widgets.flatMap((widgetId) => [...WIDGET_INTEGRATIONS[widgetId]]),
     );
-    for (const integrationId of {{PLUGIN_ID}}Plugin.integrations) {
-      expect(consumed.has(integrationId)).toBe(true);
-    }
+    expect({{PLUGIN_ID}}Plugin.integrations).toEqual([...consumed].sort());
   });
 });

@@ -15,9 +15,8 @@ export const WAKATIME_WIDGET_IDS = PREVIEW_WAKATIME_WIDGET_IDS;
 export const PRIMARY_CTA = "Copy";
 
 export const metadata: Metadata = {
-  title: "Playground · wakatime",
-  description:
-    "Codegen playground for the wakatime pack (coding). Primary action is Copy.",
+  title: "Playground · WakaTime",
+  description: "Prepare repository files for WakaTime activity cards.",
 };
 
 /**
@@ -33,12 +32,12 @@ export default function WakatimePlaygroundPage() {
       data-primary-cta={PRIMARY_CTA}
     >
       <p>
-        Canonical {WAKATIME_PLAYGROUND_HREF} codegen playground for the{" "}
-        <code>{WAKATIME_PLAYGROUND_PLUGIN}</code> pack. Widgets{" "}
+        Cards in the <code>{WAKATIME_PLAYGROUND_PLUGIN}</code> pack:{" "}
         {WAKATIME_WIDGET_IDS.map((id) => (
-          <code key={id}>{id}</code>
+          <span key={id} className="me-2">
+            <code>{id}</code>
+          </span>
         ))}
-        . Primary CTA is {PRIMARY_CTA}.
       </p>
     </section>
   );

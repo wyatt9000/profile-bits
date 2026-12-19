@@ -1,6 +1,14 @@
 # @profile-bits/docs
 
-The playground previews widgets and exports thin Action YAML, `.github/profile-bits.yml`, and README Markdown for users to apply. `/playground` redirects to `/playground/github`.
+Fumadocs guides live in `content/docs/`; `meta.json` orders the sidebar and `/api/search` indexes it with Orama. For Next.js changes, use `node_modules/next/dist/docs/llms.txt` relative to this package. CLI reminders are not approval to upgrade.
+
+Site navigation links to the Playground once. Use Image and Repository setup as the public mode names. The shared editor defaults to Image on `/generate` routes and Repository setup on `/playground` routes. Keep one render controller; workflow preferences are not render inputs. Export thin Action YAML, `.github/profile-bits.yml`, and README Markdown for the user to apply. `/playground` redirects to `/playground/github`.
+
+## Public discovery
+
+- Set `PROFILE_BITS_DOCS_ORIGIN` to the verified HTTPS origin for the production build only. Do not infer it from incoming requests. With no origin configured, the build does not advertise canonicals or a sitemap.
+- Protect private previews at the host. For a reachable preview, build with `PROFILE_BITS_DOCS_NOINDEX=1`; it suppresses public discovery URLs and adds `noindex` to HTML.
+- Keep the sitemap cohort editorial. A registry change must not automatically promote new widget routes. `/llms.txt` stays schema-derived. Do not add training directives or analytics without approval.
 
 ## Preview
 
@@ -11,20 +19,17 @@ The playground previews widgets and exports thin Action YAML, `.github/profile-b
 - Use registered, pack-scoped IDs from [`src/preview/preview-registry.ts`](src/preview/preview-registry.ts). Use the shared theme and fixture flow for `/playground/http` too.
 - `ImageResponse` (`takumi-js/response`) is allowed here for still previews only. Return encoded motion from `renderAnimation`.
 
-## Generator library
+## Playground library
 
-- Derive the catalog and `bitsUsed` from live registration. Use local fixtures, text alternatives, and configure links in the showcase. Bits and themes use live exports.
-- Reuse the shared family picker and mixer. Keep the named/custom permalink contract in [`src/preview/permalink.ts`](src/preview/permalink.ts); warn on contrast without blocking. `POST /api/preview` is still not an embed API. Unknown custom refs return 400.
-- Treat CLI reminders as advisory; they do not authorize upgrades.
+- Catalog and pack pages derive entries and `bitsUsed` from registration. Keep `/generate/showcase` light/dark fixtures (`public/showcase/`), descriptions, alt text, and configure links aligned with README examples. Bits and themes use live exports; bit pages own sample requests and the library does not mount the editor.
+- Use the shared family picker and mixer. Keep the named/custom permalink contract in [`src/preview/permalink.ts`](src/preview/permalink.ts); warn on contrast without blocking. `POST /api/preview` is still not an embed API. Unknown custom refs return 400.
 
 From repo root: `pnpm exec vitest run apps/docs/src/honesty.test.ts apps/docs/app/api/preview/route.spec.ts`.
 
-<!-- BEGIN:nextjs-agent-rules -->
+<!-- BEGIN:nextjs-agent-upgrade -->
 
-# This is NOT the Next.js you know
+## Next.js upgrade reminders
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->
+<!-- END:nextjs-agent-upgrade -->

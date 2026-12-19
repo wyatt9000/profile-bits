@@ -29,6 +29,12 @@ export default defineConfig({
       "@profile-bits/plugins": fileURLToPath(
         new URL("../../packages/plugins/src/index.ts", import.meta.url),
       ),
+      "@profile-bits/renderer/browser": fileURLToPath(
+        new URL("../../packages/renderer/src/browser.ts", import.meta.url),
+      ),
+      "@profile-bits/renderer/composite": fileURLToPath(
+        new URL("../../packages/renderer/src/composite.ts", import.meta.url),
+      ),
       "@profile-bits/renderer": fileURLToPath(
         new URL("../../packages/renderer/src/index.ts", import.meta.url),
       ),

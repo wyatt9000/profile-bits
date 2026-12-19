@@ -14,6 +14,8 @@ import {
   createEmptyPluginsConfig,
   createGithubPackDefaultConfig,
 } from "./config.js";
+import { planDashboard } from "./dashboard.js";
+import { widgetOutputStem } from "./output-plan.js";
 import { themeMembersFor } from "./themes-for.js";
 import {
   type ActionInputs,
@@ -23,6 +25,7 @@ import {
   customThemeMissingPair,
   isCustomThemeConfig,
   ThemeSchema,
+  WidgetIdSchema,
 } from "./types.js";
 
 const CUSTOM_COLOR_ROLES = [
@@ -58,6 +61,11 @@ export function parseYamlConfig(yaml: string): Config {
     throw new ConfigParseError("Failed to parse config YAML", { cause });
   }
 
+  if (raw && typeof raw === "object" && "dashboard" in raw) {
+    if ("plugins" in raw)
+      throw new ConfigParseError("Choose dashboard or plugins, never both");
+    raw = { ...raw, plugins: {} };
+  }
   const result = ConfigSchema.safeParse(raw);
   if (!result.success) {
     throw new ConfigParseError(z.prettifyError(result.error), {
@@ -65,6 +73,22 @@ export function parseYamlConfig(yaml: string): Config {
     });
   }
   const themed = assertCustomThemePair(result.data);
+  if (themed.dashboard) return themed;
+  // Zod returns a fresh tree. Give adapters the same implicit stem as the editor.
+  for (const pack of Object.values(themed.plugins)) {
+    for (const [widget, settings] of Object.entries(pack?.widgets ?? {})) {
+      if (
+        settings &&
+        "filename" in settings &&
+        typeof settings.filename === "string" &&
+        !settings.filename.trim()
+      ) {
+        settings.filename = widgetOutputStem({
+          widget: WidgetIdSchema.parse(widget),
+        });
+      }
+    }
+  }
   const withGithub = applyGithubPackDefaults(themed);
   const withWakatime = applyWakatimePackDefaults(withGithub);
   const withSpotify = applySpotifyPackDefaults(withWakatime);
@@ -148,5 +172,16 @@ function assertCustomThemePair(config: Config): Config {
       "Custom theme requires pair when output_pair is true",
     );
   }
-  return assertThemeRefs(config);
+  assertThemeRefs(config);
+  if (config.dashboard) {
+    try {
+      planDashboard(config);
+    } catch (cause) {
+      throw new ConfigParseError(
+        cause instanceof Error ? cause.message : "Invalid dashboard",
+        { cause },
+      );
+    }
+  }
+  return config;
 }

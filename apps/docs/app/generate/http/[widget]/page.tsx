@@ -39,7 +39,10 @@ export async function generateMetadata({
   }
   return {
     title: `Generate · ${HTTP_PLUGIN_ID} · ${widget}`,
-    description: `Visual generator for the ${HTTP_PLUGIN_ID} ${widget} widget. Download or share a 480×160 card.`,
+    description:
+      widget === "json"
+        ? "Show a metric from a public JSON endpoint or open the local JSON editor to map a field from your own file."
+        : "Choose project and package badges to display together on one card.",
   };
 }
 

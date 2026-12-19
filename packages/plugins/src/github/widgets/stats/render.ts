@@ -20,7 +20,10 @@ export function buildStatsCard(input: {
     input.canContributions === true,
   );
   return fromJsxResult(
-    createElement(StatsWidget, { ...model, theme: input.theme }),
+    createElement(StatsWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
 }
 

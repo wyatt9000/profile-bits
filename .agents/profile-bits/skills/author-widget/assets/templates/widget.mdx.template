@@ -11,9 +11,8 @@ import {
   Theme,
 } from "@profile-bits/bits";
 
-{/* Canonical widget.mdx. Prefer omit `source`. MDX components = bits index.
-    MDX / mermaid / shiki / katex are later renderer/md — not Action ncc.
-    Action markdown is GFM-only. Do not put md.families in profile-bits.yml. */}
+{/* Canonical widget.mdx for authoring only. Omit `source` for discovery.
+    Neither Action nor docs preview loads or compiles this file. */}
 
 <Theme>
   <Frame>

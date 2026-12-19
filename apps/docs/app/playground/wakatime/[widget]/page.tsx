@@ -41,12 +41,7 @@ export default async function WakatimeWidgetPlaygroundPage({
       data-primary-cta={canPreview ? PRIMARY_CTA : undefined}
     >
       <h2>{widget}</h2>
-      {canPreview && (
-        <p>
-          Canonical playground for the <code>wakatime</code>{" "}
-          <code>{widget}</code> widget. Primary CTA is {PRIMARY_CTA}.
-        </p>
-      )}
+      {canPreview && <p>Configure this WakaTime card in the Playground.</p>}
     </section>
   );
 }

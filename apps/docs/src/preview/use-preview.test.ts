@@ -9,11 +9,13 @@ import {
 } from "./types";
 import {
   createPreviewController,
+  createPreviewSession,
   isAutoPreviewScope,
   PREVIEW_DEBOUNCE_MS,
   PREVIEW_ENDPOINT,
   PREVIEW_FETCH_HEADERS,
   type PreviewFetch,
+  type PreviewSessionState,
   postPreview,
   prefersReducedMotion,
   previewPermalink,
@@ -216,62 +218,19 @@ describe("toPreviewBody / permalink tokens", () => {
     expect(query).not.toContain("secret");
   });
 
-  it("reduced-motion coerces gif/apng to still png and disables animate", () => {
-    const motion: PreviewRequest = {
-      ...DEMO,
-      format: "gif",
-      options: { demo: { text: "hello", animate: true } },
-    };
-    const still = toPreviewBody(motion, true);
-    expect(still).toMatchObject({
-      format: "png",
-      options: { demo: { animate: false } },
-    });
-    expect(toPreviewBody(motion, false)).toMatchObject({ format: "gif" });
-  });
-
-  it("preserves animation in permalinks while requesting a still WebP demo", () => {
-    const request: PreviewRequest = {
-      ...DEMO,
-      format: "webp",
-      options: { animated: true },
-    };
-
-    expect(toPreviewBody(request)).toMatchObject({
-      format: "webp",
-      options: { animated: true },
-    });
-    expect(toPreviewBody(request, true)).toMatchObject({
-      format: "webp",
-      options: { animated: false, demo: { animate: false } },
-    });
-    expect(parse(previewPermalink(request)).options.animated).toBe(true);
-  });
-
-  it.each([
-    ["wakatime", "coding"],
-    ["rss", "feed"],
-    ["http", "json"],
-    ["http", "chips"],
-  ] as const)(
-    "disables %s %s WebP animation for reduced motion",
-    (plugin, widget) => {
-      const motion: PreviewRequest = {
+  it.each(["gif", "apng", "webp"] as const)(
+    "preserves requested %s encoding through POST and permalinks",
+    (format) => {
+      const request: PreviewRequest = {
         ...DEMO,
-        scope: "widget",
-        plugin,
-        widget,
-        format: "webp",
-        options: { [widget]: { filename: "preview", animate: true } },
+        format,
+        options: { animated: true },
       };
-
-      expect(toPreviewBody(motion, true)).toMatchObject({
-        format: "webp",
-        options: { [widget]: { filename: "preview", animate: false } },
+      expect(toPreviewBody(request)).toMatchObject({
+        format,
+        options: { animated: true },
       });
-      expect(toPreviewBody(motion, false)).toMatchObject({
-        options: { [widget]: { filename: "preview", animate: true } },
-      });
+      expect(parse(previewPermalink(request)).options.animated).toBe(true);
     },
   );
 
@@ -303,7 +262,6 @@ describe("createPreviewController debounce", () => {
   it(`debounces demo POST by ${PREVIEW_DEBOUNCE_MS}ms`, async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(DEMO);
@@ -326,7 +284,6 @@ describe("createPreviewController debounce", () => {
   it("resets the debounce window when demo state changes", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(DEMO);
@@ -350,7 +307,6 @@ describe("createPreviewController debounce", () => {
   it("debounces bit-scope POST", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(BIT);
@@ -362,10 +318,28 @@ describe("createPreviewController debounce", () => {
     controller.dispose();
   });
 
+  it("renders a GitHub example automatically when requested without enabling public URL fetching", async () => {
+    const controller = createPreviewController({ fetch: fetchFn });
+    controller.observe(STATS, true);
+    await vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS);
+    expect(postedCall(fetchFn).body.widget).toBe("stats");
+    controller.observe(
+      {
+        ...STATS,
+        plugin: "http",
+        widget: "json",
+        options: { json: { url: "https://data.example/feeds.json" } },
+      },
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(PREVIEW_DEBOUNCE_MS);
+    expect(fetchFn).toHaveBeenCalledOnce();
+    controller.dispose();
+  });
+
   it("does not auto POST stats until generate()", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(STATS);
@@ -383,7 +357,7 @@ describe("createPreviewController debounce", () => {
     const onLoading = vi.fn();
     const onResult = vi.fn();
     const controller = createPreviewController(
-      { fetch: () => gate.promise, reducedMotion: () => false },
+      { fetch: () => gate.promise },
       { onLoading, onResult },
     );
     const pending = controller.generate(STATS);
@@ -398,7 +372,6 @@ describe("createPreviewController debounce", () => {
   it("does not auto POST incomplete custom demo", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(INCOMPLETE_DEMO);
@@ -411,7 +384,6 @@ describe("createPreviewController debounce", () => {
   it("auto POSTs demo once custom theme is complete", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(INCOMPLETE_DEMO);
@@ -428,7 +400,6 @@ describe("createPreviewController debounce", () => {
   it("does not auto POST stats or languages for a complete custom theme", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(COMPLETE_CUSTOM_STATS);
@@ -443,7 +414,6 @@ describe("createPreviewController debounce", () => {
     const controller = createPreviewController(
       {
         fetch: fetchFn,
-        reducedMotion: () => false,
       },
       { onError },
     );
@@ -462,7 +432,6 @@ describe("createPreviewController debounce", () => {
   it("does not auto POST languages until generate()", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(LANGUAGES);
@@ -478,7 +447,6 @@ describe("createPreviewController debounce", () => {
   it("explicit generate POSTs stats immediately and strips tokens", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     await controller.generate(tokenBag(STATS));
@@ -495,10 +463,9 @@ describe("createPreviewController debounce", () => {
     controller.dispose();
   });
 
-  it("reduced-motion generate requests still bytes, not motion", async () => {
+  it("sends the requested APNG and preserves animation options", async () => {
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => true,
     });
     const motion: PreviewRequest = {
       ...DEMO,
@@ -508,9 +475,9 @@ describe("createPreviewController debounce", () => {
 
     await controller.generate(motion);
     const { body } = postedCall(fetchFn);
-    expect(body.format).toBe("png");
+    expect(body.format).toBe("apng");
     expect(body).toMatchObject({
-      options: { demo: { animate: false } },
+      options: { demo: { animate: true } },
     });
     controller.dispose();
   });
@@ -521,7 +488,6 @@ describe("createPreviewController debounce", () => {
     vi.stubGlobal("sessionStorage", { getItem, setItem, removeItem: vi.fn() });
     const controller = createPreviewController({
       fetch: fetchFn,
-      reducedMotion: () => false,
     });
 
     controller.observe(DEMO);
@@ -537,6 +503,84 @@ describe("createPreviewController debounce", () => {
   });
 });
 
+describe("preview session results", () => {
+  function previewSessionWith(fetch: PreviewFetch) {
+    let state: PreviewSessionState = { loading: false };
+    const session = createPreviewSession({ fetch }, (update) => {
+      state = update(state);
+    });
+    return { session, readState: () => state };
+  }
+
+  it("discards the previous response on a same-input failure and restores only the retry response", async () => {
+    const previous = { ...PREVIEW_RESULT, missing: ["github-languages"] };
+    const fresh: PreviewResponse = {
+      files: [
+        {
+          id: "github-demo",
+          mime: "image/svg+xml",
+          bytesBase64: "PHN2Zz48IS0tIGZyZXNoIC0tPjwvc3ZnPg==",
+          filename: "demo.svg",
+        },
+      ],
+      provenance: "live",
+      generatedAt: "2026-08-16T00:01:00.000Z",
+    };
+    let reply = Promise.resolve(Response.json(previous));
+    const { session, readState } = previewSessionWith(() => reply);
+
+    await session.generate(STATS);
+    expect(readState().result?.response).toEqual(previous);
+
+    reply = Promise.resolve(new Response(null, { status: 503 }));
+    await session.generate(STATS);
+    expect(readState().failure?.error.message).toBe(
+      "Preview is busy. Try again shortly.",
+    );
+    expect(readState().loading).toBe(false);
+    expect(readState().result).toBeUndefined();
+
+    const gate = Promise.withResolvers<Response>();
+    reply = gate.promise;
+    const retry = session.generate(STATS);
+    expect(readState().failure).toBeUndefined();
+    expect(readState().loading).toBe(true);
+    expect(readState().result).toBeUndefined();
+
+    gate.resolve(Response.json(fresh));
+    await retry;
+    expect(readState().loading).toBe(false);
+    expect(readState().failure).toBeUndefined();
+    expect(readState().result?.response).toEqual(fresh);
+    session.dispose();
+  });
+
+  it("retains the successful response after a canceled refresh or a different input fails", async () => {
+    let reply = Promise.resolve(Response.json(PREVIEW_RESULT));
+    const { session, readState } = previewSessionWith(() => reply);
+    await session.generate(STATS);
+    const result = readState().result;
+    expect(result?.response).toEqual(PREVIEW_RESULT);
+
+    const gate = Promise.withResolvers<Response>();
+    reply = gate.promise;
+    const canceled = session.generate(STATS);
+    session.observe(LANGUAGES);
+    gate.resolve(new Response(null, { status: 503 }));
+    await canceled;
+    expect(readState().failure).toBeUndefined();
+    expect(readState().result).toBe(result);
+
+    reply = Promise.resolve(new Response(null, { status: 503 }));
+    await session.generate(LANGUAGES);
+    expect(readState().failure?.request).toBe(
+      JSON.stringify(toPreviewBody(LANGUAGES)),
+    );
+    expect(readState().result).toBe(result);
+    session.dispose();
+  });
+});
+
 describe("postPreview", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -545,7 +589,7 @@ describe("postPreview", () => {
 
   it("POSTs /api/preview with Accept JSON, same-origin, and no client cache", async () => {
     const fetchFn = mockFetch();
-    await postPreview(DEMO, { fetch: fetchFn, reducedMotion: false });
+    await postPreview(DEMO, { fetch: fetchFn });
     const { init, body } = postedCall(fetchFn);
     expect(init.method).toBe("POST");
     expect(init.method).not.toBe("GET");
@@ -553,20 +597,20 @@ describe("postPreview", () => {
     expect(init.headers).toEqual(PREVIEW_FETCH_HEADERS);
     expect(init.cache).toBeUndefined();
     expect(JSON.stringify(init.headers ?? {})).not.toMatch(/cache/i);
-    expect(body).toEqual(toPreviewBody(DEMO, false));
+    expect(body).toEqual(toPreviewBody(DEMO));
   });
 
   it("does not fetch when custom theme is incomplete", async () => {
     const fetchFn = mockFetch();
     await expect(
-      postPreview(INCOMPLETE_DEMO, { fetch: fetchFn, reducedMotion: false }),
+      postPreview(INCOMPLETE_DEMO, { fetch: fetchFn }),
     ).resolves.toBeUndefined();
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it("never uses GET", async () => {
     const fetchFn = mockFetch();
-    await postPreview(DEMO, { fetch: fetchFn, reducedMotion: false });
+    await postPreview(DEMO, { fetch: fetchFn });
     for (const [, init] of vi.mocked(fetchFn).mock.calls) {
       expect(init?.method).toBe("POST");
       expect(String(init?.method).toUpperCase()).not.toBe("GET");
@@ -587,16 +631,16 @@ describe("prefersReducedMotion", () => {
 });
 
 describe("usePreview source contract", () => {
-  it("is a client hook that owns request state and POSTs without GET or cache", async () => {
+  it("is a client hook that receives the current request and POSTs without GET or cache", async () => {
     const source = await readFile(
       new URL("./use-preview.ts", import.meta.url),
       "utf8",
     );
     expect(source.startsWith('"use client";')).toBe(true);
     expect(source).toMatch(
-      /export function usePreview\(\s*initial: PreviewRequest/,
+      /export function usePreview\(\s*request: PreviewRequest/,
     );
-    expect(source).toContain("setRequest");
+    expect(source).not.toContain("setRequest");
     expect(source).toContain("createPreviewController");
     expect(source).toContain("PREVIEW_DEBOUNCE_MS");
     expect(source).toContain("isAutoPreviewScope");

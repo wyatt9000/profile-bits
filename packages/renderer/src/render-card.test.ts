@@ -5,6 +5,20 @@ import { renderCard } from "./render-card.js";
 const card = text("profile-bits");
 
 describe("renderCard", () => {
+  it.each([
+    ["svg", "svg", "image/svg+xml"],
+    ["png", "png", "image/png"],
+    ["jpeg", "jpeg", "image/jpeg"],
+    ["ico", "ico", "image/x-icon"],
+    ["webp", "webp", "image/webp"],
+    ["gif", "gif", "image/gif"],
+    ["apng", "png", "image/png"],
+  ] as const)("labels the %s artifact", async (format, extension, mime) => {
+    const encoded = await renderCard(card, format);
+    expect(encoded).toMatchObject({ extension, mime });
+    expect(encoded.contents.length).toBeGreaterThan(32);
+  });
+
   it("keeps SVG baked when animation is enabled", async () => {
     const svg = await renderCard(card, "svg", { animated: true });
     expect(svg.extension).toBe("svg");

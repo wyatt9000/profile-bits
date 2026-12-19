@@ -1,6 +1,7 @@
 export type { Node } from "@takumi-rs/helpers";
 export { container, percentage, style, text } from "@takumi-rs/helpers";
 export { assertTakumiTree, TakumiTreeError } from "./assert-tree.js";
+export type { CompositeCard, Composition } from "./composite.js";
 export {
   CARD_HEIGHT,
   CARD_WIDTH,
@@ -31,6 +32,7 @@ export {
   type CardFormat,
   type CardRenderOptions,
   renderCard,
+  renderComposite,
 } from "./render-card.js";
 export {
   MAX_RENDER_IMAGE_BYTES,
@@ -46,6 +48,7 @@ export {
   type StylesheetInput,
   stylesheetInput,
 } from "./stylesheets.js";
+export { cardDescription } from "./svg-description.js";
 export { TakumiRenderError } from "./takumi-wrap.js";
 export {
   DARK_THEME,

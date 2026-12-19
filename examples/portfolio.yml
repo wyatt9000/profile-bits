@@ -1,0 +1,17 @@
+version: 1
+format: png
+theme: light
+output_pair: true
+output_dir: profile-bits
+dashboard:
+  columns: 4
+  filename: portfolio
+  sources:
+    - { id: first, plugin: github, repo: octocat/Hello-World }
+    - { id: second, plugin: github, repo: octocat/Spoon-Knife }
+    - { id: metrics, plugin: http, url: https://data.example/metrics.json }
+  cards:
+    - { id: hello, widget: repo, source: first, filename: hello, x: 0, y: 0, w: 2, h: 1, options: { avatar: false } }
+    - { id: spoon, widget: repo, source: second, filename: spoon, x: 2, y: 0, w: 2, h: 1, options: { avatar: false } }
+    - { id: downloads, widget: json, source: metrics, filename: downloads, x: 0, y: 1, w: 2, h: 1, label: Downloads, options: { jmespath: downloads } }
+    - { id: builds, widget: json, source: metrics, filename: builds, x: 2, y: 1, w: 2, h: 1, label: Builds, options: { jmespath: builds } }

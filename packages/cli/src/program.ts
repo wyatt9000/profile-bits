@@ -174,7 +174,7 @@ export function createRenderParser(envContext: EnvContext) {
       ),
       committer_gist: optional(
         option("--committer-gist", string({ metavar: "GIST_ID" }), {
-          description: message`Gist id to update when output_action is gist.`,
+          description: message`Existing Gist ID. Required for --output-action gist unless --dry-run is set.`,
         }),
       ),
       output_condition: optional(
@@ -195,7 +195,7 @@ export function createRenderParser(envContext: EnvContext) {
         }),
       ),
       dry_run: option("--dry-run", {
-        description: message`Render widgets without committing, opening a pull request, or updating a gist.`,
+        description: message`Write local files without committing, opening a pull request, or updating a Gist.`,
       }),
       allow_skipped: option("--allow-skipped", {
         description: message`When set, the job may succeed if every github widget is skipped.`,

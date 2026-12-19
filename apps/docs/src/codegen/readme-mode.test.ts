@@ -122,7 +122,7 @@ describe("readmeEmbedMarkdown", () => {
 });
 
 describe("exportReadmeMarkdown", () => {
-  it("emits one accessible picture per actual output pair with a fallback", () => {
+  it("previews both theme files without snippets and exports one accessible picture", () => {
     const { outputDir, outputPlan } = exportWorkflow({
       user: "octocat",
       format: "svg",
@@ -132,8 +132,34 @@ describe("exportReadmeMarkdown", () => {
       enabled: ["stats"],
       widgets: { stats: { filename: "daily-dark" } },
     });
-    const markdown = exportWidgetReadme(outputPlan, outputDir);
-    expect(markdown).toBe(
+    const html = renderReadmeMode(
+      outputPlan.map(({ filename, polarity }) =>
+        previewFile({
+          id: polarity === "light" ? "stats" : "stats-dark",
+          filename,
+          polarity,
+          summary: "GitHub profile statistics",
+        }),
+      ),
+    );
+
+    expect(html).toContain(
+      'data-slot="readme-mode-file" data-file-id="stats" data-polarity="light"',
+    );
+    expect(html).toContain(
+      'data-slot="readme-mode-file" data-file-id="stats-dark" data-polarity="dark"',
+    );
+    expect(html).toContain("<figcaption>daily-dark.svg · Light</figcaption>");
+    expect(html).toContain(
+      "<figcaption>daily-dark-dark.svg · Dark</figcaption>",
+    );
+    expect(html.match(/alt="GitHub profile statistics"/g)).toHaveLength(2);
+    expect(html).toContain(
+      "Copy the embed for paired or single images from Repository files → README Markdown.",
+    );
+    expect(html).not.toMatch(/!\[[^\]]+\]\(/);
+    expect(html).not.toContain("<picture>");
+    expect(exportWidgetReadme(outputPlan, outputDir)).toBe(
       [
         "<picture>",
         '  <source media="(prefers-color-scheme: dark)" srcset="./assets/profile%20cards/daily-dark-dark.svg">',
@@ -253,7 +279,10 @@ describe("ReadmeMode", () => {
     expect(html).toContain(`height="${README_CARD_HEIGHT}"`);
     expect(html).toContain("<code>renderSvg</code>");
     expect(html).toContain("<code>renderAnimation</code>");
-    expect(html).toContain("![stats](./profile-bits/stats.svg)");
+    expect(html).toContain("<figcaption>stats.svg</figcaption>");
+    expect(html).toContain("Repository files → README Markdown");
+    expect(html).not.toContain("![stats](./profile-bits/stats.svg)");
+    expect(html).not.toContain("data-polarity=");
     expect(html).not.toContain("data:image/png;base64,");
     assertNoCssMotion(html);
   });
@@ -309,6 +338,7 @@ describe("ReadmeMode", () => {
     const labels = README_MODE_CHECKLIST.map((item) => item.label).join("\n");
 
     expect(html).toContain('data-slot="readme-mode-empty"');
+    expect(html).not.toContain("Repository files → README Markdown");
     expect(html).not.toContain("<img");
     expect(html).toContain("GitHub README constraints");
     expect(html).toContain(README_EMBED_EXAMPLE);

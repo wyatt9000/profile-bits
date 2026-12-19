@@ -1,28 +1,41 @@
 "use client";
 
+import { themeMembersFor } from "@profile-bits/core";
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { type ReactNode, useCallback, useEffect, useMemo } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { CodeRail } from "@/src/codegen/code-rail";
 import { PLAYGROUND_PLUGIN } from "@/src/codegen/constants";
-import { exportWorkflow } from "@/src/codegen/export-workflow";
-import { PackEmitter, packEmitterState } from "@/src/codegen/pack-emitter";
-import { exportWidgetReadme } from "@/src/codegen/readme-mode";
-import { SourceDrop } from "@/src/codegen/source-drop";
-import { CrossLink } from "@/src/preview/cross-link";
+import type { RepositorySources } from "@/src/codegen/repository-panel";
+import type { WorkflowSettingsValue } from "@/src/codegen/workflow-settings";
+import {
+  editorHref,
+  editorMode,
+  editorRequest,
+  editorRoute,
+  editorSettingsQuery,
+} from "@/src/editor/route-state";
+import { PaletteLink, PaletteProvider } from "@/src/generate/palette-link";
+import { CopyButton } from "@/src/preview/copy-button";
 import { FixturePill } from "@/src/preview/fixture-pill";
 import { GlobalBar, type GlobalBarValue } from "@/src/preview/global-bar";
-import { parse, serialize } from "@/src/preview/permalink";
+import { serialize } from "@/src/preview/permalink";
 import { PreviewStage } from "@/src/preview/preview-stage";
 import { SchemaForm, type SchemaFormValue } from "@/src/preview/schema-form";
 import {
-  defaultWidgetsForPlugin,
   isPreviewPluginId,
   isWidgetIdForPlugin,
   type PluginPreviewRequest,
   PREVIEW_PLUGIN_IDS,
-  type PreviewOptions,
   type PreviewPluginId,
   type PreviewWidgetId,
   type WidgetPreviewRequest,
@@ -30,8 +43,11 @@ import {
 } from "@/src/preview/types";
 import { isAutoPreviewScope, usePreview } from "@/src/preview/use-preview";
 
+const RepositoryPanel = lazy(() => import("./repository-panel"));
+
 export { PLAYGROUND_PLUGIN };
 export const GENERATE_BUTTON_LABEL = "Generate";
+const BoardWorkspace = lazy(() => import("../editor/board-workspace"));
 
 /** Route pack. Unknown / missing plugin segments fall back to github. */
 export function pluginFromPathname(pathname: string): PreviewPluginId {
@@ -61,28 +77,71 @@ const PLAYGROUND_SHELL_CSS = `
 [data-slot="playground-shell"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0.75rem;
-  padding: 0.75rem 1rem 1.5rem;
+  width: min(100%, 88rem);
+  margin-inline: auto;
+  gap: 1.25rem;
+  padding: clamp(0.75rem, 2vw, 1.75rem) clamp(0.75rem, 3vw, 2.5rem) 3rem;
 }
+[data-editor-mode="image"][data-slot="playground-shell"] { width: min(100%, 73rem); }
 [data-slot="playground-toolbar"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  justify-content: space-between;
+  gap: 0.875rem 1.25rem;
+  padding-block-end: 1rem;
+  border-block-end: 1px solid var(--color-fd-border);
 }
 [data-slot="playground-toolbar"] h1 {
   margin: 0;
-  margin-inline-end: auto;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  font-weight: 680;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+[data-slot="editor-links"], [data-slot="editor-actions"] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.875rem;
+}
+[data-slot="editor-links"] { margin-block-start: 0.375rem; }
+[data-slot="editor-links"] a {
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+  text-underline-offset: 0.2em;
+}
+[data-slot="editor-links"] a:hover {
+  text-decoration: underline;
+}
+[data-slot="editor-modes"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+[data-slot="editor-modes"] a {
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.375rem;
+  padding: 0.375rem 0.625rem;
+  font-size: 0.875rem;
+}
+[data-slot="editor-modes"] a[aria-current="page"] {
+  background: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+  font-weight: 600;
+}
+[data-slot="editor-modes"] a:focus-visible {
+  outline: 2px solid var(--color-fd-ring, currentColor);
+  outline-offset: 2px;
 }
 [data-slot="playground-columns"] {
   display: grid;
-  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr) minmax(16rem, 24rem);
-  gap: 0.75rem;
+  grid-template-columns: minmax(16rem, 19rem) minmax(0, 1fr) minmax(16rem, 21rem);
+  gap: 1.125rem;
   align-items: start;
+}
+[data-editor-mode="image"] [data-slot="playground-columns"] {
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
 }
 [data-slot="playground-tuners"],
 [data-slot="playground-stage"],
@@ -92,8 +151,8 @@ const PLAYGROUND_SHELL_CSS = `
   gap: 0.75rem;
   min-width: 0;
   border: 1px solid var(--color-fd-border);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
+  border-radius: 0.875rem;
+  padding: clamp(0.875rem, 1.5vw, 1.125rem);
   background: var(--color-fd-card);
 }
 [data-slot="playground-tuners"] > *,
@@ -106,24 +165,39 @@ const PLAYGROUND_SHELL_CSS = `
   max-width: 100%;
   overflow-x: auto;
 }
-[data-slot="source-drop"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0.25rem;
-}
-[data-slot="source-drop"] > input,
-[data-slot="source-drop"] > textarea {
-  min-width: 0;
-  max-width: 100%;
-}
+
 [data-slot="playground-column-title"] {
   margin: 0;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--color-fd-muted-foreground);
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.02em;
 }
+[data-slot="playground-stage-header"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+[data-slot="generate-lede"], [data-slot="playground-page"] {
+  margin: 0;
+  color: var(--color-fd-muted-foreground);
+  font-size: 0.875rem;
+}
+[data-slot="playground-notice"] {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: var(--color-fd-muted);
+  font-size: 0.875rem;
+}
+[data-slot="playground-page"] {
+  border-block-start: 1px solid var(--color-fd-border);
+  padding-block-start: 0.75rem;
+}
+[data-slot="playground-page"] summary { width: fit-content; cursor: pointer; }
+[data-slot="playground-page"] > div { margin-block-start: 0.625rem; }
 [data-slot="plugin-selector"] select {
   border: 1px solid var(--color-fd-border);
   border-radius: 0.375rem;
@@ -148,17 +222,17 @@ const PLAYGROUND_SHELL_CSS = `
   font-size: 0.8125rem;
 }
 [data-slot="preview-generate"] {
-  justify-self: start;
-  border: 1px solid var(--color-fd-border);
-  border-radius: 0.375rem;
-  background: var(--color-fd-background);
-  color: var(--color-fd-foreground);
-  padding: 0.375rem 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--color-fd-primary);
+  color: var(--color-fd-primary-foreground);
+  padding: 0.5rem 0.875rem;
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25rem;
   cursor: pointer;
 }
+[data-slot="preview-generate"]:disabled { opacity: 0.6; cursor: default; }
 [data-slot="preview-generate"]:focus-visible {
   outline: 2px solid var(--color-fd-ring, currentColor);
   outline-offset: 2px;
@@ -168,10 +242,34 @@ const PLAYGROUND_SHELL_CSS = `
   font-size: 0.8125rem;
   color: var(--color-fd-destructive, var(--color-fd-foreground));
 }
-@media (max-width: 64rem) {
-  [data-slot="playground-columns"] {
+@media (max-width: 76rem) and (min-width: 56rem) {
+  [data-editor-mode="repository"] [data-slot="playground-columns"] {
+    grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+  }
+  [data-editor-mode="repository"] [data-slot="playground-tuners"] { grid-row: span 2; }
+  [data-editor-mode="repository"] [data-slot="playground-emit"] { grid-column: 2; }
+}
+@media (min-width: 56rem) {
+  [data-editor-mode="image"] [data-slot="playground-tuners"] { order: -1; }
+}
+@media (max-width: 55.999rem) {
+  [data-slot="playground-columns"],
+  [data-editor-mode="image"] [data-slot="playground-columns"] {
     grid-template-columns: minmax(0, 1fr);
   }
+  [data-editor-mode="image"] [data-slot="editor-links"] {gap:.35rem .75rem;}
+  [data-editor-mode="image"] [data-slot="playground-toolbar"] {gap:.55rem; padding-bottom:.6rem}
+  [data-editor-mode="image"] [data-slot="playground-stage"] {gap:.5rem; padding:.75rem}
+  [data-editor-mode="image"] [data-slot="editor-actions"] {gap:.45rem}
+}
+[data-slot="quick-edit"] {display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;}
+[data-slot="quick-edit"] :is(button,a) {
+  font-size:.85rem;font-weight:600;border:1px solid var(--color-fd-border);
+  border-radius:.55rem;padding:.55rem .7rem;cursor:pointer;
+}
+[data-slot="quick-edit"] button:first-child {color:white;background:#6535be;border-color:#6535be}
+[data-slot="quick-edit"] :is(button,a):focus-visible {
+  outline:3px solid var(--color-fd-ring,currentColor);outline-offset:3px
 }
 `;
 
@@ -200,62 +298,13 @@ export function widgetFromPathname(
   return undefined;
 }
 
-function withGlobalOptions(
-  options: PreviewOptions,
-  value: Pick<GlobalBarValue, "format" | "theme" | "output_pair">,
-): PreviewOptions {
-  return {
-    ...options,
-    format: value.format,
-    theme: value.theme,
-    output_pair: value.output_pair,
-  };
-}
-
 export function requestFromLocation(
   search: URLSearchParams | string,
   pathname: string,
 ): PlaygroundRequest {
-  const plugin = pluginFromPathname(pathname);
-  const pathWidget = widgetFromPathname(pathname);
-  const params = new URLSearchParams(search);
-  params.set("plugin", plugin);
-  params.set("scope", pathWidget ? "widget" : "plugin");
-  if (pathWidget) {
-    params.set("widget", pathWidget);
-  } else {
-    params.delete("widget");
-  }
-  const parsed = parse(params);
-  const globals = {
-    options: parsed.options,
-    format: parsed.format,
-    theme: parsed.theme,
-    output_pair: parsed.output_pair,
-    user: parsed.user,
-  };
-
-  if (pathWidget) {
-    return {
-      ...globals,
-      scope: "widget",
-      plugin,
-      widget: pathWidget,
-    };
-  }
-
-  const fromOptions = widgetsForPlugin(plugin).filter((id) =>
-    Object.hasOwn(parsed.options, id),
-  );
-  const selected = parsed.scope === "plugin" ? parsed.enabled : undefined;
-  return {
-    ...globals,
-    scope: "plugin",
-    plugin,
-    enabled:
-      selected ??
-      (fromOptions.length > 0 ? fromOptions : defaultWidgetsForPlugin(plugin)),
-  };
+  const request = editorRequest(pathname, search.toString());
+  if (!request) throw new Error("Expected a registered editor route");
+  return request;
 }
 
 function requestWithEnabled(
@@ -293,7 +342,6 @@ function applyGlobalBarValue(
 ): PlaygroundRequest {
   return {
     ...request,
-    options: withGlobalOptions(request.options, value),
     format: value.format,
     theme: value.theme,
     output_pair: value.output_pair,
@@ -302,20 +350,20 @@ function applyGlobalBarValue(
 }
 
 /**
- * Client island for `/playground/*`.
- * Three columns: left tuners, center Takumi stage, right pack emit + copy rail.
+ * Shared entry for Image and Repository setup. Keep the current editor
+ * mounted when changing modes so selections and rendered bytes survive.
  */
 export function PlaygroundShell({ children, className }: PlaygroundShellProps) {
   const pathname = usePathname();
-  const [, plugin, widget, extra] = pathname.split("/").filter(Boolean);
-  if (
-    extra !== undefined ||
-    (plugin !== undefined &&
-      (!isPreviewPluginId(plugin) ||
-        (widget !== undefined && !isWidgetIdForPlugin(plugin, widget))))
-  ) {
-    return children;
-  }
+  const params = useSearchParams();
+  if (!editorRoute(pathname)) return children;
+  const board = params.get("dashboard");
+  if (board === "portfolio" || board === "metric")
+    return (
+      <Suspense fallback={<p role="status">Opening the dashboard…</p>}>
+        <BoardWorkspace key={board} example={board} pathname={pathname} />
+      </Suspense>
+    );
   return (
     <ActivePlaygroundShell pathname={pathname} className={className}>
       {children}
@@ -330,46 +378,56 @@ function ActivePlaygroundShell({
 }: PlaygroundShellProps & { pathname: string }) {
   const search = useSearchParams().toString();
   const router = useRouter();
-  const plugin = pluginFromPathname(pathname);
+  const mode = editorMode(pathname, new URLSearchParams(search));
+  const repository = mode === "repository";
+  // The prerendered controls cannot handle a click until React attaches.
+  const [interactive, setInteractive] = useState(false);
+  useEffect(() => setInteractive(true), []);
+  const settingsQuery = editorSettingsQuery(search);
+  const entry = editorRoute(pathname)?.entry ?? "playground";
+  const { plugin = PLAYGROUND_PLUGIN } = editorRoute(pathname) ?? {};
   const packWidgets = widgetsForPlugin(plugin);
   const request = useMemo(
-    () => requestFromLocation(search, pathname),
-    [search, pathname],
+    () => requestFromLocation(settingsQuery, pathname),
+    [settingsQuery, pathname],
   );
-  const preview = usePreview(request);
-  const setRequest = preview.setRequest;
+  const [workflowSettings, setWorkflowSettings] =
+    useState<WorkflowSettingsValue>();
+  const [sources, setSources] = useState<
+    Partial<Record<PreviewPluginId, RepositorySources>>
+  >({});
+  const draftKey = `${pathname}?${serialize(request)}`;
+  const [draft, setDraft] = useState<{ key: string; value: GlobalBarValue }>();
+  const invalidDraft = draft?.key === draftKey ? draft.value : undefined;
   const enabled = useMemo(
     () =>
       request.scope === "widget" ? [request.widget] : (request.enabled ?? []),
     [request],
   );
-  useEffect(() => {
-    setRequest(request);
-  }, [request, setRequest]);
+  const preview = usePreview(
+    request,
+    enabled.length > 0 && invalidDraft === undefined,
+    entry === "generate" && plugin === "github" && !request.user.trim(),
+  );
 
-  const permalinkQuery = serialize(request).toString();
-  const crossHref = permalinkQuery ? `${pathname}?${permalinkQuery}` : pathname;
+  const permalink = editorHref(pathname, request, mode);
   const autoPreview = isAutoPreviewScope(request);
+  const feedSourceFailed =
+    Boolean(request.options.feed?.url) &&
+    preview.files.some(
+      ({ widget, source }) => widget === "feed" && source === "fixture",
+    );
+  const jsonSourceFailed =
+    Boolean(request.options.json?.url) &&
+    preview.files.some(
+      ({ widget, source }) => widget === "json" && source === "fixture",
+    );
 
   const replaceSettings = useCallback(
     (next: PlaygroundRequest) => {
-      window.history.replaceState(null, "", `${pathname}?${serialize(next)}`);
+      window.history.replaceState(null, "", editorHref(pathname, next, mode));
     },
-    [pathname],
-  );
-
-  const emitState = useMemo(
-    () => ({
-      ...packEmitterState(request),
-      plugin,
-      enabled,
-    }),
-    [enabled, plugin, request],
-  );
-  const emitted = useMemo(() => exportWorkflow(emitState), [emitState]);
-  const readmeMarkdown = useMemo(
-    () => exportWidgetReadme(emitted.outputPlan, emitted.outputDir),
-    [emitted],
+    [pathname, mode],
   );
 
   const formValue: SchemaFormValue = {
@@ -405,25 +463,124 @@ function ActivePlaygroundShell({
         toggleWidget(enabled, widget, plugin),
         plugin,
       );
-      const href = `${playgroundHref(plugin)}?${serialize(next)}`;
+      const href = editorHref(`/${entry}/${plugin}`, next, mode);
       if (request.scope === "widget") {
         router.push(href);
       } else {
         window.history.pushState(null, "", href);
       }
     },
-    [enabled, plugin, request, router],
+    [enabled, entry, mode, plugin, request, router],
   );
 
   const onPluginChange = useCallback(
     (nextPlugin: string) => {
       if (isPreviewPluginId(nextPlugin)) {
-        const nextPath = playgroundHref(nextPlugin);
-        const next = requestFromLocation(serialize(request), nextPath);
-        router.push(`${nextPath}?${serialize(next)}`);
+        const nextPath = `/${entry}/${nextPlugin}`;
+        const params = serialize(request);
+        params.delete("enabled");
+        params.delete("options");
+        params.delete("user");
+        const next = editorRequest(nextPath, params.toString());
+        if (next) router.push(editorHref(nextPath, next, mode));
       }
     },
-    [request, router],
+    [entry, mode, request, router],
+  );
+
+  // Keep the same settings subtree when switching which panel comes first.
+  const settings = (
+    <aside
+      key="settings"
+      id="image-settings"
+      data-slot="playground-tuners"
+      aria-label="Tuners"
+    >
+      <h2 data-slot="playground-column-title">Card settings</h2>
+      <Field data-slot="plugin-selector" data-plugin={plugin}>
+        <FieldLabel htmlFor="playground-plugin">Plugin</FieldLabel>
+        <select
+          id="playground-plugin"
+          name="plugin"
+          value={plugin}
+          aria-label="Plugin"
+          onChange={(event) => onPluginChange(event.target.value)}
+        >
+          {PREVIEW_PLUGIN_IDS.map((id) => (
+            <option key={id} value={id}>
+              {id}
+            </option>
+          ))}
+        </select>
+      </Field>
+      <fieldset data-slot="widget-checkboxes">
+        <legend>Widgets</legend>
+        {packWidgets.map((widget) => (
+          <label key={widget} htmlFor={`playground-widget-${widget}`}>
+            <input
+              id={`playground-widget-${widget}`}
+              name="widgets"
+              type="checkbox"
+              value={widget}
+              checked={enabled.includes(widget)}
+              onChange={() => onWidgetsChange(widget)}
+            />
+            {widget}
+          </label>
+        ))}
+      </fieldset>
+      {plugin === "github" && enabled.includes("top-repos") ? (
+        <label>
+          Project selection{" "}
+          <select
+            value={request.options["top-repos"]?.source ?? "stars"}
+            onChange={(event) => {
+              const source =
+                event.currentTarget.value === "pinned" ? "pinned" : "stars";
+              replaceSettings({
+                ...request,
+                options: { ...request.options, "top-repos": { source } },
+              });
+            }}
+          >
+            <option value="stars">Most stars</option>
+            <option value="pinned">Pinned on GitHub</option>
+          </select>
+        </label>
+      ) : null}
+      <SchemaForm
+        plugin={plugin}
+        enabledWidgets={enabled}
+        value={formValue}
+        onChange={handleSchemaChange}
+      />
+      <GlobalBar
+        showUser={plugin !== "rss" && plugin !== "http"}
+        value={
+          invalidDraft ?? {
+            format: request.format,
+            theme: request.theme,
+            output_pair: request.output_pair,
+            user: request.user,
+          }
+        }
+        onChange={(value) => {
+          try {
+            themeMembersFor(value);
+          } catch {
+            setDraft({ key: draftKey, value });
+            return;
+          }
+          setDraft(undefined);
+          replaceSettings(applyGlobalBarValue(request, value));
+        }}
+      />
+      {invalidDraft ? (
+        <p role="status">
+          Finish the palette or turn off theme pairing to generate and export.
+        </p>
+      ) : null}
+    </aside>
   );
 
   return (
@@ -433,101 +590,162 @@ function ActivePlaygroundShell({
       </style>
       <div
         data-slot="playground-shell"
+        inert={!interactive}
         data-plugin={plugin}
+        data-editor-mode={mode}
         className={cn(className)}
       >
         <header data-slot="playground-toolbar">
-          <h1>Playground · {plugin}</h1>
-          <CrossLink href={crossHref} />
-        </header>
-        <div data-slot="playground-columns">
-          <aside data-slot="playground-tuners" aria-label="Tuners">
-            <p data-slot="playground-column-title">Tuners</p>
-            <Field data-slot="plugin-selector" data-plugin={plugin}>
-              <FieldLabel htmlFor="playground-plugin">Plugin</FieldLabel>
-              <select
-                id="playground-plugin"
-                name="plugin"
-                value={plugin}
-                aria-label="Plugin"
-                onChange={(event) => onPluginChange(event.target.value)}
-              >
-                {PREVIEW_PLUGIN_IDS.map((id) => (
-                  <option key={id} value={id}>
-                    {id}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <fieldset data-slot="widget-checkboxes">
-              <legend>Widgets</legend>
-              {packWidgets.map((widget) => (
-                <label key={widget} htmlFor={`playground-widget-${widget}`}>
-                  <input
-                    id={`playground-widget-${widget}`}
-                    name="widgets"
-                    type="checkbox"
-                    value={widget}
-                    checked={enabled.includes(widget)}
-                    onChange={() => onWidgetsChange(widget)}
-                  />
-                  {widget}
-                </label>
-              ))}
-            </fieldset>
-            {plugin === "github" && enabled.includes("top-repos") ? (
-              <label>
-                Project selection{" "}
-                <select
-                  value={request.options["top-repos"]?.source ?? "stars"}
-                  onChange={(event) => {
-                    const source =
-                      event.currentTarget.value === "pinned"
-                        ? "pinned"
-                        : "stars";
-                    replaceSettings({
-                      ...request,
-                      options: { ...request.options, "top-repos": { source } },
-                    });
+          <div>
+            <h1>Playground · {request.widget ?? plugin}</h1>
+            <div data-slot="editor-links">
+              <Link href="/docs/generator">Playground guide</Link>
+              <PaletteProvider theme={request.theme}>
+                <PaletteLink href="/generate/catalog">
+                  Browse catalog
+                </PaletteLink>
+              </PaletteProvider>
+              {repository ? (
+                <Link href="/docs/playground">Repository setup guide</Link>
+              ) : null}
+            </div>
+          </div>
+          <div data-slot="editor-actions">
+            <nav aria-label="Editor mode" data-slot="editor-modes">
+              {(["image", "repository"] as const).map((item) => (
+                <a
+                  key={item}
+                  href={editorHref(pathname, request, item)}
+                  aria-current={mode === item ? "page" : undefined}
+                  onClick={(event) => {
+                    if (
+                      event.button !== 0 ||
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    event.preventDefault();
+                    if (mode !== item)
+                      window.history.pushState(
+                        null,
+                        "",
+                        editorHref(pathname, request, item),
+                      );
                   }}
                 >
-                  <option value="stars">Most stars</option>
-                  <option value="pinned">Pinned on GitHub</option>
-                </select>
-              </label>
-            ) : null}
-            <SourceDrop />
-            <SchemaForm
-              plugin={plugin}
-              value={formValue}
-              onChange={handleSchemaChange}
+                  {item === "image" ? "Image" : "Repository setup"}
+                </a>
+              ))}
+            </nav>
+            <CopyButton
+              value={permalink}
+              label="Copy editor link"
+              absoluteUrl
             />
-            <GlobalBar
-              value={{
-                format: request.format,
-                theme: request.theme,
-                output_pair: request.output_pair,
-                user: request.user,
-              }}
-              onChange={(value) => {
-                replaceSettings(applyGlobalBarValue(request, value));
-              }}
-            />
-            {autoPreview && !preview.error ? null : (
-              <button
-                type="button"
-                data-slot="preview-generate"
-                onClick={() => {
-                  preview.generate();
-                }}
-              >
-                {preview.error ? "Retry preview" : GENERATE_BUTTON_LABEL}
-              </button>
-            )}
-          </aside>
+          </div>
+        </header>
+        <div data-slot="playground-columns">
+          {repository && settings}
           <section data-slot="playground-stage" aria-label="Preview">
-            <p data-slot="playground-column-title">Stage</p>
-            <FixturePill provenance={preview.provenance ?? "fixture"} />
+            <div data-slot="playground-stage-header">
+              <h2 data-slot="playground-column-title">Preview</h2>
+              {autoPreview && !preview.error ? null : (
+                <button
+                  type="button"
+                  data-slot="preview-generate"
+                  disabled={
+                    preview.loading ||
+                    invalidDraft !== undefined ||
+                    enabled.length === 0
+                  }
+                  onClick={() => {
+                    preview.generate();
+                  }}
+                >
+                  {preview.loading
+                    ? "Rendering…"
+                    : preview.error
+                      ? "Retry preview"
+                      : GENERATE_BUTTON_LABEL}
+                </button>
+              )}
+            </div>
+            {!repository ? (
+              <div data-slot="quick-edit">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const control = document.querySelector<HTMLElement>(
+                      "#image-settings input[name$='.filename'], #image-settings input[name='demo.text']",
+                    );
+                    const target =
+                      control ?? document.getElementById("playground-plugin");
+                    target?.focus({ preventScroll: true });
+                    target?.scrollIntoView({ block: "center" });
+                  }}
+                >
+                  Edit image
+                </button>
+                {plugin === "github" ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      replaceSettings({
+                        ...request,
+                        theme: request.theme === "light" ? "dark" : "light",
+                      })
+                    }
+                  >
+                    {request.theme === "light" ? "Try dark" : "Try light"}
+                  </button>
+                ) : null}
+                <Link
+                  prefetch={false}
+                  href="/generate/github?dashboard=portfolio"
+                >
+                  Try portfolio
+                </Link>
+                <Link
+                  prefetch={false}
+                  href="/generate/http/json?dashboard=metric"
+                >
+                  Use local JSON
+                </Link>
+              </div>
+            ) : null}
+            <p data-slot="generate-lede">
+              {repository
+                ? "Inspect the card before copying your repository files."
+                : plugin === "github" && !request.user.trim()
+                  ? "GitHub example · Sample data. Edit the design and download your image."
+                  : "Choose your settings and download your image."}
+            </p>
+            {feedSourceFailed || jsonSourceFailed ? (
+              <p data-slot="playground-notice" role="status">
+                {feedSourceFailed
+                  ? "Couldn’t load articles from your feed. Showing sample articles instead."
+                  : "Couldn’t load your data source. Showing sample data instead."}{" "}
+                Check the URL and try again.
+              </p>
+            ) : null}
+            {preview.provenance &&
+            preview.files.length > 0 &&
+            !feedSourceFailed &&
+            !jsonSourceFailed ? (
+              <FixturePill provenance={preview.provenance} />
+            ) : null}
+            {enabled.length === 0 ? (
+              <p role="status">
+                Select at least one widget to generate a preview.
+              </p>
+            ) : null}
+            {preview.missing.length ? (
+              <p role="status">
+                Requested files unavailable: {preview.missing.join(", ")}.
+              </p>
+            ) : null}
             <PreviewStage
               files={preview.files}
               loading={preview.loading}
@@ -535,23 +753,39 @@ function ActivePlaygroundShell({
               format={request.format}
               motion={request.format === "webp"}
               reducedMotion={preview.reducedMotion}
+              inspection={repository}
             />
             {preview.error ? (
               <p data-slot="playground-error" role="alert">
                 {preview.error.message}
               </p>
             ) : null}
-            <div data-slot="playground-page">{children}</div>
+            {children ? (
+              <details data-slot="playground-page">
+                <summary>
+                  {request.scope === "widget"
+                    ? "About this widget"
+                    : "About this pack"}
+                </summary>
+                <div>{children}</div>
+              </details>
+            ) : null}
           </section>
-          <aside data-slot="playground-emit" aria-label="Emit">
-            <p data-slot="playground-column-title">Emit</p>
-            <PackEmitter state={emitState} />
-            <CodeRail
-              workflowYml={emitted.workflowYml}
-              configYml={emitted.configYml}
-              readmeMd={readmeMarkdown}
-            />
-          </aside>
+          {!repository && settings}
+          {repository && !invalidDraft ? (
+            <Suspense fallback={<p role="status">Loading repository files…</p>}>
+              <RepositoryPanel
+                request={request}
+                enabled={enabled}
+                settings={workflowSettings}
+                onSettingsChange={setWorkflowSettings}
+                sources={sources[plugin]}
+                onSourcesChange={(value) =>
+                  setSources((previous) => ({ ...previous, [plugin]: value }))
+                }
+              />
+            </Suspense>
+          ) : null}
         </div>
       </div>
     </>

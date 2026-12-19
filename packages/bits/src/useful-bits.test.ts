@@ -368,9 +368,8 @@ describe("useful bits render", () => {
     ).toHaveLength(1);
 
     const rating = await render(createElement(Rating, { value: 3, outOf: 5 }));
-    const stars = collectTexts(rating);
-    expect(stars).toHaveLength(5);
-    expect(stars.every((star) => star === "\u2605")).toBe(true);
+    const marks = collectTexts(rating);
+    expect(marks).toEqual(["●", "●", "●", "◊", "◊"]);
 
     const strip = await render(
       createElement(Strip, { cells: [{ count: 0 }, { count: 4 }] }),

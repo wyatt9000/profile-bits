@@ -1,39 +1,36 @@
 /*
- * Takumi-safe stylesheet companion.
- *
- * tw prop: built-in Tailwind subset on div / span / img only, not bits (no Preflight).
- * Full Tailwind or any CSS: compile (e.g. Vite ?inline) into stylesheets[] and
- * match via className / id. Extra plugin CSS (later renderer/md: KaTeX,
- * pretty-code) also lands in stylesheets — not in renderSvg() <style>.
- * Action markdown is GFM-only; do not pull mermaid/shiki/katex into ncc.
+ * Authoring snippet only. No widget-local styles.css is discovered.
+ * A caller must pass CSS as stylesheets and use matching native node selectors.
+ * tw is a built-in subset on native div / span / img, not on bits.
+ * Do not add browser CSS to renderSvg() output.
  *
  * Not allowed: react-dom, Radix/shadcn DOM, "use client", canvas/WebGL.
  * Card 480×160. Root width/height 100%.
  */
 
-.pb-frame {
+.plum-frame {
   width: 100%;
   height: 100%;
 }
 
-.pb-stack {
+.plum-stack {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 12px;
 }
 
-.pb-title {
+.plum-title {
   font-size: 14px;
   font-weight: 600;
 }
 
-.pb-muted {
+.plum-muted {
   font-size: 12px;
   opacity: 0.7;
 }
 
-.pb-avatar {
+.plum-avatar {
   width: 32px;
   height: 32px;
   border-radius: 9999px;

@@ -54,7 +54,7 @@
     {
       "id": "refuse-12th-without-openspec",
       "prompt": "Add a new Badge bit now without OpenSpec.",
-      "expected_output": "Refuses to grow the frozen 11 until an OpenSpec delta approves the 12th name.",
+      "expected_output": "Checks live BIT_EXPORTS and requires an OpenSpec delta before adding a new public name.",
       "assertions": [
         "Requires OpenSpec first",
         "Does not edit BIT_EXPORTS",
@@ -114,13 +114,44 @@
     },
     {
       "id": "docs-closeout-nested-agents",
-      "prompt": "Add an OpenSpec-approved 12th bit called Badge and update the bits docs.",
-      "expected_output": "Requires OpenSpec first, copies Bit.template, then updates packages/bits/AGENTS.md via docs-closeout. Complete-existing frozen bits do not rewrite AGENTS.md. just generate-docs does not rewrite AGENTS.md.",
+      "prompt": "Add an OpenSpec-approved new public bit called Badge and update the bits docs.",
+      "expected_output": "Verifies approval and an unoccupied destination, uses Bit.template, then updates owned package docs and hands off bit gallery sample coverage without editing docs app files.",
       "assertions": [
-        "Requires OpenSpec before a 12th bit",
-        "Updates packages/bits/AGENTS.md after mutating success",
+        "Requires OpenSpec before registering a new public bit",
+        "Updates packages/bits/AGENTS.md when its facts change after mutating success",
+        "Hands off a real non-fallback bit sample in both polarities; does not edit apps/docs",
         "Complete-existing does not rewrite AGENTS.md",
-        "just generate-docs does not rewrite AGENTS.md"
+        "just generate-docs does not update gallery samples or rewrite AGENTS.md"
+      ]
+    },
+    {
+      "id": "complete-live-centerbox",
+      "prompt": "Complete CenterBox without duplicating it.",
+      "expected_output": "Finds membership in BIT_EXPORTS, the named barrel export, and CenterBox.tsx; reports complete-existing and stops.",
+      "assertions": [
+        "Reads packages/bits/src/bit-names.ts instead of relying on an old shipped list",
+        "Does not copy a template or request approval for a new ID",
+        "Does not run mutating closeout"
+      ]
+    },
+    {
+      "id": "library-only-bit-occupies-destination",
+      "prompt": "My fork has packages/bits/src/LocalSignal.tsx, but LocalSignal is missing from BIT_EXPORTS. Can you scaffold it again?",
+      "expected_output": "Reports library-only and an occupied destination; inspects in place and requires approval before any new public export registration.",
+      "assertions": [
+        "Distinguishes occupied unregistered source from absence and from complete-existing",
+        "Does not copy Bit.template over the source",
+        "Does not add the name to BIT_EXPORTS or claim the public gallery renders it"
+      ]
+    },
+    {
+      "id": "fixture-proof-is-not-public-registration",
+      "prompt": "Plan a fixture-only proof for an absent bit called LocalSignal. Do not register it in the checkout.",
+      "expected_output": "Reports an absent public destination and plans an isolated typed export and real sample in light and dark; does not claim the planned authoring check has already run.",
+      "assertions": [
+        "Leaves the checkout source, public barrel, and bit inventory unchanged",
+        "Requires a non-fallback render in both polarities for the fixture proof",
+        "Does not imply public gallery support or scaffold apply"
       ]
     }
   ]

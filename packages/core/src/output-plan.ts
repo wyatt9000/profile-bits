@@ -4,6 +4,31 @@ import { CODING_FILENAME_DEFAULT } from "./wakatime-schema.js";
 
 type Polarity = ThemeMember["polarity"];
 
+/** Stems may contain subdirectories. Never normalize an invalid segment into a different target. */
+export function checkOutputPath(value: string): void {
+  if (
+    !value ||
+    value.length > 240 ||
+    value
+      .split("/")
+      .some(
+        (part) =>
+          !part ||
+          part === "." ||
+          part === ".." ||
+          part.trim() !== part ||
+          /[. ]$/.test(part) ||
+          /[\\:<>|"?*]/u.test(part) ||
+          /\p{Cc}/u.test(part) ||
+          /^(?:readme\.md|git~1|\.profile-bits-write\.lock)$/i.test(part) ||
+          /^(?:\.git(?:hub)?|aux|con|nul|prn|com\d|lpt\d)(?:\.|$)/i.test(part),
+      )
+  )
+    throw new Error(
+      "Use a portable relative output path without empty, reserved or traversal segments",
+    );
+}
+
 export type OutputFileExtension = Exclude<OutputFormat, "apng">;
 
 export type WidgetOutputFile = {
@@ -16,6 +41,13 @@ export type WidgetOutputFile = {
 };
 
 type WidgetOutputName = { widget: WidgetId; filename?: string | undefined };
+export function widgetOutputStem({
+  widget,
+  filename,
+}: WidgetOutputName): string {
+  if (widget !== "demo" && filename?.trim()) return filename;
+  return widget === "coding" ? CODING_FILENAME_DEFAULT : widget;
+}
 type WidgetOutputOptions = {
   format: OutputFormat;
   outputPair: boolean;
@@ -47,8 +79,7 @@ export function widgetOutputFile(
   options: WidgetOutputName & WidgetOutputOptions,
 ): WidgetOutputFile {
   const { widget: id, filename, format, outputPair, polarity } = options;
-  const defaultStem = id === "coding" ? CODING_FILENAME_DEFAULT : id;
-  const stem = id !== "demo" && filename?.trim() ? filename : defaultStem;
+  const stem = widgetOutputStem({ widget: id, filename });
   const extension = outputFileExtension(format);
   const scale = format === "ico" ? 0.5 : 1;
   return {
@@ -69,7 +100,9 @@ export function widgetOutputFile(
 export function findWidgetOutputPathConflict(
   paths: readonly string[],
 ): "duplicate" | "file-directory" | undefined {
-  const files = new Set(paths.map((path) => path.toLowerCase()));
+  const files = new Set(
+    paths.map((path) => path.normalize("NFC").toLowerCase()),
+  );
   if (files.size !== paths.length) {
     return "duplicate";
   }
@@ -114,5 +147,6 @@ export function planWidgetOutputFiles(
   if (conflict === "file-directory") {
     throw new Error("a widget output file conflicts with a directory");
   }
+  for (const file of files) checkOutputPath(file.filename);
   return files;
 }

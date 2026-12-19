@@ -12,6 +12,7 @@ import {
   decideHttpTokenEnv,
   decideIncludePrivate,
   decideWakatimeToken,
+  gistUpdateId,
   isMissingToken,
   restrictCapabilitiesForUser,
   usesGithubIntegration,
@@ -178,6 +179,31 @@ describe("decideContributionsField", () => {
 });
 
 describe("decideGistOutput", () => {
+  it("normalizes only existing Gist identifiers", () => {
+    expect(gistUpdateId(" 12afe34 ")).toBe("12afe34");
+    for (const id of [
+      undefined,
+      "",
+      "\t",
+      "public",
+      "a/123",
+      "a?x=1",
+      "a%2fb",
+    ]) {
+      expect(gistUpdateId(id)).toBeUndefined();
+    }
+  });
+
+  it("checks format on a read-only dry run without requiring Gist access", () => {
+    const local = {
+      outputAction: "gist",
+      dryRun: true,
+      canGist: false,
+    } as const;
+    expect(decideGistOutput({ ...local, format: "svg" })).toBe("render");
+    expect(decideGistOutput({ ...local, format: "png" })).toBe("fail_run");
+  });
+
   it("fails the run when output_action is gist without canGist", () => {
     expect(
       decideGistOutput({ outputAction: "gist", format: "svg", canGist: false }),

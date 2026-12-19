@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  type ComponentType,
-  type KeyboardEvent,
-  type ReactNode,
-  useState,
-  useSyncExternalStore,
-} from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -15,6 +9,7 @@ import {
   ReadmeMode,
   readmeDisplayFilename,
 } from "@/src/codegen/readme-mode";
+import { sharePreviewFile } from "@/src/generate/share-result";
 import type {
   PreviewFile,
   PreviewOutputFormat,
@@ -47,6 +42,15 @@ const PREVIEW_STAGE_CSS = `
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+[data-slot="playground-stage"] [data-slot="preview-pair"] {
+  justify-content: center;
+  align-items: start;
+  padding: clamp(0.75rem, 3vw, 1.75rem);
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.75rem;
+  background: radial-gradient(var(--color-fd-border) 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--color-fd-muted);
+}
 [data-slot="preview-pair"] > figure {
   width: min(100%, ${CARD_WIDTH}px);
   min-width: 0;
@@ -58,6 +62,11 @@ const PREVIEW_STAGE_CSS = `
   border-radius: 0.375rem;
   overflow: hidden;
   background: var(--color-fd-muted);
+}
+[data-slot="playground-stage"] [data-slot="preview-card-frame"] {
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.09);
 }
 [data-slot="preview-card-frame"] img {
   display: block;
@@ -97,17 +106,25 @@ const PREVIEW_STAGE_CSS = `
   font-size: 0.875rem;
   overflow-wrap: anywhere;
 }
-[data-slot="preview-stage"] :is(button, select, a):focus-visible {
+[data-slot="preview-downloads"] li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+[data-slot="preview-downloads"] a {
+  display: inline-block;
+  padding: 0.375rem 0.625rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  font-weight: 600;
+}
+[data-slot="preview-downloads"] a:hover { background: var(--color-fd-muted); }
+[data-slot="preview-stage"] :is(button, select, a, [role="tabpanel"]):focus-visible {
   outline: 2px solid var(--color-fd-ring, currentColor);
   outline-offset: 2px;
 }
 `;
-
-export type ReadmeModeSlotProps = {
-  files: readonly PreviewFile[];
-};
-
-export type ReadmeModeComponent = ComponentType<ReadmeModeSlotProps>;
 
 export type PreviewStageProps = {
   files?: readonly PreviewFile[];
@@ -118,9 +135,10 @@ export type PreviewStageProps = {
   /** Animated WebP (GIF and APNG are always animated). */
   motion?: boolean;
   reducedMotion?: boolean;
+  inspection?: boolean;
   tab?: PreviewStageTab;
   onTabChange?: (tab: PreviewStageTab) => void;
-  readmeMode?: ReadmeModeComponent | null;
+
   className?: string;
 };
 
@@ -182,7 +200,10 @@ export function visiblePreviewFiles(
 }
 
 function isDarkPairMember(file: PreviewFile, pair: boolean): boolean {
-  return pair && file.id.endsWith(DARK_SUFFIX);
+  return (
+    pair &&
+    (file.polarity ? file.polarity === "dark" : file.id.endsWith(DARK_SUFFIX))
+  );
 }
 
 export function groupPreviewFiles(
@@ -192,7 +213,8 @@ export function groupPreviewFiles(
   const groups = new Map<string, PreviewFile[]>();
   for (const file of visiblePreviewFiles(files)) {
     const isDark = isDarkPairMember(file, pair);
-    const id = isDark ? file.id.slice(0, -DARK_SUFFIX.length) : file.id;
+    const id =
+      file.widget ?? (isDark ? file.id.slice(0, -DARK_SUFFIX.length) : file.id);
     const group = groups.get(id) ?? [];
     // Match the stable light/dark output order, including a response containing only a dark member.
     if (isDark) {
@@ -243,15 +265,17 @@ function PreviewLoading({ pair }: { pair: boolean }) {
 function PreviewCard({
   file,
   pair,
-  layout = false,
+  representation = "baked",
 }: {
   file: PreviewFile;
   pair: boolean;
-  layout?: boolean;
+  representation?: "baked" | "layout" | "paused";
 }) {
+  const layout = representation !== "baked";
   const filename = readmeDisplayFilename(file);
   const polarity = isDarkPairMember(file, pair) ? "Dark" : "Light";
   const caption = pair ? `${polarity} · ${filename}` : filename;
+  const cardLabel = `${(file.widget ?? file.id).replaceAll("-", " ")} card`;
   const source = layout
     ? file.layoutBytesBase64 &&
       `data:image/png;base64,${file.layoutBytesBase64}`
@@ -265,58 +289,30 @@ function PreviewCard({
       {source ? (
         <CardFrame>
           <img
-            alt={layout ? `Layout of ${caption}` : caption}
-            width={CARD_WIDTH}
-            height={CARD_HEIGHT}
+            alt={
+              file.summary ?? (layout ? `Layout of ${cardLabel}` : cardLabel)
+            }
+            width={layout ? CARD_WIDTH : (file.width ?? CARD_WIDTH)}
+            height={layout ? CARD_HEIGHT : (file.height ?? CARD_HEIGHT)}
             src={source}
             decoding="async"
           />
         </CardFrame>
       ) : (
         <p data-slot="preview-status" role="status">
-          Layout preview unavailable.
+          {representation === "paused"
+            ? "Still preview unavailable. The original file is available to download."
+            : "Layout preview unavailable."}
         </p>
       )}
-      <figcaption>{caption}</figcaption>
+      <figcaption>
+        {caption}
+        {file.source
+          ? ` · ${file.source === "live" ? "Live data" : "Sample data"}`
+          : ""}
+      </figcaption>
     </figure>
   );
-}
-
-export function ReadmeModeSlot({ files }: ReadmeModeSlotProps) {
-  return <ReadmeMode files={files} />;
-}
-
-function handleTabKeys(event: KeyboardEvent<HTMLDivElement>) {
-  if (!(event.target instanceof HTMLButtonElement)) {
-    return;
-  }
-  const tabs = [
-    ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
-  ];
-  const index = tabs.indexOf(event.target);
-  if (index < 0) {
-    return;
-  }
-  let next: number;
-  switch (event.key) {
-    case "ArrowLeft":
-      next = (index + tabs.length - 1) % tabs.length;
-      break;
-    case "ArrowRight":
-      next = (index + 1) % tabs.length;
-      break;
-    case "Home":
-      next = 0;
-      break;
-    case "End":
-      next = tabs.length - 1;
-      break;
-    default:
-      return;
-  }
-  event.preventDefault();
-  tabs[next]?.focus();
-  tabs[next]?.click();
 }
 
 /** Playground stage receiving WASM layout and baked output from one fixture or live response. */
@@ -328,17 +324,24 @@ export function PreviewStage({
   format = "svg",
   motion = false,
   reducedMotion: reducedMotionProp,
+  inspection = true,
   tab,
   onTabChange,
-  readmeMode: ReadmeModeView = ReadmeMode,
   className,
 }: PreviewStageProps) {
   const groups = groupPreviewFiles(files ?? response?.files ?? [], output_pair);
   const [selectedId, setSelectedId] = useState<string>();
+  const [playbackPaused, setPlaybackPaused] = useState(false);
+  const [shareStatus, setShareStatus] = useState<{
+    file: PreviewFile;
+    message: string;
+  }>();
   const selected =
     selectedId && groups.has(selectedId)
       ? selectedId
-      : groups.keys().next().value;
+      : groups.has("stats")
+        ? "stats"
+        : groups.keys().next().value;
   const selectedFiles =
     selected === undefined ? [] : (groups.get(selected) ?? []);
   const reducedFromMedia = useSyncExternalStore(
@@ -347,9 +350,21 @@ export function PreviewStage({
     reducedMotionServerSnapshot,
   );
   const reduced = reducedMotionProp ?? reducedFromMedia;
-  const readmeFiles = reduced
-    ? selectedFiles.filter((file) => !fileIsMotion(file, format, motion))
-    : selectedFiles;
+  const hasMotion = selectedFiles.some((file) =>
+    fileIsMotion(file, format, motion),
+  );
+  const poster = (file: PreviewFile) =>
+    (reduced || playbackPaused) && fileIsMotion(file, format, motion);
+  async function share(file: PreviewFile) {
+    const result = await sharePreviewFile(file);
+    if (result.reason === "aborted") return;
+    setShareStatus({
+      file,
+      message: result.ok
+        ? "Image shared."
+        : "File sharing is unavailable. Download the image or copy the editor link instead.",
+    });
+  }
 
   return (
     <>
@@ -382,56 +397,79 @@ export function PreviewStage({
             </select>
           </label>
         ) : null}
-        <Tabs
-          defaultValue="layout"
-          value={tab}
-          onValueChange={(value) => {
-            if (value === "layout" || value === "readme") {
-              onTabChange?.(value);
-            }
-          }}
-        >
-          <TabsList aria-label="Preview mode" onKeyDown={handleTabKeys}>
-            <TabsTrigger value="layout">Layout</TabsTrigger>
-            <TabsTrigger value="readme">README</TabsTrigger>
-          </TabsList>
-          <TabsContent value="layout" data-slot="preview-layout">
-            {loading ? (
-              <PreviewLoading pair={output_pair} />
-            ) : selectedFiles.length > 0 ? (
-              <PairRow pair={output_pair}>
-                {selectedFiles.map((file) => (
-                  <PreviewCard
-                    key={file.id}
-                    file={file}
-                    pair={output_pair}
-                    layout
-                  />
-                ))}
-              </PairRow>
-            ) : (
-              <p data-slot="preview-status" role="status">
-                Generate a preview to see the layout.
-              </p>
-            )}
-          </TabsContent>
-          <TabsContent value="readme">
-            {loading ? (
-              <PreviewLoading pair={output_pair} />
-            ) : ReadmeModeView ? (
-              <ReadmeModeView files={readmeFiles} />
-            ) : (
-              <PairRow pair={output_pair}>
-                {readmeFiles.map((file) => (
-                  <PreviewCard key={file.id} file={file} pair={output_pair} />
-                ))}
-              </PairRow>
-            )}
-          </TabsContent>
-        </Tabs>
-        {!loading && readmeFiles.length > 0 ? (
+        {!loading && hasMotion && !reduced ? (
+          <button
+            type="button"
+            data-slot="preview-playback"
+            className="w-fit rounded border px-3 py-1.5 text-sm"
+            onClick={() => setPlaybackPaused((paused) => !paused)}
+          >
+            {playbackPaused ? "Resume preview" : "Pause preview"}
+          </button>
+        ) : null}
+        {inspection ? (
+          <Tabs
+            defaultValue="layout"
+            value={tab}
+            onValueChange={(value) => {
+              if (value === "layout" || value === "readme") {
+                onTabChange?.(value);
+              }
+            }}
+          >
+            <TabsList aria-label="Preview mode">
+              <TabsTrigger value="layout">Layout</TabsTrigger>
+              <TabsTrigger value="readme">README</TabsTrigger>
+            </TabsList>
+            <TabsContent value="layout" data-slot="preview-layout" tabIndex={0}>
+              {loading ? (
+                <PreviewLoading pair={output_pair} />
+              ) : selectedFiles.length > 0 ? (
+                <PairRow pair={output_pair}>
+                  {selectedFiles.map((file) => (
+                    <PreviewCard
+                      key={file.id}
+                      file={file}
+                      pair={output_pair}
+                      representation="layout"
+                    />
+                  ))}
+                </PairRow>
+              ) : (
+                <p data-slot="preview-status" role="status">
+                  Generate a preview to see the layout.
+                </p>
+              )}
+            </TabsContent>
+            <TabsContent value="readme" tabIndex={0}>
+              {loading ? (
+                <PreviewLoading pair={output_pair} />
+              ) : (
+                <ReadmeMode files={selectedFiles} isPaused={poster} />
+              )}
+            </TabsContent>
+          </Tabs>
+        ) : loading ? (
+          <PreviewLoading pair={output_pair} />
+        ) : selectedFiles.length ? (
+          <PairRow pair={output_pair}>
+            {selectedFiles.map((file) => (
+              <PreviewCard
+                key={file.id}
+                file={file}
+                pair={output_pair}
+                representation={poster(file) ? "paused" : "baked"}
+              />
+            ))}
+          </PairRow>
+        ) : (
+          <div data-slot="preview-pair">
+            <p role="status">Choose your settings, then select Generate.</p>
+          </div>
+        )}
+        {!loading && selectedFiles.length > 0 ? (
           <ul data-slot="preview-downloads" aria-label="Preview files">
-            {readmeFiles.map((file) => (
+            {selectedFiles.map((file) => (
               <li key={file.id}>
                 <a
                   href={previewFileToDataUrl(file)}
@@ -439,11 +477,26 @@ export function PreviewStage({
                 >
                   Download {readmeDisplayFilename(file)}
                 </a>
+                {!inspection ? (
+                  <button
+                    type="button"
+                    className="ms-3 underline"
+                    aria-label={`Share ${readmeDisplayFilename(file)}`}
+                    onClick={() => void share(file)}
+                  >
+                    Share
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
         ) : null}
-        {reduced ? (
+        {shareStatus &&
+        !inspection &&
+        selectedFiles.includes(shareStatus.file) ? (
+          <p role="status">{shareStatus.message}</p>
+        ) : null}
+        {hasMotion && reduced ? (
           <p data-slot="reduced-motion-notice" role="status">
             {REDUCED_MOTION_NOTICE}
           </p>

@@ -97,9 +97,9 @@ Use these exactly:
 5. `static` auth = `none`. `github` = token required in the Action. Never unauthenticated GitHub (60/h/IP). Empty / `""` / whitespace token **fails the Action** (`fail_job`) before any request.
 6. Auth is per integration **and** per widget option (`include_private` without `canPrivate` fails that widget). Types may list github as `optional`; that MUST NOT mean unauthenticated. Read live `INTEGRATION_AUTH`.
 7. One shared client per run. Widgets do not construct extra HTTP clients.
-8. REST cache key = `(method, url, params)`. GraphQL cache key = `(query, variables)` — never `POST /graphql` alone.
+8. Cache only within a run. For parameterized operations: REST key = `(method, url, params)` without credentials; GraphQL key = `(query, variables)` — never `POST /graphql` alone.
 9. Never REST `/languages` (`GET /repos/{owner}/{repo}/languages`). Never 500 per-repo GraphQL calls.
-10. GitHub crawl: REST `GET /users/{login}` + paginated `/users/{login}/repos?type=owner&per_page=100`. REST `{login}` path segments MUST use `encodeURIComponent(login)` — do not interpolate raw login. When `include_private` and `canPrivate` and probe login equals `user`, authenticated `GET /user/repos?type=owner&per_page=100` (no login segment). **Filter forks/archived then cap 500.** Stars and language bytes share that ordered id list. GraphQL `nodes(ids:)` batches of **100**.
+10. GitHub crawl: REST `GET /users/{login}` + paginated `/users/{login}/repos?type=owner&per_page=100`. REST `{login}` path segments MUST use `encodeURIComponent(login)` — do not interpolate raw login. When `include_private` and `canPrivate` and probe login equals `user`, authenticated `GET /user/repos?type=owner&per_page=100` (no login segment). **Filter forks/archived then cap 500.** Stars and language bytes share that ordered id list. Initial GraphQL `nodes(ids:)` batches of **100**; complete pending language connections with batched cursor follow-ups (see [github-fetch](references/github-fetch.md)).
 11. Never invent flattened `plugin_<plugin>_<widget>_<option>` Action inputs. Config SSOT is `.github/profile-bits.yml` (`additionalProperties: false`). Thin Action only — read `ActionInputsSchema` (optional `wakatime_token`, `http_token_env`).
 12. Tests: mocked HTTP only. No live GitHub, WakaTime, or network. Refuse MCP / `mcp.json`.
 13. Copy from `assets/templates/*.template` using the destination table and the six-file auth scheme→filename map (`auth.none.ts.template` / `auth.github-bearer.ts.template` / `auth.wakatime-basic.ts.template` / `auth.http-optional.ts.template` / `auth.query-key.ts.template` / `auth.oauth-refresh.ts.template`). There is no default `auth.ts.template`. If `id` is already in live `INTEGRATION_AUTH`, copy that scheme file; else OpenSpec names `{{scheme}}` in `{none, github-bearer, wakatime-basic, http-optional, query-key, oauth-refresh}` and copy that named file. Unknown **scheme** (including `oauth2`) **stops**. Do not interpolate `auth.{{scheme}}.ts.template` as a path. Do not invent `auth.oauth2.ts.template`. Templates are for **new** ids; do not emit a parallel `auth.ts` onto any live dest from the catalog (any dest with `client.ts`). Do not add `index.ts.template`. Barrel re-exports in `packages/integrations/src/index.ts` are mention-only (github **is** already in that barrel). After public schema/codegen impact: tell the user to run `just generate-action` and `just generate-docs`. `just generate-docs` refreshes `playground-fields.json` only. It does not rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`.
@@ -113,8 +113,8 @@ Use these exactly:
 4. **Overwrite gate.** If dest `packages/integrations/src/<id>/client.ts` exists, **STOP** (complete-existing; do not clobber any live dest). Copy templates only into empty or new directories. Do not weaken this stop on mutating paths.
 5. **Substitute placeholders** in templates: `{{id}}` kebab, `{{Id}}` Pascal, `{{ID}}` CONSTANT, `{{auth}}` = catalog `none` \| `optional` \| `required`, `{{scheme}}` = `none` \| `github-bearer` \| `wakatime-basic` \| `http-optional` \| `query-key` \| `oauth-refresh` (header/fail policy; OpenSpec names it for a new id). Do not interpolate `{{scheme}}` into filenames. `oauth2` is not a scheme. After substitute, ids `^[a-z][a-z0-9-]*$` (no `..`, no `/`).
 6. **Copy** templates to destinations below (strip `.template`) only after the overwrite gate. Auth: if `id` is already in live `INTEGRATION_AUTH`, copy that scheme file; else OpenSpec names `{{scheme}}` — look it up in the six-row scheme→filename table. Unknown **scheme** (including `oauth2`) stops. A new id whose named scheme is one of the six copies that named file. Do not interpolate `auth.{{scheme}}.ts.template` as a path. Templates are for **new** ids — do not emit a parallel `auth.ts` onto any live dest from the catalog. Do not write live package source except at those destinations. Do not hand-edit a second skills tree.
-7. **Specialize.** `github` (new dest only): load [github-fetch](references/github-fetch.md). Other ids: keep cache/auth/shared-client; omit GitHub REST crawl and language `nodes(ids:)`; keep the REST `/languages` guard if the client might call GitHub.
-8. **Tests.** Fill `client.test.ts` with mocked `fetch`. Cover empty token, shared client, cache keys, and (github-class) filter-then-cap + batches of 100.
+7. **Specialize.** The fixed `api.example.invalid` resource and (OAuth only) `auth.example.invalid` token endpoints are fixture literals, not defaults for a finished integration. Define named provider operations, trusted HTTPS endpoints, payload validation, request limits, and the provider failure policy using the [shipped reference boundaries](references/auth.md). Keep redirects disabled for these credentialed requests. Never accept arbitrary URLs, methods, or headers in this starter; configurable URLs belong on the existing validated HTTP path. For GitHub-specific work, follow [github-fetch](references/github-fetch.md); do not derive the crawl from the JSON starter.
+8. **Tests.** Adapt `client.test.ts` to the selected scheme and provider operation. Mock every HTTP hop; assert wire placement of credentials, missing-credential outcomes, shared cache behavior, and failures without secret-bearing diagnostics. For GitHub, exercise the real filter/cap, initial batches, and cursor continuation. A filled, passing starter alone is not provider completion or runtime registration.
 9. **Stop at the integration boundary.** Do not add widgets, packs, or Action inputs. Point the user at `just generate-action` / `just generate-docs` when codegen is affected. `just generate-docs` refreshes `playground-fields.json` only. It does not rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. After mutating success, load [docs-closeout](../../references/docs-closeout.md) and update `packages/integrations/AGENTS.md` when those facts changed.
 
 ## Destinations
@@ -124,6 +124,7 @@ Repo-root paths (replace `<id>`). Skill templates live under `assets/templates/`
 | Template | Destination |
 | --- | --- |
 | `assets/templates/client.ts.template` | `packages/integrations/src/<id>/client.ts` |
+| `assets/templates/request-policy.ts.template` | `packages/integrations/src/<id>/request-policy.ts` |
 | `assets/templates/scopes.ts.template` | `packages/integrations/src/<id>/scopes.ts` |
 | `assets/templates/inputs.ts.template` | `packages/integrations/src/<id>/inputs.ts` |
 | `assets/templates/client.test.ts.template` | `packages/integrations/src/<id>/client.test.ts` |
@@ -148,21 +149,21 @@ Scheme lookup (new ids after OpenSpec names `{{scheme}}`):
 | `oauth-refresh` | `assets/templates/auth.oauth-refresh.ts.template` |
 | any other **scheme** (including `oauth2`) | **stop** |
 
-Shared export names (behavior is per scheme; see [auth](references/auth.md)): `{{ID}}_AUTH`, `is{{Id}}TokenMissing`, `assert{{Id}}ActionToken`, `{{id}}AuthorizationHeader`, `{{id}}RequiresAuthorization`. Header functions return `{}` for none-kind — never `{ Authorization: "" }`.
+Each scheme file exports `{{ID}}_AUTH` and `create{{Id}}Auth`. The factory validates required credentials at construction; its callback prepares auth for the fixed resource at send time. Query-key sets the key on the request URL and returns no auth header. OAuth refresh exchanges for the access token before the resource call. Optional blank credentials raise `{{Id}}ClientError` with `outcome: "fail_widget"` at send time. See [auth](references/auth.md) for boundaries.
 
 Do not emit `plugin.json`, `mcp.json`, widgets, packs, `action.yml`, `index.ts`, or files under `packages/core/**` / `apps/**` / `openspec/**` from this skill. Barrel re-exports in `packages/integrations/src/index.ts` are out of template scope — mention them; do not invent `../` imports. github is already re-exported from that barrel.
 
 ## Placeholders
 
-| Token | Example (`wakatime`) |
+| Token | Example (fixture only) |
 | --- | --- |
-| `{{id}}` | `wakatime` |
-| `{{Id}}` | `WakaTime` |
-| `{{ID}}` | `WAKATIME` |
+| `{{id}}` | `example-provider` (paths, strings; never a TypeScript identifier) |
+| `{{Id}}` | `ExampleProvider` (TypeScript identifiers) |
+| `{{ID}}` | `EXAMPLE_PROVIDER` (constants; use underscores between words) |
 | `{{auth}}` | Catalog `none` \| `optional` \| `required` from live `INTEGRATION_AUTH`. Example: `required`. Today’s snapshot: `none` = static/rss; github and http are both `optional`. |
 | `{{scheme}}` | Header/fail policy: `none` \| `github-bearer` \| `wakatime-basic` \| `http-optional` \| `query-key` \| `oauth-refresh`. Example: `wakatime-basic`. **Not** 1:1 with `{{auth}}`. If `id` is already in live `INTEGRATION_AUTH`, copy that scheme file; else OpenSpec names this. Substitute in-file only (client tests). Look up the named scheme in the six-row scheme→filename table. Do not interpolate `auth.{{scheme}}.ts.template` as a path. Unknown scheme (including `oauth2`) stops. |
 
-After copy, set `{{ID}}_GRAPHQL_URL` (exported from `client.ts`) to the provider endpoint (`https://api.github.com/graphql` for github).
+Replace the fixed fixture endpoints and their matching mock expectations during provider specialization. Do not add a URL, header, or method override as a substitute.
 
 ## Reference index
 
@@ -172,7 +173,7 @@ Do not load all at once.
 | --- | --- |
 | [locks](references/locks.md) | Catalog, yaml SSOT, OpenSpec, flattened-input ban, dest `../`, MCP |
 | [auth](references/auth.md) | Live `INTEGRATION_AUTH` (id→scheme snapshot of that map), token classes, per-widget options |
-| [github-fetch](references/github-fetch.md) | `fetch-policy` crawl, cache keys, skip/fail, `nodes(ids:)` — not the add-github scaffold |
+| [github-fetch](references/github-fetch.md) | `fetch-policy` crawl, cache keys, skip/fail, `nodes(ids:)` and cursor continuation — not a generic scaffold |
 | [docs-closeout](../../references/docs-closeout.md) | Mutating success only |
 
 ## WakaTime-class (canonical)
@@ -195,7 +196,7 @@ New data sources that are not yet in `FIRST_PARTY_INTEGRATION_IDS` still use thi
 
 **GitHub add:** `/author-integration add github` → **stop** if `packages/integrations/src/github/client.ts` exists; do not overwrite.
 
-**Fetch-policy:** `/author-integration fetch-policy` → crawl locks only (`encodeURIComponent(login)` on REST `{login}`, authenticated `GET /user/repos` with no login segment, filter-then-cap, `nodes(ids:)` batches of 100, never REST `/languages`). Do not copy templates.
+**Fetch-policy:** `/author-integration fetch-policy` → crawl locks only (`encodeURIComponent(login)`, authenticated `GET /user/repos` with no login segment, filter-then-cap, initial `nodes(ids:)` batches of 100, batched language cursor follow-ups, never REST `/languages`). Do not copy templates.
 
 **Refuse MCP:** "Add an MCP server" → refuse. No `mcp.json`.
 
@@ -207,9 +208,10 @@ New data sources that are not yet in `FIRST_PARTY_INTEGRATION_IDS` still use thi
 
 ## Proof
 
-From the plugin root:
+From the repository root with existing dependencies:
 
 ```bash
-bash scripts/validate.sh
-pnpm dlx skills-ref@0.1.5 validate skills/author-integration
+pnpm exec vitest run scripts/authoring-integration.test.ts
 ```
+
+The offline check fills all six schemes with a hyphenated fixture id, type-checks them, and runs their mocked HTTP tests. It proves scaffold behavior, not provider compatibility, native-client discovery, or shipped registration.

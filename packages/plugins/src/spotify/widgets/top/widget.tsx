@@ -9,6 +9,8 @@ import {
   Theme,
 } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardPanel, moreLabel } from "../../../card-panel.js";
+import { fitCardText } from "../../../card-text.js";
 import type { TopViewModel } from "./view-model.js";
 
 export function TopWidget({
@@ -23,30 +25,47 @@ export function TopWidget({
         {empty ? (
           <Text size={16}>{title}</Text>
         ) : (
-          <Stack gap={4}>
-            {tracks.map((track, index) => (
-              <Row
-                gap={8}
-                key={`${track.title}:${track.artists}:${String(index)}`}
-              >
-                <Ordinal rank={index + 1} />
-                {track.coverUrl !== "" ? (
-                  <Image
-                    src={track.coverUrl}
-                    alt={track.album}
-                    width={28}
-                    height={28}
-                  />
-                ) : null}
-                <Stack gap={2}>
-                  <Text size={14}>{track.title}</Text>
-                  {track.artists !== "" ? (
-                    <Muted size={11}>{track.artists}</Muted>
+          <CardPanel heading={`Spotify top tracks${moreLabel(tracks.length)}`}>
+            <Stack gap={2}>
+              {tracks.slice(0, 5).map((track, index) => (
+                <Row
+                  gap={8}
+                  key={`${track.title}:${track.artists}:${String(index)}`}
+                >
+                  <Ordinal rank={index + 1} />
+                  {track.coverUrl !== "" ? (
+                    <Image
+                      src={track.coverUrl}
+                      alt={track.album}
+                      width={20}
+                      height={20}
+                    />
                   ) : null}
-                </Stack>
-              </Row>
-            ))}
-          </Stack>
+                  <div
+                    role="note"
+                    aria-label={[track.title, track.artists]
+                      .filter(Boolean)
+                      .join(" · ")}
+                    style={{
+                      display: "flex",
+                      flexGrow: 1,
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <Text size={16}>
+                      {fitCardText(track.title, track.artists ? 214 : 374, 16)}
+                    </Text>
+                    {track.artists !== "" ? (
+                      <Muted size={14}>
+                        {fitCardText(track.artists, 150, 14)}
+                      </Muted>
+                    ) : null}
+                  </div>
+                </Row>
+              ))}
+            </Stack>
+          </CardPanel>
         )}
       </Frame>
     </Theme>

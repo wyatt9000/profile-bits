@@ -68,7 +68,7 @@ describe("CopyButton", () => {
       new URL("./copy-button.tsx", import.meta.url),
       "utf8",
     );
-    expect(source).toContain("await copyText(value)");
+    expect(source).toContain("await copyText(text)");
     expect(source).toContain("navigator.clipboard.writeText(value)");
     expect(source).toContain("void handleClick(event)");
 

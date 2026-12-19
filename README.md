@@ -1,19 +1,25 @@
 <div align="center">
 
-# Profile Bits
+# <img src="apps/docs/public/brand/profile-bits-32.png" alt="" width="32" height="32"> Profile Bits
 
-**Build GitHub profile cards from YAML.**
+**Turn data into images you can reuse.**
+
+Start with a GitHub project card. Add metrics from JSON, arrange a dashboard and download a PNG for your README or a slide.
 
 <picture>
-  <source media="(prefers-color-scheme: light)" srcset=".github/assets/hero-light.png">
-  <img src=".github/assets/hero.png" alt="Profile Bits sample cards for GitHub stats, languages, and badges" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="apps/docs/public/showcase/portfolio-dark.png">
+  <img src="apps/docs/public/showcase/portfolio.png" alt="Sample GitHub projects Hello-World and Spoon-Knife with 2,000 and 10,000 stars, plus 1,462 downloads and 38 builds." width="968">
 </picture>
 
 [Gallery](#widgets) · [Quick start](#quick-start) · [Local CLI](#local-cli) · [Plugin map](#plugin-map)
 
-[![CI](https://github.com/wyattowalsh/profile-bits/actions/workflows/ci.yml/badge.svg)](https://github.com/wyattowalsh/profile-bits/actions/workflows/ci.yml)
-
 </div>
+
+This README and the [example slide](examples/slide.html) use the same [portfolio.png](apps/docs/public/showcase/portfolio.png). Open the slide locally in a browser. The numbers are samples.
+
+**Try it locally.** With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. Open `/generate/github/stats`, choose **Edit image**, then download a file. You can work with samples without signing in.
+
+**Make your own set.** Open `/generate/github?dashboard=portfolio`. Move a project, change the shared theme or map two fields from a local JSON file. Save a layout for yourself or review a sample template before sharing. A layout retains addresses and field paths. Imported values stay in the tab. For repeatable renders, reconnect each source in **Repository setup** and replace the illustrative HTTPS URL in the [portfolio YAML](examples/portfolio.yml).
 
 ## Widgets
 
@@ -83,7 +89,7 @@ plugins:
 <details>
 <summary>GitHub Actions workflow</summary>
 
-Save as `.github/workflows/profile-bits.yml`. The workflow token authenticates GitHub requests and lets the Action commit the output files.
+Verify the `@v1` ref before enabling `.github/workflows/profile-bits.yml`. The workflow token authenticates GitHub requests and lets the Action commit the output files.
 
 ```yaml
 name: Profile Bits
@@ -100,13 +106,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: wyattowalsh/profile-bits@v1
+      - uses: wyatt9000/profile-bits@v1
         with:
           github_token: ${{ github.token }}
           output_action: commit
 ```
 
-Release tags point to the packaged Action on `release/v1`. See the [Action reference](action/README.md) for configuration overrides, credentials, and delivery modes.
+The release must point to the packaged Action on `release/v1`. See the [Action reference](action/README.md) for configuration overrides, credentials and delivery modes.
 
 </details>
 
@@ -125,7 +131,9 @@ In a Profile Bits checkout, use Node 24 and pnpm 11.24.0. Set `GITHUB_TOKEN` or 
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm render -- --user octocat --config examples/profile-bits.yml
+pnpm render -- --user octocat --config "$PWD/examples/profile-bits.yml"
+# Equivalent wrapper when just is installed
+just render -- --user octocat --config "$PWD/examples/profile-bits.yml"
 ```
 
 The CLI defaults to `output_action: none` and writes under the configured output directory. The GitHub Action defaults to `commit`. An explicitly empty GitHub token fails the run. For automation, pass `--json --no-input --quiet` to receive `{ files, skipped, did_commit }` on stdout.
@@ -166,7 +174,7 @@ YAML selects widgets. Integrations fetch and cache data, widgets turn it into JS
 
 ## Docs
 
-Run `just docs-dev` to start the [docs app](apps/docs). Open `/generate/showcase` for the four cards above, `/generate/catalog` to browse widgets, or `/playground` to preview a layout and export YAML and Markdown. The playground uses sample GitHub data when the login is blank. An explicit public HTTPS URL can preview RSS and HTTP JSON through the configured provider access policy. Reduced motion affects the preview while exported YAML keeps your selected animation setting.
+Run `just docs-dev` to start the [docs app](apps/docs). Use `/docs` for searchable guides to setup, configuration, and delivery. Open **Playground** in the site navigation, or find a card in `/generate/catalog` or `/generate/showcase`. Use Image mode to download it, or switch to Repository setup to copy the workflow, config, and README snippets without losing your card settings. `/playground` opens the same editor in Repository setup mode.
 
 ## Develop
 
@@ -174,6 +182,8 @@ Run `just docs-dev` to start the [docs app](apps/docs). Open `/generate/showcase
 just install
 just check
 ```
+
+See the [contributor workbench](apps/docs/content/docs/contributing.mdx) to author a custom widget in a checkout or fork, contribute upstream, or tell whether code is registered or library-only. If you only want to use existing cards, follow the [Quick start](#quick-start) and edit your consumer YAML instead.
 
 See the [contributor instructions](AGENTS.md) for focused checks, generation commands, and package conventions.
 

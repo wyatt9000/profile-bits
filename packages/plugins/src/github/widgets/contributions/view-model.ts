@@ -25,33 +25,39 @@ export type ContributionStreaks = {
 export function contributionsViewModel(
   payload: unknown,
   asOf = utcAsOf(),
+  canContributions = false,
 ): ContributionsViewModel {
-  const calendar = dumpCalendar(payload);
+  const calendar =
+    canContributions === true ? dumpCalendar(payload) : undefined;
   const login =
-    stringField(dumpUser(payload)?.login) ||
+    stringField(dumpUser(payload)?.login).trim() ||
     stringField(
       payload != null && typeof payload === "object"
         ? (payload as Record<string, unknown>).login
         : undefined,
-    ) ||
-    "octocat";
+    ).trim() ||
+    "GitHub";
   if (calendar == null) {
     return { login, chips: [], weeks: [], empty: true };
   }
-  const weeks = calendar.weeks.slice(-CONTRIBUTIONS_MAX_WEEKS).map((week) => ({
-    days: week.days.map((day) => ({
-      date: day.date,
-      count: day.count,
-      weekday: day.weekday,
-    })),
-  }));
-  const streaks = contributionStreaks(flattenDays(weeks), asOf);
+  const weeks = calendar.weeks.slice(-CONTRIBUTIONS_MAX_WEEKS);
+  const streaks = contributionStreaks(
+    weeks.flatMap((week) => week.days),
+    asOf,
+  );
   return {
     login,
     chips: [
-      { label: "Total", value: formatCount(calendar.totalContributions) },
-      { label: "Streak", value: String(streaks.current) },
-      { label: "Longest", value: String(streaks.longest) },
+      ...(calendar.totalContributions === undefined
+        ? []
+        : [
+            { label: "Total", value: formatCount(calendar.totalContributions) },
+          ]),
+      {
+        label: `Streak as of ${asOf} UTC`,
+        value: formatDays(streaks.current),
+      },
+      { label: "Longest", value: formatDays(streaks.longest) },
     ],
     weeks,
     empty: false,
@@ -111,22 +117,6 @@ export function contributionStreaks(
   return { current, longest };
 }
 
-function flattenDays(
-  weeks: readonly ContributionsHeatmapWeek[],
-): DumpCalendarDay[] {
-  const days: DumpCalendarDay[] = [];
-  for (const week of weeks) {
-    for (const day of week.days) {
-      days.push({
-        date: day.date ?? "",
-        count: day.count,
-        weekday: day.weekday,
-      });
-    }
-  }
-  return days;
-}
-
 function daysAdjacent(left: DumpCalendarDay, right: DumpCalendarDay): boolean {
   const start = utcDay(left.date);
   const end = utcDay(right.date);
@@ -150,6 +140,10 @@ function utcAsOf(): string {
 
 function finiteCount(count: number): number {
   return Number.isFinite(count) ? Math.max(0, count) : 0;
+}
+
+function formatDays(value: number): string {
+  return `${value} ${value === 1 ? "day" : "days"}`;
 }
 
 function formatCount(value: number): string {

@@ -19,7 +19,10 @@ type TopCardInput = {
 export async function buildTopCard(input: TopCardInput): Promise<Node> {
   const model = topViewModel(input.payload, input.options);
   const node = await fromJsx(
-    createElement(TopWidget, { ...model, theme: input.theme }),
+    createElement(TopWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

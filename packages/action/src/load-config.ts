@@ -4,6 +4,8 @@ import {
   type ActionInputs,
   ActionInputsSchema,
   type Config,
+  GIST_TARGET_ERROR,
+  gistUpdateId,
   isMissingToken,
   parseConfig,
 } from "@profile-bits/core";
@@ -75,6 +77,11 @@ export function loadConfig(
   const inputs = parseThinInputs(rawInputs);
   const githubToken = inputs.github_token;
   requireGithubToken(githubToken);
+  if (inputs.output_action === "gist" && !inputs.dry_run) {
+    const id = gistUpdateId(inputs.committer_gist);
+    if (id === undefined) throw new LoadConfigError(GIST_TARGET_ERROR);
+    inputs.committer_gist = id;
+  }
 
   const cwd = options.cwd ?? process.cwd();
   const fs = options.fs ?? NODE_FS;

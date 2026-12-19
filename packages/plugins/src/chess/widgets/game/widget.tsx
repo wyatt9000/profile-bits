@@ -8,6 +8,8 @@ import {
   Theme,
 } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardPanel } from "../../../card-panel.js";
+import { fitCardText } from "../../../card-text.js";
 import type { GameViewModel } from "./view-model.js";
 
 export function GameWidget({
@@ -22,14 +24,20 @@ export function GameWidget({
         {empty || fen === undefined ? (
           <Text size={16}>{title}</Text>
         ) : (
-          <Row gap={10}>
-            <Board fen={fen} size={120} showLabels={false} />
-            {title !== "" ? (
-              <Stack gap={4}>
-                <Muted size={12}>{title}</Muted>
+          <CardPanel>
+            <Row gap={16}>
+              <Board fen={fen} size={136} showLabels={false} />
+              <Stack gap={6}>
+                <div role="note" aria-label={title || "Chess position"}>
+                  <Text size={18}>
+                    {fitCardText(title || "Chess position", 290, 18)}
+                  </Text>
+                </div>
+                <Muted size={14}>Uppercase = White</Muted>
+                <Muted size={14}>Lowercase = Black</Muted>
               </Stack>
-            ) : null}
-          </Row>
+            </Row>
+          </CardPanel>
         )}
       </Frame>
     </Theme>

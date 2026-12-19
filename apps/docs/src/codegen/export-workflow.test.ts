@@ -79,7 +79,9 @@ function tokenBag(state: ExportWorkflowState): ExportWorkflowState {
 }
 
 function workflowWithKeys(yml: string): string[] {
-  const lines = yml.split("\n");
+  // Checkout also has a with block. Inspect only the consumer Action.
+  const lines =
+    yml.split(`- uses: ${EXPORT_ACTION_USES}`).at(-1)?.split("\n") ?? [];
   const keys: string[] = [];
   let inWith = false;
   let withIndent = -1;
@@ -142,6 +144,11 @@ describe("exportWorkflow", () => {
     expect(workflowYml).toContain(
       `spotify_token: \${{ secrets.SPOTIFY_TOKEN }}`,
     );
+    expect(workflowYml).toContain(
+      "        env:\n" +
+        `          SPOTIFY_CLIENT_ID: \${{ secrets.SPOTIFY_CLIENT_ID }}\n` +
+        `          SPOTIFY_CLIENT_SECRET: \${{ secrets.SPOTIFY_CLIENT_SECRET }}\n`,
+    );
     expect(workflowYml).not.toContain("WAKATIME_TOKEN");
   });
 
@@ -182,8 +189,25 @@ describe("exportWorkflow", () => {
     expect(workflowYml).not.toMatch(/^on:\s*push\s*$/m);
     expect(workflowYml).not.toMatch(/on:\s*\n\s*push:/);
     expect(workflowYml).toContain(`uses: ${EXPORT_ACTION_USES}`);
-    expect(EXPORT_ACTION_USES).toBe("wyattowalsh/profile-bits@v1");
+    expect(EXPORT_ACTION_USES).toBe("wyatt9000/profile-bits@v1");
     expect(EXPORT_ACTION_USES).not.toContain("@main");
+  });
+
+  it("can emit a manual-only workflow without changing widget configuration", () => {
+    const daily = exportWorkflow(DEFAULT_STATE);
+    const manual = exportWorkflow({
+      ...DEFAULT_STATE,
+      workflow_trigger: "manual",
+    });
+
+    expect(manual.workflowYml).toContain("on:\n  workflow_dispatch:\n");
+    expect(manual.workflowYml).not.toMatch(/schedule:|cron:/);
+    expect(manual.configYml).toBe(daily.configYml);
+    expect(manual.outputPlan).toEqual(daily.outputPlan);
+  });
+
+  it("keeps other packs free of Spotify credential references", () => {
+    expect(exportWorkflow(DEFAULT_STATE).workflowYml).not.toContain("SPOTIFY_");
   });
 
   it("uses only thin with: keys", () => {
@@ -240,6 +264,19 @@ describe("exportWorkflow", () => {
       );
     },
   );
+
+  it("renders without publication when a selected Gist uses a non-SVG format", () => {
+    const { workflowYml, configYml } = exportWorkflow({
+      ...DEFAULT_STATE,
+      format: "gif",
+      output_action: "gist",
+    });
+
+    expect(workflowYml).toContain("output_action: none");
+    expect(workflowYml).toContain("permissions:\n  contents: read\n");
+    expect(workflowYml).not.toContain("PROFILE_BITS_GIST_");
+    expect(configYml).toContain("format: gif");
+  });
 
   it("does not emit flattened plugin_<plugin>_<widget>_<option> names", () => {
     const { workflowYml, configYml } = exportWorkflow({
@@ -338,7 +375,7 @@ describe("exportWorkflow", () => {
       widgets: {
         repo: {
           filename: "repo",
-          repo: "wyattowalsh/profile-bits",
+          repo: "wyatt9000/profile-bits",
           include: ["stars", "forks", "issues", "license"],
           avatar: true,
           animate: false,
@@ -349,11 +386,11 @@ describe("exportWorkflow", () => {
     const config = parseConfig({ yaml: configYml });
 
     expect(configYml).toMatch(/repo:\s*$/m);
-    expect(configYml).toContain("repo: wyattowalsh/profile-bits");
+    expect(configYml).toContain("repo: wyatt9000/profile-bits");
     expect(configYml).toMatch(/include: \[stars, forks, issues, license\]/);
     expect(config.plugins.github?.widgets?.repo).toMatchObject({
       filename: "repo",
-      repo: "wyattowalsh/profile-bits",
+      repo: "wyatt9000/profile-bits",
       include: ["stars", "forks", "issues", "license"],
       avatar: true,
       animate: false,
@@ -370,7 +407,7 @@ describe("exportWorkflow", () => {
       ...DEFAULT_STATE,
       options: {
         repo: {
-          repo: "wyattowalsh/profile-bits",
+          repo: "wyatt9000/profile-bits",
           include: ["stars", "license"],
         },
       },
@@ -379,7 +416,7 @@ describe("exportWorkflow", () => {
 
     expect(config.plugins.github?.widgets?.repo).toMatchObject({
       filename: "repo",
-      repo: "wyattowalsh/profile-bits",
+      repo: "wyatt9000/profile-bits",
       include: ["stars", "license"],
       avatar: true,
       animate: false,
@@ -545,6 +582,62 @@ describe("exportWorkflow four-pack rails", () => {
     expect(findFlattenedActionInputs(configYml)).toEqual([]);
   });
 
+  it("emits the required companion feed from the latest URL, not unselected feed options", () => {
+    const url = "https://example.org/articles.xml?limit=10&category=news";
+    const { configYml, outputFiles, outputPlan } = exportWorkflow({
+      ...DEFAULT_STATE,
+      plugin: "rss",
+      enabled: ["latest"],
+      latest_url: ` ${url} `,
+      options: {
+        feed: { filename: "unused", url: "https://example.org/unused.xml" },
+      },
+      output_pair: true,
+    });
+
+    expect(parseConfig({ yaml: configYml }).plugins.rss?.widgets).toEqual({
+      feed: { filename: "feed", url, limit: 5, animate: false },
+      latest: { filename: "latest", url, limit: 1, animate: false },
+    });
+    expect(outputFiles).toEqual([
+      "feed.svg",
+      "feed-dark.svg",
+      "latest.svg",
+      "latest-dark.svg",
+    ]);
+    expect(
+      outputPlan.map(({ id, filename, polarity }) => [id, filename, polarity]),
+    ).toEqual([
+      ["feed", "feed.svg", "light"],
+      ["feed", "feed-dark.svg", "dark"],
+      ["latest", "latest.svg", "light"],
+      ["latest", "latest-dark.svg", "dark"],
+    ]);
+  });
+
+  it("preserves a selected feed's settings and uses the latest URL independently", () => {
+    const feed = {
+      filename: "articles",
+      url: "https://example.org/feed.xml",
+      limit: 3,
+      animate: true,
+    };
+    const latestUrl = "https://example.org/latest.xml";
+    const { configYml, outputFiles } = exportWorkflow({
+      ...DEFAULT_STATE,
+      plugin: "rss",
+      enabled: ["latest", "feed"],
+      options: { feed },
+      latest_url: latestUrl,
+    });
+
+    expect(parseConfig({ yaml: configYml }).plugins.rss?.widgets).toEqual({
+      feed,
+      latest: { filename: "latest", url: latestUrl, limit: 1, animate: false },
+    });
+    expect(outputFiles).toEqual(["articles.svg", "latest.svg"]);
+  });
+
   it("emits plugins.http.widgets.chips from pack defaults", () => {
     const { configYml, workflowYml } = exportWorkflow({
       ...DEFAULT_STATE,
@@ -577,7 +670,7 @@ describe("exportWorkflow four-pack rails", () => {
         chips: {
           preset: "shields",
           types: ["stars", "license"],
-          repo: "wyattowalsh/profile-bits",
+          repo: "wyatt9000/profile-bits",
         },
       },
     });
@@ -590,7 +683,7 @@ describe("exportWorkflow four-pack rails", () => {
     expect(config.plugins.http?.widgets?.chips).toMatchObject({
       preset: "shields",
       types: ["stars", "license"],
-      repo: "wyattowalsh/profile-bits",
+      repo: "wyatt9000/profile-bits",
     });
     expect(configYml).not.toContain("plugin_http_chips_preset");
     expect(configYml).not.toContain("Authorization");

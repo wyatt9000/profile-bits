@@ -13,9 +13,9 @@ import {
 export const GITHUB_GENERATE_HREF = `/generate/${GENERATE_PLUGIN_ID}`;
 
 export const metadata: Metadata = {
-  title: "Generate · github",
+  title: "GitHub cards and portfolio dashboards",
   description:
-    "Visual generator for the github pack (demo, stats, languages, repo). Download or share a 480×160 card.",
+    "Make cards for GitHub accounts, repositories, languages or contributions. Try a portfolio dashboard with two projects and two JSON metrics.",
 };
 
 /** Canonical `/generate/github` pack request. v0 github only. */

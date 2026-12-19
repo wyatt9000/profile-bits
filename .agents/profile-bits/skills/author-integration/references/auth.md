@@ -46,10 +46,7 @@ parallel `auth.ts` onto any live dest from the catalog (any dest with
 `wakatime_token`, `http_token_env`, `spotify_token`, `steam_token`); never
 invent `plugin_*_*_*`.
 
-Shared export **names**: `{{ID}}_AUTH`, `is{{Id}}TokenMissing`,
-`assert{{Id}}ActionToken`, `{{id}}AuthorizationHeader`,
-`{{id}}RequiresAuthorization`. Header functions return `{}` for none-kind —
-never `{ Authorization: "" }`.
+Shared exports: `{{ID}}_AUTH` and `create{{Id}}Auth`. The factory validates required context on construction; the callback returns headers or adds the query key to the fixed request URL at send time. No credentials are used as cache keys. `request-policy.ts` supplies `{{Id}}ClientError` with a structured `outcome` and optional HTTP status. Keep diagnostics fixed: do not attach raw request URLs, authorization values, upstream bodies or transport errors as causes.
 
 `{{auth}}` is catalog `none | optional | required` from live
 `INTEGRATION_AUTH`. `{{scheme}}` is the header/fail policy. They are **not**
@@ -76,45 +73,24 @@ Copy the named scheme file for a **new** dest only. Do not emit a parallel
 
 `auth: optional` MUST NOT send a GitHub request without `Authorization`. Unauthenticated 60 requests/hour per IP MUST NEVER be used.
 
-### none (`auth.none.ts.template`)
+## Reference boundaries
 
-`{{id}}RequiresAuthorization() === false`. `assert{{Id}}ActionToken` is a
-no-op. Header `{}`.
+The starter demonstrates auth for one fixed JSON resource. Its `.invalid` hosts and sample payload are not provider defaults. Use these shipped implementations as references; do not overwrite them, copy a crawl into a different provider, or expand the starter into a general transport.
 
-### wakatime-basic (`auth.wakatime-basic.ts.template`)
+| Scheme | Shipped reference under `packages/integrations/src/` | Specialize at this boundary |
+| --- | --- | --- |
+| `none` | `static/`, `rss/client.ts`, `leetcode/client.ts` | No Authorization, even if a token is present. Choose offline fixtures, XML GET, or GraphQL POST as appropriate rather than assuming JSON GET. |
+| `github-bearer` | `github/client.ts`, `github/graphql.ts` | `decideActionToken`; blank fails before I/O. Use GitHub's capability, cache, budget, and failure policy. |
+| `wakatime-basic` | `wakatime/client.ts`, `wakatime/api-domain.ts` | RFC Basic `base64(api_key:)`; blank fails before I/O. No Bearer or query key. WakaTime/Wakapi hostname support uses the existing validated transport. |
+| `http-optional` | `http/auth.ts`, `http/client.ts` | Unset means no auth. Caller must distinguish an unconfigured token from a configured-but-unset env (pass `""`). A blank configured value is structured `fail_widget` at send, not `fail_job`. Use the existing SSRF, redirect, body-limit and auth policy for any user-supplied URL. |
+| `query-key` | `query-key/auth.ts`, `steam/client.ts` | Apply the provider's key parameter only at send time; no Authorization. For parameterized operations follow `queryKeyRestCacheKey` so the key is absent from cache entries. |
+| `oauth-refresh` | `spotify/auth.ts`, `spotify/client.ts` | Validate required credentials before I/O. Use a separate fixed token endpoint and the provider's credential encoding; the sample uses Basic client auth and a form POST. Send only the returned access token to the fixed resource origin. Resolve client id/secret from named env at the run boundary, never YAML. For multiple operations, follow the shipped client's refresh sharing and scope handling rather than reusing the sample's one-operation lifecycle. |
 
-`{{id}}RequiresAuthorization() === true`. `is{{Id}}TokenMissing` → construct
-`fail_job`. Header is RFC Basic `base64(api_key:)`. Never Bearer. Never
-`?api_key=`. Never `decideActionToken`.
-
-### http-optional (`auth.http-optional.ts.template`)
-
-`{{id}}RequiresAuthorization() === false`. `assert{{Id}}ActionToken` is a
-no-op; construct never throws. Unset / `null` → header `{}`. `""` /
-whitespace → `{ kind: "missing" }` and send/fetchJson throws `fail_widget`
-before fetch. Else Bearer unless the value already has `Bearer` / `token` /
-`Basic`. Never `fail_job` for a missing optional token.
-
-### query-key (`auth.query-key.ts.template`)
-
-`{{id}}RequiresAuthorization() === true`. Missing token fails construct
-(`fail_job`) before any request. `{{id}}AuthorizationHeader` returns `{}`.
-Inject `?key=` at send time. Never Authorization Bearer. Never cache the
-secret. Never `decideActionToken`.
-
-### oauth-refresh (`auth.oauth-refresh.ts.template`)
-
-`{{id}}RequiresAuthorization() === true`. Missing refresh token or client
-id/secret with the pack on is `fail_job`. Exchange `grant_type=refresh_token`,
-then send `Authorization: Bearer` the access token. Client id/secret are
-named env, not yaml. Never `?key=` or `?api_key=`. Never `decideActionToken`.
-`oauth2` is not this scheme and **stops**. Do not invent
-`auth.oauth2.ts.template`.
+Do not use OAuth or query-key credentials with configurable endpoints or follow redirects with them. Extend provider-specific response validation, status handling, budgets and body limits before calling a scaffold complete. `oauth2` remains unknown and **stops**.
 
 ## Action token (github)
 
-github-bearer (`auth.github-bearer.ts.template`, **new-id only**):
-`{{id}}RequiresAuthorization() === true`. Always `Bearer ${token}`.
+github-bearer (`auth.github-bearer.ts.template`, **new-id only**) always sends `Bearer ${token}`; it cannot fall back to unsigned requests.
 
 - Empty / `""` / whitespace `github_token` is **missing** (`isMissingToken` → `decideActionToken` → `fail_job`).
 - Missing Action token fails the job **before any request**. Do not substitute `${{ github.token }}` when the input was explicitly empty.

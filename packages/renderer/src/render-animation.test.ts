@@ -12,7 +12,7 @@ import {
   renderAnimation,
 } from "./render-animation.js";
 
-const KEYFRAMES_CSS = `@keyframes pb-pulse {
+const KEYFRAMES_CSS = `@keyframes plum-pulse {
   from { opacity: 0.4; }
   to   { opacity: 1; }
 }`;
@@ -32,7 +32,7 @@ const SMOKE_NODE = container({
         width: 32,
         height: 32,
         backgroundColor: "#38bdf8",
-        animation: "pb-pulse 400ms ease-in-out infinite alternate",
+        animation: "plum-pulse 400ms ease-in-out infinite alternate",
       },
     }),
   ],
@@ -112,6 +112,24 @@ describe("animation format smoke", () => {
       const second = await renderAnimation(SMOKE_NODE, format, SMOKE_OPTIONS);
 
       assertMagic(format, first);
+      const bytes = Buffer.from(first);
+      // Each default 400 ms pulse at 5 fps must contain two encoded frames.
+      if (format === "gif") {
+        expect([bytes.readUInt16LE(6), bytes.readUInt16LE(8)]).toEqual([
+          480, 160,
+        ]);
+        expect(bytes.toString("latin1").split("\x21\xf9\x04")).toHaveLength(3);
+      } else if (format === "apng") {
+        expect(bytes.readUInt32BE(bytes.indexOf("acTL") + 4)).toBe(2);
+        expect(bytes.toString("latin1").split("fcTL")).toHaveLength(3);
+      } else {
+        expect(bytes.toString("ascii", 12, 16)).toBe("VP8X");
+        expect([
+          bytes.readUIntLE(24, 3) + 1,
+          bytes.readUIntLE(27, 3) + 1,
+        ]).toEqual([480, 160]);
+        expect(bytes.toString("latin1").split("ANMF")).toHaveLength(3);
+      }
       expect(Buffer.from(first)).toEqual(Buffer.from(second));
     },
   );

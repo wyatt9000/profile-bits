@@ -11,6 +11,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import React, { createElement, type ReactElement } from "react";
 import {
   Chip,
   Frame,
@@ -40,10 +41,6 @@ import { jsonTemplate } from "../packages/plugins/src/http/widgets/json/template
 import { feedTemplate } from "../packages/plugins/src/rss/widgets/feed/template.ts";
 import { toCodingViewModel } from "../packages/plugins/src/wakatime/widgets/coding/view-model.ts";
 import { CodingWidget } from "../packages/plugins/src/wakatime/widgets/coding/widget.tsx";
-import React, {
-  createElement,
-  type ReactElement,
-} from "../packages/renderer/node_modules/react/index.js";
 import {
   DARK_THEME,
   fromJsx,
@@ -63,7 +60,7 @@ import { assertPng, dataPng, rasterPng } from "./readme-assets/raster.ts";
 import type { Composition, ThemeName } from "./readme-assets/types.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-/** GitHub README stills. Not served by the Fumadocs app. */
+/** GitHub README stills. The docs gallery synchronizes its subset separately. */
 const OUT_DIR = join(ROOT, ".github/assets");
 /** Raster inputs (grain/mark) live with the generator, not the README stills. */
 const INPUT_DIR = join(ROOT, "scripts/readme-assets");
@@ -240,7 +237,7 @@ function manifestMarkdown(rows: readonly AssetRow[]): string {
     ].join("\n");
   return `# README asset manifest
 
-Takumi-rasterized stills for the GitHub README showcase. Dark is default. Light is the \`light-*\` pair. No live GitHub, WakaTime, feeds, or shield fetches.
+Takumi stills for the README use the dark member by default and \`*-light.png\` for the light member. All data comes from fixtures. Regenerate the four paired gallery cards and sync the docs images with \`./packages/cli/node_modules/.bin/tsx --tsconfig apps/docs/tsconfig.json apps/docs/scripts/render-showcase.ts\`. Append \`--check\` to verify the files.
 
 ## Dark (default)
 
@@ -258,7 +255,7 @@ async function main(): Promise<void> {
 
   const fixtures = getStaticFixtures();
   const codingPayload = loadCodingPayload();
-  const feedItems = parseRssXml(loadFixture("rss2.xml"));
+  const { items: feedItems } = parseRssXml(loadFixture("rss2.xml"));
   const jsonPayload = {
     login: fixtures.user.login,
     followers: fixtures.stats.followers,
@@ -456,8 +453,8 @@ async function main(): Promise<void> {
       ),
     );
 
-    const markSrc = optionalDataPng(
-      theme === "light" ? "mark-light.png" : "mark.png",
+    const markSrc = dataPng(
+      readFileSync(join(ROOT, "apps/docs/public/brand/profile-bits-256.png")),
     );
     const grainSrc =
       theme === "dark" ? optionalDataPng("grain.png") : undefined;
@@ -482,7 +479,7 @@ async function main(): Promise<void> {
           plugin: "readme",
           widget: "hero",
           fixture: "bits + scaled stats/languages/chips stills",
-          alt: "profile-bits README hero: JSX to PNG GitHub profile widgets",
+          alt: "Profile Bits sample cards for GitHub and JSON data",
         },
       ),
     );

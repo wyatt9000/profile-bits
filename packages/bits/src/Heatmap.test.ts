@@ -2,10 +2,15 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DARK_THEME, fromJsx, LIGHT_THEME } from "@profile-bits/renderer";
-import { parseHex } from "@profile-bits/themes";
+import { contrastRatio, parseHex } from "@profile-bits/themes";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
-import { DAYS_PER_WEEK, Heatmap, type HeatmapWeek } from "./Heatmap.js";
+import {
+  DAYS_PER_WEEK,
+  Heatmap,
+  type HeatmapProps,
+  type HeatmapWeek,
+} from "./Heatmap.js";
 import { Theme } from "./Theme.js";
 
 type TakumiNode = {
@@ -86,7 +91,7 @@ function isCell(node: TakumiNode, size: number): boolean {
 async function renderHeatmap(
   weeks: readonly HeatmapWeek[],
   theme: "dark" | "light" = "dark",
-  extra?: { cellSize?: number; gap?: number; maxCount?: number },
+  extra?: Omit<HeatmapProps, "weeks">,
 ): Promise<TakumiNode> {
   return (await fromJsx(
     createElement(
@@ -253,6 +258,38 @@ describe("Heatmap", () => {
     expect(cells[0]?.style?.backgroundColor).not.toBe(DARK_THEME.border);
     expect(cells[1]?.style?.backgroundColor).not.toBe(DARK_THEME.accent);
   });
+
+  it.each(["dark", "light"] as const)(
+    "marks only positive days with centered, contrasting dots in the %s theme",
+    async (theme) => {
+      const node = await renderHeatmap(
+        [{ days: [0, 1, 4, -1, Number.NaN].map((count) => ({ count })) }],
+        theme,
+        { cellSize: 6, activeLegend: "Dot = activity" },
+      );
+      expect(collectTexts(node)).toEqual(["Dot = activity"]);
+      const cells = collect(node, (candidate) => isCell(candidate, 6));
+      expect(cells).toHaveLength(DAYS_PER_WEEK);
+      const dotCells = cells.filter((cell) =>
+        cell.children?.some((child) => isCell(child, 3)),
+      );
+      expect(dotCells).toEqual(cells.slice(1, 3));
+      for (const cell of dotCells) {
+        expect(cell.style).toMatchObject({
+          alignItems: "center",
+          justifyContent: "center",
+        });
+        const dot = cell.children?.find((child) => isCell(child, 3));
+        expect(dot?.style?.borderRadius).toBe(1.5);
+        expect(
+          contrastRatio(
+            String(dot?.style?.backgroundColor),
+            String(cell.style?.backgroundColor),
+          ),
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    },
+  );
 
   it("pads a partial week to seven day slots so columns align", async () => {
     const node = await renderHeatmap([

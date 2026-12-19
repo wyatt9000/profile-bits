@@ -1,21 +1,18 @@
 "use client";
 
 import {
-  type Dispatch,
-  type SetStateAction,
   useCallback,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
 } from "react";
-import { parse, pickOptions, serialize } from "./permalink";
+import { parse, serialize } from "./permalink";
 import {
+  containsGithubCredential,
+  type DashboardMetric,
   isPreviewTheme,
-  isTokenQueryKey,
   type PreviewFile,
-  type PreviewOptions,
-  type PreviewOutputFormat,
   type PreviewProvenance,
   type PreviewRequest,
   type PreviewResponse,
@@ -24,8 +21,6 @@ import {
 export const PREVIEW_DEBOUNCE_MS = 200;
 export const PREVIEW_ENDPOINT = "/api/preview";
 export const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
-export const STILL_FALLBACK_FORMAT: PreviewOutputFormat = "png";
-export const MOTION_PREVIEW_FORMATS = ["gif", "apng"] as const;
 
 export const PREVIEW_FETCH_HEADERS = {
   Accept: "application/json",
@@ -39,7 +34,6 @@ export type PreviewFetch = (
 
 export type PreviewControllerHost = {
   fetch: PreviewFetch;
-  reducedMotion: () => boolean;
 };
 
 export type PreviewControllerListener = {
@@ -49,15 +43,14 @@ export type PreviewControllerListener = {
 };
 
 export type PreviewController = {
-  observe: (request: PreviewRequest) => void;
+  observe: (request: PreviewRequest, sample?: boolean) => void;
   generate: (request: PreviewRequest) => Promise<void>;
   dispose: () => void;
 };
 
 export type UsePreviewResult = {
-  request: PreviewRequest;
-  setRequest: Dispatch<SetStateAction<PreviewRequest>>;
   files: PreviewFile[];
+  missing: readonly string[];
   provenance: PreviewProvenance | undefined;
   generatedAt: string | undefined;
   loading: boolean;
@@ -117,96 +110,13 @@ function getReducedMotionServerSnapshot(): boolean {
   return false;
 }
 
-export function isMotionPreviewFormat(format: PreviewOutputFormat): boolean {
-  return (MOTION_PREVIEW_FORMATS as readonly string[]).includes(format);
-}
-
-/** Force still bytes when prefers-reduced-motion. Never POST gif/apng. */
-export function resolveClientPreviewFormat(
-  format: PreviewOutputFormat,
-  reducedMotion: boolean,
-): PreviewOutputFormat {
-  if (reducedMotion && isMotionPreviewFormat(format)) {
-    return STILL_FALLBACK_FORMAT;
-  }
-  return format;
-}
-
-function withStillOptions(
-  options: PreviewOptions,
-  format: PreviewOutputFormat,
-): PreviewOptions {
-  const next: PreviewOptions = { ...options, format, animated: false };
-  if (options.demo !== undefined) {
-    next.demo = { ...options.demo, animate: false };
-  }
-  if (options.stats !== undefined) {
-    next.stats = { ...options.stats, animate: false };
-  }
-  if (options.languages !== undefined) {
-    next.languages = { ...options.languages, animate: false };
-  }
-  if (options.repo !== undefined) {
-    next.repo = { ...options.repo, animate: false };
-  }
-  if (options.coding !== undefined) {
-    next.coding = { ...options.coding, animate: false };
-  }
-  if (options.feed !== undefined) {
-    next.feed = { ...options.feed, animate: false };
-  }
-  if (options.json !== undefined) {
-    next.json = { ...options.json, animate: false };
-  }
-  if (options.chips !== undefined) {
-    next.chips = { ...options.chips, animate: false };
-  }
-  return next;
-}
-
-function stripTokenFields(request: PreviewRequest): PreviewRequest {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(request)) {
-    if (isTokenQueryKey(key) || key === "zip") {
-      continue;
-    }
-    out[key] = value;
-  }
-  if ("options" in out) {
-    out.options = pickOptions(out.options);
-  }
-  return out as PreviewRequest;
-}
-
-/**
- * Rebuild a PreviewRequest from permalink fields only.
- * Extra enumerable keys (tokens, zip) never enter the POST body.
- * Undefined until `theme` is a named catalog id or complete custom.
- */
+/** Reconstruct the allowed request shape; display preferences never change it. */
 export function toPreviewBody(
   request: PreviewRequest,
-  reducedMotion = false,
 ): PreviewRequest | undefined {
-  if (!isPreviewTheme(request.theme)) {
-    return undefined;
-  }
-  const body = stripTokenFields(parse(serialize(request)));
-  if (!isPreviewTheme(body.theme)) {
-    return undefined;
-  }
-  if (!reducedMotion) {
-    return body;
-  }
-  const format = resolveClientPreviewFormat(body.format, true);
-  const options = withStillOptions(body.options, format);
-  if (format === "webp" && options.demo === undefined) {
-    options.demo = { animate: false };
-  }
-  return stripTokenFields({
-    ...body,
-    format,
-    options,
-  });
+  if (!isPreviewTheme(request.theme)) return undefined;
+  const body = parse(serialize(request));
+  return isPreviewTheme(body.theme) ? body : undefined;
 }
 
 /** Permalink query for the picker state. Never includes tokens. Not still-coerced. */
@@ -218,21 +128,44 @@ export async function postPreview(
   request: PreviewRequest,
   init: {
     fetch?: PreviewFetch;
-    reducedMotion?: boolean;
     signal?: AbortSignal;
+    dashboardMetrics?: readonly DashboardMetric[];
   } = {},
 ): Promise<PreviewResponse | undefined> {
   const fetchFn = init.fetch ?? globalThis.fetch.bind(globalThis);
-  const reducedMotion = init.reducedMotion ?? prefersReducedMotion();
-  const body = toPreviewBody(request, reducedMotion);
+  const body = toPreviewBody(request);
   if (body === undefined) {
     return undefined;
   }
+  const metrics = init.dashboardMetrics;
+  if (
+    metrics &&
+    (body.scope !== "widget" ||
+      body.plugin !== "http" ||
+      body.widget !== "json" ||
+      !body.options.json?.url ||
+      metrics.some(
+        ({ path, label }) =>
+          containsGithubCredential(path) || containsGithubCredential(label),
+      ))
+  )
+    return undefined;
   const response = await fetchFn(PREVIEW_ENDPOINT, {
     method: "POST",
     headers: { ...PREVIEW_FETCH_HEADERS },
     credentials: "same-origin",
-    body: JSON.stringify(body),
+    body: JSON.stringify(
+      metrics
+        ? {
+            ...body,
+            dashboardMetrics: metrics.map(({ label, path, theme }) => ({
+              label,
+              path,
+              theme,
+            })),
+          }
+        : body,
+    ),
     signal: init.signal,
   });
   if (!response.ok) {
@@ -280,8 +213,7 @@ export function createPreviewController(
   async function generate(request: PreviewRequest): Promise<void> {
     cancelTimer();
     cancelInFlight();
-    const reducedMotion = host.reducedMotion();
-    const body = toPreviewBody(request, reducedMotion);
+    const body = toPreviewBody(request);
     if (body === undefined) {
       listener.onLoading?.(false);
       return;
@@ -294,7 +226,6 @@ export function createPreviewController(
     try {
       const result = await postPreview(request, {
         fetch: host.fetch,
-        reducedMotion,
         signal: controller.signal,
       });
       if (
@@ -324,13 +255,16 @@ export function createPreviewController(
     }
   }
 
-  function observe(request: PreviewRequest): void {
+  function observe(request: PreviewRequest, sample = false): void {
     cancelTimer();
     if (abort !== undefined) {
       cancelInFlight();
       listener.onLoading?.(false);
     }
-    if (!isAutoPreviewScope(request)) {
+    if (
+      !isAutoPreviewScope(request) &&
+      !(sample && request.plugin === "github")
+    ) {
       return;
     }
     if (!isPreviewTheme(request.theme)) {
@@ -355,53 +289,64 @@ function isAbortError(cause: unknown): boolean {
   );
 }
 
+export type PreviewSessionState = {
+  result?: { request: string; response: PreviewResponse };
+  failure?: { request: string; error: Error };
+  loading: boolean;
+};
+
+export function createPreviewSession(
+  host: PreviewControllerHost,
+  update: (
+    updater: (state: PreviewSessionState) => PreviewSessionState,
+  ) => void,
+): PreviewController {
+  return createPreviewController(host, {
+    onLoading: (loading) => {
+      update((state) => ({
+        ...state,
+        loading,
+        failure: loading ? undefined : state.failure,
+      }));
+    },
+    onResult: (response, body) => {
+      const request = JSON.stringify(body);
+      update((state) => ({ ...state, result: { request, response } }));
+    },
+    onError: (error, body) => {
+      const request = JSON.stringify(body);
+      update((state) => ({
+        ...state,
+        failure: { request, error },
+        result: state.result?.request === request ? undefined : state.result,
+      }));
+    },
+  });
+}
+
 /**
  * Client preview hook. POSTs `/api/preview` with a PreviewRequest body.
  * Visitor tokens stay in sessionStorage — this hook never reads or sends them.
  */
 export function usePreview(
-  initial: PreviewRequest,
+  request: PreviewRequest,
   active = true,
+  sample = false,
 ): UsePreviewResult {
-  const [request, setRequest] = useState(initial);
-  const [files, setFiles] = useState<PreviewFile[]>([]);
-  const [provenance, setProvenance] = useState<PreviewProvenance | undefined>();
-  const [generatedAt, setGeneratedAt] = useState<string | undefined>();
-  const [resultRequest, setResultRequest] = useState<string | undefined>();
-  const [loading, setLoading] = useState(false);
-  const [failure, setFailure] = useState<{ error: Error; request: string }>();
+  const [{ result, failure, loading }, setState] =
+    useState<PreviewSessionState>({ loading: false });
   const reducedMotion = useSyncExternalStore(
     subscribeReducedMotion,
     getReducedMotionSnapshot,
     getReducedMotionServerSnapshot,
   );
 
-  const requestRef = useRef(request);
-  requestRef.current = request;
-  const reducedMotionRef = useRef(reducedMotion);
-  reducedMotionRef.current = reducedMotion;
   const sessionRef = useRef<PreviewController | undefined>(undefined);
 
   useEffect(() => {
-    const session = createPreviewController(
-      {
-        fetch: globalThis.fetch.bind(globalThis),
-        reducedMotion: () => reducedMotionRef.current,
-      },
-      {
-        onLoading: (loading) => {
-          if (loading) setFailure(undefined);
-          setLoading(loading);
-        },
-        onResult: (result, body) => {
-          setResultRequest(JSON.stringify(body));
-          setFiles(result.files);
-          setProvenance(result.provenance);
-          setGeneratedAt(result.generatedAt);
-        },
-        onError: (error, body) =>
-          setFailure({ error, request: JSON.stringify(body) }),
-      },
+    const session = createPreviewSession(
+      { fetch: globalThis.fetch.bind(globalThis) },
+      setState,
     );
     sessionRef.current = session;
     return () => {
@@ -410,27 +355,33 @@ export function usePreview(
     };
   }, []);
 
+  const requestKey = active
+    ? JSON.stringify(toPreviewBody(request))
+    : undefined;
   useEffect(() => {
-    if (!active) return;
-    sessionRef.current?.observe(
-      toPreviewBody(request, reducedMotion) ?? request,
-    );
-  }, [active, request, reducedMotion]);
+    const session = sessionRef.current;
+    if (requestKey === undefined) {
+      session?.dispose();
+      setState((state) =>
+        state.loading ? { ...state, loading: false } : state,
+      );
+      return;
+    }
+    session?.observe(JSON.parse(requestKey) as PreviewRequest, sample);
+  }, [requestKey, sample]);
 
   const generate = useCallback(() => {
-    void sessionRef.current?.generate(requestRef.current);
-  }, []);
+    if (active) void sessionRef.current?.generate(request);
+  }, [active, request]);
 
-  const requestKey = JSON.stringify(toPreviewBody(request, reducedMotion));
-  const matchesRequest =
-    resultRequest !== undefined && resultRequest === requestKey;
+  const response =
+    result?.request === requestKey ? result?.response : undefined;
   return {
-    request,
-    setRequest,
-    files: matchesRequest ? files : [],
-    provenance: matchesRequest ? provenance : undefined,
-    generatedAt: matchesRequest ? generatedAt : undefined,
-    loading,
+    files: response?.files ?? [],
+    missing: response?.missing ?? [],
+    provenance: response?.provenance,
+    generatedAt: response?.generatedAt,
+    loading: requestKey !== undefined && loading,
     error: failure?.request === requestKey ? failure?.error : undefined,
     generate,
     reducedMotion,

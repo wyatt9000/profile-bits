@@ -21,6 +21,7 @@ import type {
   WidgetRenderResult,
 } from "./engine.ts";
 import { mapRenderError } from "./map-render-error.ts";
+import { RenderSnapshots } from "./render-snapshots.ts";
 import { logWorkflowWarning } from "./workflow-log.ts";
 
 const MAPPED_WAKATIME_OUTCOMES = [
@@ -51,7 +52,16 @@ export class UnhandledWakatimeWidgetError extends Error {
 export function createWakatimeRenderWidget(input: {
   client: WakatimeClient;
 }): RenderWidget {
-  const { client } = input;
+  const snapshots = new RenderSnapshots<
+    Awaited<ReturnType<WakatimeClient["fetchStats"]>>
+  >();
+  // The provider returns a complete range. Include and limit select it locally.
+  const client: WakatimeClient = {
+    fetchStats: (demand) =>
+      snapshots.get(demand.range, demand.signal, (signal) =>
+        input.client.fetchStats(signal ? { ...demand, signal } : demand),
+      ),
+  };
   return async (request) => renderWakatimeWidget(client, request);
 }
 
@@ -96,6 +106,7 @@ async function renderWakatimeWidget(
     });
     return await renderWakatimeCard(request, options, node);
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     if (
       error instanceof WakatimeClientError &&
       isMappedWakatimeOutcome(error.outcome)
@@ -141,6 +152,7 @@ async function renderSlice(
     });
     return await renderWakatimeCard(request, options, node);
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     if (
       error instanceof WakatimeClientError &&
       isMappedWakatimeOutcome(error.outcome)
@@ -172,7 +184,7 @@ async function renderWakatimeCard(
   const { contents, extension } = await renderCard(
     node,
     request.config.format,
-    { animated },
+    { animated, signal: request.signal },
   );
   return {
     id: request.id,

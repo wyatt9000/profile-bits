@@ -1,4 +1,6 @@
-import { parseHex } from "@profile-bits/themes";
+import { parseHex, readableInk } from "@profile-bits/themes";
+import { Stack } from "./Stack.js";
+import { Text } from "./Text.js";
 import { useBitTheme } from "./Theme.js";
 
 export const DAYS_PER_WEEK = 7;
@@ -18,6 +20,7 @@ export type HeatmapProps = {
   readonly cellSize?: number;
   readonly gap?: number;
   readonly maxCount?: number;
+  readonly activeLegend?: string;
 };
 
 const HEATMAP_LEVELS = 4;
@@ -105,16 +108,20 @@ export function Heatmap({
   cellSize = 10,
   gap = 2,
   maxCount,
+  activeLegend,
 }: HeatmapProps) {
   const theme = useBitTheme();
+  const markActive = Boolean(activeLegend?.trim());
   const size = Math.max(1, cellSize);
+  const markSize = Math.max(1, size / 2);
   const peak =
     typeof maxCount === "number" && Number.isFinite(maxCount) && maxCount > 0
       ? maxCount
       : weeksMax(weeks);
 
-  return (
+  const grid = (
     <div
+      aria-hidden="true"
       tw="flex flex-row"
       style={{ display: "flex", flexDirection: "row", gap }}
     >
@@ -126,6 +133,7 @@ export function Heatmap({
         >
           {cellsForWeek(week.days).map((day, weekday) => {
             const fill = cellFill(day.count, peak, theme.border, theme.accent);
+            const active = finiteCount(day.count) > 0;
             return (
               <div
                 key={day.date ?? `${String(weekIndex)}-${String(weekday)}`}
@@ -144,12 +152,31 @@ export function Heatmap({
                   fontWeight: 700,
                 }}
               >
-                {CELL_MARK}
+                {!markActive && CELL_MARK}
+                {markActive && active && (
+                  <div
+                    style={{
+                      width: markSize,
+                      height: markSize,
+                      borderRadius: markSize / 2,
+                      backgroundColor: readableInk(fill),
+                    }}
+                  />
+                )}
               </div>
             );
           })}
         </div>
       ))}
     </div>
+  );
+
+  return markActive ? (
+    <Stack gap={8}>
+      {grid}
+      <Text size={11}>{activeLegend}</Text>
+    </Stack>
+  ) : (
+    grid
   );
 }

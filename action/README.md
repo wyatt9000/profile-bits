@@ -1,16 +1,12 @@
 # Profile Bits widgets
 
-GitHub Action that renders profile widgets and **commits widget files**. Config SSOT is committed yaml at `.github/profile-bits.yml`. The Action does **not** patch consumer `README.md`.
+Turn data into images you can reuse. The Action renders cards and dashboards from `.github/profile-bits.yml`. By default it **commits widget files** and does **not** patch consumer `README.md`.
 
-Pin the orphan release tag:
-
-```yaml
-- uses: wyattowalsh/profile-bits@v1
-```
-
-`v1` / `@v1` is the orphan `release/v1` tree only. Never tag `v1` at `main`. Never pin `main` — `dist/` is gitignored on `main`. Runtime is Node 24 (`runs.using: node24`).
+> **Check the release before enabling this workflow.** `wyatt9000/profile-bits@v1` is the planned target. Verify the owner and packaged `v1` release first. For local rendering from a source checkout, use `pnpm render` with Node 24 and the pinned pnpm version.
 
 ## Usage
+
+Save the following example as `.github/workflows/profile-bits.yml` once the release and write permissions are verified. Run it manually before relying on the daily schedule.
 
 ```yaml
 name: Profile Bits
@@ -24,107 +20,120 @@ jobs:
   profile-bits:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: wyattowalsh/profile-bits@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          persist-credentials: false
+      # Before enabling the workflow, verify that wyatt9000/profile-bits@v1 is published and points to the packaged Action.
+      - uses: wyatt9000/profile-bits@v1
+        with:
+          user: ${{ github.repository_owner }}
           github_token: ${{ github.token }}
           committer_token: ${{ github.token }}
           config: .github/profile-bits.yml
           output_action: commit
 ```
 
-For `output_action: pull-request`, also set `permissions: pull-requests: write`.
+The `v1` tag belongs on the orphan `release/v1` tree with the packaged `dist/` files. Never tag `v1` at `main`. The runtime uses Node 24.
 
 ## Thin inputs
 
-Widget options live in yaml. Root `action.yml` is **thin**. There are **no** flattened `plugin_<plugin>_<widget>_<option>` Action inputs and no `plugin_wakatime` / `plugin_rss` / `plugin_http` bools.
+Choose widgets and set their options in the config file. The workflow inputs in `action.yml` control the run, access and delivery.
 
 | Input | Notes |
 | --- | --- |
-| `user` | GitHub login. Default repository owner. |
-| `github_token` | API token. Omitted uses `${{ github.token }}`. Empty / `""` / whitespace **fails the job**. Never unauthenticated GitHub. |
+| `user` | Standalone GitHub login. Defaults to the repository owner. Dashboard accounts belong on their sources. |
+| `github_token` | API token. Defaults to `${{ github.token }}`. An empty or whitespace value fails the job. |
 | `committer_token` | Token for commit, pull-request, and gist. |
-| `config` | Yaml path. Default `.github/profile-bits.yml`. |
-| `plugin_github` | Optional. Yaml **beats** `plugin_github` when the config file exists. Without a config file, `true` enables github pack defaults (`stats`, `languages`; `demo` and `repo` stay opt-in). |
-| `wakatime_token` | Optional. No default. Required only when yaml enables `plugins.wakatime`. Empty / whitespace with the pack on **fails the job**. |
-| `http_token_env` | Optional. Env **name** (not a token value). No default. Unset sends no `Authorization`. |
-| `spotify_token` | Spotify OAuth refresh token for enabled Spotify widgets. |
+| `config` | YAML path. Default `.github/profile-bits.yml`. |
+| `plugin_github` | Without a config file, `true` enables the GitHub defaults. An existing config takes precedence. |
+| `wakatime_token` | Required for WakaTime widgets. Use one WakaTime API domain per token. |
+| `http_token_env` | Optional environment variable name for the JSON bearer token. Limit authenticated dashboard sources to one approved origin. |
+| `spotify_token` | Spotify OAuth refresh token for enabled Spotify widgets. Also provide `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET` in the worker environment. |
 | `steam_token` | Steam API key for enabled Steam widgets. |
-| `format` | Optional override (`svg`, `png`, `jpeg`, `webp`, `ico`, `gif`, `apng`). |
+| `format` | Dashboards accept `svg` or `png`. Standalone cards also support `jpeg`, `webp`, `ico`, `gif` and `apng`. |
 | `theme` | Optional named theme id override. `theme: custom` as an Action input fails. |
 | `output_pair` | Optional override. `true` writes unsuffixed `filename` (light) and `filename-dark` (dark). `false` writes the **selected** flavor only. |
-| `animated` | Optional override for animated output. |
+| `animated` | Request animation for a compatible standalone widget and format. |
 | `output_action` | `none` \| `commit` \| `pull-request` \| `gist`. Default `commit`. |
 | `committer_branch` | Optional branch for widget-file commits. Default current branch. |
-| `committer_gist` | Optional gist id when `output_action` is `gist`. |
+| `committer_gist` | ID of the existing Gist to update. Required for `output_action: gist` unless `dry_run: true`. |
 | `output_condition` | `always` \| `data-changed`. |
 | `timezone` | Optional IANA timezone override (for example `UTC`). |
-| `dry_run` | Render without commit, pull-request, or gist. |
-| `allow_skipped` | When `true`, the job may succeed if every github widget is skipped. Default `false`. |
+| `dry_run` | Write local files under `output_dir` and skip all publication. |
+| `allow_skipped` | Allows a standalone run to finish when all GitHub widgets are skipped. Defaults to `false`. Dashboards require every card. |
 
-`github_token` is still required on http-only / wakatime-only yaml. Never paste token literals into yaml, README, or workflow `with:`.
+All runs need `github_token`, including HTTP-only runs. Use secret expressions in the workflow. For contributions or private GitHub activity, supply `${{ secrets.PROFILE_BITS_GITHUB_TOKEN }}` as `github_token` with read access for the selected account. Keep `committer_token` separate. Use one account for all private and contribution cards and check what the images reveal.
 
-## Config SSOT
+## Configuration
 
-Commit `.github/profile-bits.yml`. Unknown keys fail parse.
+This `.github/profile-bits.yml` selects the default GitHub widgets, `stats` and `languages`. Add a `widgets` map to choose a specific set. Unknown keys fail validation.
 
 ```yaml
 version: 1
-format: svg
-theme: dark
-output_pair: false
-animated: false
-timezone: UTC
-output_dir: profile-bits
 plugins:
-  github:
-    widgets:
-      stats:
-        filename: stats
-        include: [followers, repos, stars]
-        hide_rank: true
-        avatar: true
-        animate: false
-        include_private: false
-        include_forks: false
-        include_archived: false
-      languages:
-        filename: languages
-        limit: 8
-        min_pct: 1
-        exclude: []
-        animate: false
-        include_private: false
-        include_forks: false
-        include_archived: false
+  github: {}
 ```
-
-Github with no widget list defaults to `stats` + `languages`. `demo` and `repo` are opt-in. `repo` requires yaml `repo: owner/name` (for example `wyattowalsh/profile-bits`).
 
 ## First-party packs
 
-The source repository documents the registered packs, widgets, and credentials. [Plugin map](https://github.com/wyattowalsh/profile-bits/blob/main/README.md#plugin-map)
+The [source repository plugin map](https://github.com/wyatt9000/profile-bits/blob/main/README.md#plugin-map) lists pack IDs. Check them against the version you run.
 
-Enable extra packs in YAML. Empty `plugins.wakatime: {}` enables `coding` and requires `wakatime_token`. RSS widget entries require an HTTPS feed URL. `plugins.http: {}` enables zero widgets. HTTP `json` requires an HTTPS `url`, and `chips` requires `preset` and `types`.
+- GitHub `repo` requires an explicit `owner/name`. For `top-repos`, set `source: pinned` to use GitHub pins. The default ranks by stars.
+- Empty `plugins.wakatime: {}` enables `coding` and requires `wakatime_token`.
+- RSS requires an HTTPS feed URL. In standalone mode, selecting `latest` also needs `feed`.
+- Empty `plugins.http: {}` enables zero widgets. JSON requires an HTTPS URL. Chips require `preset` and `types` plus the corresponding repository or package.
+
+## Dashboard configuration
+
+Use `dashboard` in place of `plugins` to repeat a widget, choose a source for each card and export the full layout. This example places two repository cards side by side.
+
+```yaml
+version: 1
+format: png
+output_pair: true
+output_dir: project-images
+dashboard:
+  columns: 4
+  filename: projects
+  sources:
+    - { id: first, plugin: github, repo: octocat/Hello-World }
+    - { id: second, plugin: github, repo: octocat/Spoon-Knife }
+  cards:
+    - { id: hello, widget: repo, source: first, filename: hello, x: 0, y: 0, w: 2, h: 1 }
+    - { id: spoon, widget: repo, source: second, filename: spoon, x: 2, y: 0, w: 2, h: 1 }
+```
+
+This produces a light and dark pair for each card and the combined image. Use a dedicated output directory. Stale files can block a dashboard update. If one card cannot render, the job stops before writing the new set.
 
 ## README embeds
 
-After the Action commits files, paste relatives that match `output_dir` + widget `filename` + format (default `profile-bits/` + `svg`):
+Once the files reach the branch your README uses, add the corresponding snippet. With `output_pair: false`, the default, each standalone image uses the selected theme.
 
-```md
-![](./profile-bits/stats.svg)
-![](./profile-bits/languages.svg)
+```markdown
+![GitHub account stats](./profile-bits/stats.svg)
+![Most-used GitHub languages](./profile-bits/languages.svg)
 ```
 
-With `output_pair: false` (default), `stats.svg` is the **selected flavor**. With `output_pair: true`, the unsuffixed file is **light** and `filename-dark` is dark.
+For the paired dashboard, the base filename is light and `-dark` is dark.
+
+```html
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./project-images/projects-dark.png">
+  <img src="./project-images/projects.png" alt="Repository metrics for Hello-World and Spoon-Knife">
+</picture>
+```
 
 ## Delivery
 
-- `none`: render only (no commit, pull request, or gist).
-- `commit`: commit widget files under `output_dir` only.
-- `pull-request`: open a pull request with widget files (`contents: write` and `pull-requests: write`).
-- `gist`: SVG only, and the token must be able to create gists (`canGist`). Installation `GITHUB_TOKEN` cannot write gists.
+| Mode | Where the files go | Workflow permissions |
+| --- | --- | --- |
+| `none` | Write only to `output_dir` in the workspace. The files disappear when a hosted runner is discarded. | `contents: read` |
+| `commit` | Commit the generated files under `output_dir` and push the selected branch. | `contents: write` |
+| `pull-request` | Publish the generated files to a branch and open or reuse a pull request. | `contents: write` and `pull-requests: write` |
+| `gist` | Write standalone SVG files locally and update only changed filenames in an existing Gist. Each filename must be unique even across subdirectories. | `contents: read` plus a separate `committer_token` with Gist write access |
+
+Dashboards support local output and Git delivery. For a standalone Gist, set `committer_gist` to the ID from the target URL. An absent, blank or malformed ID stops a live update before writing files. The Action never creates a Gist or changes its visibility. The installation `GITHUB_TOKEN` cannot update Gists. Check the selected Gist before retrying an unconfirmed update.
 
 Git delivery protects conflicting staged and working edits, including executable-mode changes at tracked output paths. Keep those edits or select a different `filename` or `output_dir` before rerunning. A retry can reuse a verified widget-only commit after a failed push. Delivery stops if the remote branch changes before the push. An interrupted Gist delivery can leave the complete local files before the remote update begins.
 
-Gist is not a CDN. `dry_run: true` leaves the repo and gist unchanged.
+`dry_run: true` writes the same local output paths in every mode and can replace existing files there. The workflow needs only `contents: read` for checkout and any credentials required to read the data. No commit, pull request or Gist update occurs. A Gist dry run still requires SVG, but you can omit the ID and write token.

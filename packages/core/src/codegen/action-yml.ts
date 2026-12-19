@@ -9,7 +9,7 @@ import { isFlattenedActionInputName } from "./flatten.ts";
 export const ACTION_YML_FILENAME = "action.yml";
 export const ACTION_YML_NAME = "Profile Bits widgets";
 export const ACTION_YML_DESCRIPTION =
-  "Generate GitHub profile widgets from committed yaml.";
+  "Render reusable data images and dashboards from YAML.";
 export const ACTION_YML_BRANDING_ICON = "layout";
 export const ACTION_YML_BRANDING_COLOR = "blue";
 export const ACTION_YML_RUNS_USING = "node24";
@@ -105,7 +105,8 @@ export const THIN_ACTION_INPUTS: readonly ActionInputSpec[] = [
   },
   {
     name: "committer_gist",
-    description: "Gist id to update when output_action is gist.",
+    description:
+      "Existing Gist ID. Required for gist updates except in dry runs.",
   },
   {
     name: "output_condition",
@@ -118,7 +119,7 @@ export const THIN_ACTION_INPUTS: readonly ActionInputSpec[] = [
   {
     name: "dry_run",
     description:
-      "Render widgets without committing, opening a pull request, or updating a gist.",
+      "Write widget files locally without committing, opening a pull request, or updating a Gist.",
   },
   {
     name: "allow_skipped",

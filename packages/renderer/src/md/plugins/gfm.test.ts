@@ -16,7 +16,7 @@ describe("remarkGfmPlugin", () => {
 
   it("does not throw on a local unified processor after remark-parse", () => {
     const [plugin, options] = remarkGfmPlugin.use as [
-      Plugin,
+      Plugin<[{ singleTilde: boolean }]>,
       { singleTilde: boolean },
     ];
     expect(() => {

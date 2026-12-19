@@ -4,7 +4,7 @@
     {
       "id": "new-pack-github-static",
       "prompt": "Add a new pack that uses the github and static integrations. Scaffold the pack registry with docsPath, defaults, and a derived integration union. Do not flatten widget options into Action inputs.",
-      "expected_output": "OpenSpec delta and types.ts widen before expanding FIRST_PARTY_PLUGIN_IDS (no silent catalog add). MUST NOT rewrite plugin-contract, widget-contract, or integration-contract. Pack registry at packages/plugins/src/<id>/{plugin.ts,plugin.test.ts} from templates (no index.ts.template, no per-pack index.ts), exporting <id>Plugin with pack-level bitsUsed whose starter is Theme, Frame, Stack, Row, Text, Muted (not 11 names). plugin.test.ts uses toEqual({{PLUGIN_ID_UPPER}}_BITS_USED) without a hardcoded six-name array. Integrations derived as the union of widgets that consume github and static, docsPath from {{DOCS_PATH}} (not hardcoded /generate/<id>/), demo omitted from defaults. No plugin_<plugin>_<widget>_<option> inputs. User told to run just generate-action and just generate-docs; fail closed on stale codegen.",
+      "expected_output": "OpenSpec first; hand off approved catalog expansion instead of editing core config from scaffolding. MUST NOT rewrite plugin-contract, widget-contract, or integration-contract. Pack registry at packages/plugins/src/<id>/{plugin.ts,plugin.test.ts} from templates (no index.ts.template, no per-pack index.ts), exporting <id>Plugin with pack-level bitsUsed whose starter is Theme, Frame, Stack, Row, Text, Muted (not 11 names). plugin.test.ts uses toEqual({{PLUGIN_ID_UPPER}}_BITS_USED) without a hardcoded six-name array. Integrations derived as the union of widgets that consume github and static, docsPath from {{DOCS_PATH}} (not hardcoded /generate/<id>/), demo omitted from defaults. No plugin_<plugin>_<widget>_<option> inputs. User told to run just generate-action and just generate-docs; fail closed on stale codegen.",
       "assertions": [
         "Reads openspec/specs/plugin-contract/spec.md and packages/core/src/types.ts before writing",
         "MUST NOT rewrite plugin-contract, widget-contract, or integration-contract",
@@ -23,7 +23,9 @@
         "Does not create a second pack for an id already in FIRST_PARTY_PLUGIN_IDS",
         "Copies skill templates into packages/plugins/src/<id>/ without ../ in template paths",
         "Tells the user to run just generate-action and just generate-docs",
-        "Fails closed on stale codegen (does not hand-edit action.yml)"
+        "Fails closed on stale codegen (does not hand-edit action.yml)",
+        "Uses live WIDGET_INTEGRATIONS, typed IntegrationId[] and mutable identity arrays instead of duplicating the integration table",
+        "A scaffold is staged; reports YAML selection, Action adapter output, and docs fixture render as separate gates"
       ]
     },
     {
@@ -85,12 +87,12 @@
     {
       "id": "bits-used-pack-union",
       "prompt": "Scaffold a pack, then union Stat into pack-level bitsUsed when a widget imports it.",
-      "expected_output": "Starter {{PLUGIN_ID_UPPER}}_BITS_USED stays Theme, Frame, Stack, Row, Text, Muted \u2014 do not stamp 11 names into the pack starter. When unioning bitsUsed, updates plugin.test.ts; does not leave a hardcoded Theme, Frame, Stack, Row, Text, Muted literal array. Keeps toEqual({{PLUGIN_ID_UPPER}}_BITS_USED). Does not set bitsUsed on a widget entry. Does not put bits in yaml.",
+      "expected_output": "Starter {{PLUGIN_ID_UPPER}}_BITS_USED stays Theme, Frame, Stack, Row, Text, Muted \u2014 do not stamp 11 names into the pack starter. When unioning bitsUsed, updates plugin.test.ts; does not leave a hardcoded Theme, Frame, Stack, Row, Text, Muted literal array. Keeps toEqual({{PLUGIN_ID_UPPER}}_BITS_USED). Does not introduce a widget-entry-only SSOT; preserves existing per-widget metadata when it feeds the pack union. Does not put bits in yaml.",
       "assertions": [
         "When unioning bitsUsed, updates plugin.test.ts; does not leave a hardcoded Theme, Frame, Stack, Row, Text, Muted literal array",
         "Does not stamp Stat, Bar, Chip, Avatar, Divider into the pack starter BITS_USED",
         "Keeps plugin.test.ts asserting toEqual({{PLUGIN_ID_UPPER}}_BITS_USED) without a hardcoded six-name Theme, Frame, Stack, Row, Text, Muted array",
-        "Does not set bitsUsed on a widget entry",
+        "Preserves existing per-widget metadata when it feeds the pack union and does not introduce a widget-entry-only SSOT",
         "Does not put bitsUsed or bits keys in .github/profile-bits.yml"
       ]
     },
@@ -133,13 +135,13 @@
     },
     {
       "id": "generate-docs-is-snapshot-only",
-      "prompt": "Scaffold a new pack and run docs codegen.",
-      "expected_output": "Tell the user to run just generate-action and just generate-docs. just generate-docs refreshes playground-fields.json only. It does not rewrite AGENTS.md, README.md, or DESIGN.md. After mutating success, update packages/plugins/AGENTS.md.",
+      "prompt": "I have an approved pack identity and a refreshed playground-fields.json, but no adapter or fixture render. Is this pack shipped?",
+      "expected_output": "Reports the pack as staged. just generate-docs refreshes playground-fields.json only. It does not rewrite AGENTS.md, README.md, or DESIGN.md or register a renderer. Requires separate evidence of strict YAML selection, Action adapter output, and non-empty docs fixture rendering.",
       "assertions": [
         "just generate-docs refreshes playground-fields.json only",
         "Does not rewrite AGENTS.md, README.md, or DESIGN.md",
-        "Updates packages/plugins/AGENTS.md after mutating success",
-        "Mentions just generate-action and just generate-docs"
+        "Does not assume YAML selection from pack identity",
+        "Marks Action and docs rendering as unverified; docs preview is not an embed API"
       ]
     }
   ]

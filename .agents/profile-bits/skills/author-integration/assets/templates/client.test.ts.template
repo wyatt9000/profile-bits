@@ -1,263 +1,185 @@
-/**
- * Destination: packages/integrations/src/{{id}}/client.test.ts
- * Mocked HTTP only. Never live GitHub / WakaTime / network.
- * Header / fail policy is "{{scheme}}" (none | github-bearer | wakatime-basic |
- * http-optional).
- */
-import { describe, expect, it, vi } from "vitest";
-import { assert{{Id}}ActionToken } from "./auth.js";
-import {
-  batchNodeIds,
-  filterThenCap,
-  getShared{{Id}}Client,
-  graphqlCacheKey,
-  restCacheKey,
-  {{Id}}Client,
-  assertNotRestLanguages,
-} from "./client.js";
+/** Destination: packages/integrations/src/{{id}}/client.test.ts (mocked HTTP only) */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { {{ID}}_AUTH } from "./auth.js";
+import { getShared{{Id}}Client, {{Id}}Client, type {{Id}}RunContext } from "./client.js";
+import { {{ID}}_INPUT_DEFAULTS, {{Id}}InputsSchema } from "./inputs.js";
+import { {{Id}}ClientError } from "./request-policy.js";
 
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
+const scheme: string = "{{scheme}}";
+const token = "fixture-token+/=";
+const accessToken = "fixture-access+/=";
+const clientId = "fixture-client";
+const clientSecret = "fixture-secret+/=";
+const clientBasic = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`;
+const apiBasic = `Basic ${Buffer.from(`${token}:`).toString("base64")}`;
+const resourceUrl = "https://api.example.invalid/v1/profile";
+const tokenUrl = "https://auth.example.invalid/oauth/token";
+const oauth = scheme === "oauth-refresh";
+const credentials = { token: ` ${token} `, clientId, clientSecret };
+
+function provider() {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  if (oauth) {
+    fetch.mockResolvedValueOnce(Response.json({ access_token: accessToken }));
+  }
+  return fetch.mockImplementation(async () => Response.json({ count: 7, ignored: token }));
 }
 
-function authorizationOf(
-  fetchMock: ReturnType<typeof vi.fn>,
-): string | undefined {
-  const init    = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
-  const headers = init?.headers as Record<string, string> | undefined;
-  return headers?.Authorization;
+async function expectWidgetFailure(pending: Promise<unknown>, status?: number) {
+  const error: unknown = await pending.catch((failure: unknown) => failure);
+  expect(error).toBeInstanceOf({{Id}}ClientError);
+  expect(error).toMatchObject({ outcome: "fail_widget", status });
+  expect(error).not.toHaveProperty("cause");
+  if (error instanceof Error) {
+    const diagnostic = `${error.stack}\n${JSON.stringify(error)}`;
+    for (const secret of [token, accessToken, clientSecret, clientBasic, apiBasic]) {
+      expect(diagnostic).not.toContain(secret);
+      expect(diagnostic).not.toContain(encodeURIComponent(secret));
+    }
+  }
 }
 
-describe("{{id}} client (mocked HTTP)", () => {
-  it("asserts tokens according to {{scheme}}", () => {
-    switch ("{{scheme}}") {
+beforeEach(() => {
+  vi.stubGlobal("fetch", vi.fn(() => { throw new Error("unexpected live fetch"); }));
+});
+
+afterEach(() => {
+  const stub = globalThis.fetch;
+  vi.unstubAllGlobals();
+  expect(stub).not.toHaveBeenCalled();
+});
+
+describe("{{id}} ({{scheme}})", () => {
+  it("validates inputs and uses the selected credential scheme at send time", async () => {
+    expect({{Id}}InputsSchema.parse({{ID}}_INPUT_DEFAULTS)).toEqual({});
+    expect({{Id}}InputsSchema.safeParse({ url: resourceUrl }).success).toBe(false);
+    expect({{ID}}_AUTH).toBe("{{auth}}");
+    const fetch = provider();
+    const client = new {{Id}}Client({ ...credentials, fetch });
+    expect(fetch).not.toHaveBeenCalled();
+    await expect(client.fetchProfile()).resolves.toEqual({ count: 7 });
+    expect(fetch).toHaveBeenCalledTimes(oauth ? 2 : 1);
+
+    if (oauth) {
+      const [target, init] = fetch.mock.calls[0] ?? [];
+      expect(String(target)).toBe(tokenUrl);
+      expect(init).toMatchObject({ method: "POST", redirect: "error" });
+      const headers = new Headers(init?.headers);
+      expect(headers.get("Authorization")).toBe(clientBasic);
+      expect(headers.get("Content-Type")).toBe("application/x-www-form-urlencoded");
+      expect([...new URLSearchParams(String(init?.body))]).toEqual([
+        ["grant_type", "refresh_token"], ["refresh_token", token],
+      ]);
+    }
+
+    const [target, init] = fetch.mock.calls[oauth ? 1 : 0] ?? [];
+    const url = new URL(String(target));
+    const authorization = new Headers(init?.headers).get("Authorization");
+    expect(init).toMatchObject({ method: "GET", redirect: "error" });
+    expect(init?.body).toBeUndefined();
+    expect(`${url.origin}${url.pathname}`).toBe(resourceUrl);
+    expect([...url.searchParams]).toEqual(scheme === "query-key" ? [["key", token]] : []);
+    switch (scheme) {
       case "none":
-        expect(() => assert{{Id}}ActionToken(undefined)).not.toThrow();
-        expect(() => assert{{Id}}ActionToken("")).not.toThrow();
-        expect(() => assert{{Id}}ActionToken("   ")).not.toThrow();
-        return;
+      case "query-key":
+        expect(authorization).toBeNull();
+        break;
+      case "github-bearer":
       case "http-optional":
-        expect(() => assert{{Id}}ActionToken(undefined)).not.toThrow();
-        expect(() => assert{{Id}}ActionToken("")).not.toThrow();
-        expect(() => assert{{Id}}ActionToken("   ")).not.toThrow();
-        return;
-      case "github-bearer":
+        expect(authorization).toBe(`Bearer ${token}`);
+        break;
       case "wakatime-basic":
-        expect(() => assert{{Id}}ActionToken("")).toThrow(/missing token|fail_job/);
-        expect(() => assert{{Id}}ActionToken("   ")).toThrow(/missing token|fail_job/);
-        expect(() => assert{{Id}}ActionToken(undefined)).toThrow(
-          /missing token|fail_job/,
-        );
-        return;
+        expect(authorization).toBe(apiBasic);
+        break;
+      case "oauth-refresh":
+        expect(authorization).toBe(`Bearer ${accessToken}`);
+        break;
       default:
-        throw new Error("{{id}}: unexpected scheme {{scheme}}");
+        throw new Error("Unsupported scaffold scheme");
     }
   });
 
-  it("does not send unauthenticated requests when {{scheme}} requires a token", async () => {
-    switch ("{{scheme}}") {
-      case "none":
-        return;
-      case "http-optional": {
-        const unsetFetch = vi.fn();
-        expect(
-          () =>
-            new {{Id}}Client({
-              fetch: unsetFetch,
-            }),
-        ).not.toThrow();
-        expect(unsetFetch).not.toHaveBeenCalled();
-        for (const token of ["", "   "]) {
-          const fetchMock = vi.fn();
-          const client = new {{Id}}Client({
-            token,
-            fetch: fetchMock,
-          });
-          await expect(
-            client.rest("GET", "https://example.test/v1/user"),
-          ).rejects.toThrow(/fail_widget/);
-          expect(fetchMock).not.toHaveBeenCalled();
-        }
-        return;
+  it("observes the missing-credential boundary before sending HTTP", async () => {
+    const fetch = provider();
+    for (const token of [undefined, null, "", " \t "]) {
+      const context = { ...credentials, fetch, token };
+      if (scheme === "none" || (scheme === "http-optional" && token == null)) {
+        await expect(new {{Id}}Client(context).fetchProfile()).resolves.toEqual({ count: 7 });
+        expect(new Headers(fetch.mock.lastCall?.[1]?.headers).has("Authorization")).toBe(false);
+        fetch.mockClear();
+      } else if (scheme === "http-optional") {
+        const client = new {{Id}}Client(context);
+        await expectWidgetFailure(client.fetchProfile());
+      } else {
+        expect(() => new {{Id}}Client(context)).toThrow(expect.objectContaining({ outcome: "fail_job" }));
       }
-      case "github-bearer":
-      case "wakatime-basic": {
-        const fetchMock = vi.fn();
-        expect(
-          () =>
-            new {{Id}}Client({
-              token: "",
-              fetch: fetchMock,
-            }),
-        ).toThrow(/missing token|fail_job/);
-        expect(fetchMock).not.toHaveBeenCalled();
-        return;
+      expect(fetch).not.toHaveBeenCalled();
+    }
+    if (scheme === "http-optional") {
+      const client = new {{Id}}Client({ token: " Basic Zml4dHVyZQ== ", fetch });
+      await client.fetchProfile();
+      expect(new Headers(fetch.mock.lastCall?.[1]?.headers).get("Authorization")).toBe("Basic Zml4dHVyZQ==");
+    }
+    if (oauth) {
+      for (const context of [{ ...credentials, clientId: undefined }, { ...credentials, clientSecret: " " }]) {
+        expect(() => new {{Id}}Client({ ...context, fetch })).toThrow(expect.objectContaining({ outcome: "fail_job" }));
       }
-      default:
-        throw new Error("{{id}}: unexpected scheme {{scheme}}");
+      expect(fetch).not.toHaveBeenCalled();
     }
   });
 
-  it("shares one client instance per run", () => {
+  it("shares one client and one successful request per run, not across runs", async () => {
     const run = {};
-    const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
-    const context = { token: "ghs_test_token", fetch: fetchMock };
-    const first  = getShared{{Id}}Client(run, context);
-    const second = getShared{{Id}}Client(run, context);
-    expect(first).toBe(second);
+    const context = { ...credentials, fetch: provider() } satisfies {{Id}}RunContext;
+    const client = getShared{{Id}}Client(run, context);
+    expect(getShared{{Id}}Client(run, context)).toBe(client);
+    const pending = client.fetchProfile();
+    expect(client.fetchProfile()).toBe(pending);
+    await pending;
+    expect(client.fetchProfile()).toBe(pending);
+    expect(context.fetch).toHaveBeenCalledTimes(oauth ? 2 : 1);
+    expect(getShared{{Id}}Client({}, context)).not.toBe(client);
   });
 
-  it("keys REST cache on (method, url, params)", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ n: 1 }));
-    const client = new {{Id}}Client({
-      token: "ghs_test_token",
-      fetch: fetchMock,
+  it("suppresses request details, does not follow redirects, and does not cache failures", async () => {
+    const fetch = provider();
+    fetch.mockImplementationOnce(async (url, init) => {
+      throw new Error(`${String(url)} ${new Headers(init?.headers).get("Authorization")}`);
     });
-    await client.rest("GET", "https://example.test/v1/user", { page: "1" });
-    await client.rest("GET", "https://example.test/v1/user", { page: "1" });
-    await client.rest("GET", "https://example.test/v1/user", { page: "2" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(restCacheKey({
-      method: "GET",
-      url:    "https://example.test/v1/user",
-      params: { page: "1" },
-    })).not.toBe(
-      restCacheKey({
-        method: "GET",
-        url:    "https://example.test/v1/user",
-        params: { page: "2" },
-      }),
-    );
-  });
-
-  it("keys GraphQL cache on (query, variables), not POST /graphql alone", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ data: {} }));
-    const client = new {{Id}}Client({
-      token: "ghs_test_token",
-      fetch: fetchMock,
-    });
-    const queryA = "query A { viewer { login } }";
-    const queryB = "query B { viewer { id } }";
-    await client.graphql(queryA, { login: "octocat" });
-    await client.graphql(queryA, { login: "octocat" });
-    await client.graphql(queryA, { login: "hubot" });
-    await client.graphql(queryB, { login: "octocat" });
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(
-      graphqlCacheKey({ query: queryA, variables: { login: "octocat" } }),
-    ).not.toBe("POST /graphql");
-    expect(
-      graphqlCacheKey({ query: queryA, variables: { login: "octocat" } }),
-    ).not.toBe(
-      graphqlCacheKey({ query: queryA, variables: { login: "hubot" } }),
-    );
-  });
-
-  it("never calls REST /languages", () => {
-    expect(() =>
-      assertNotRestLanguages(
-        "https://api.github.com/repos/octocat/hello/languages",
-      ),
-    ).toThrow(/REST \/languages/);
-    const fetchMock = vi.fn();
-    const client = new {{Id}}Client({
-      token: "ghs_test_token",
-      fetch: fetchMock,
-    });
-    expect(() =>
-      client.rest(
-        "GET",
-        "https://api.github.com/repos/octocat/hello/languages",
-      ),
-    ).toThrow(/REST \/languages/);
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("filters forks/archived then caps 500 (never cap-then-filter)", () => {
-    const repos = [
-      { id: "keep-1", fork: false, archived: false },
-      { id: "fork",   fork: true,  archived: false },
-      { id: "arch",   fork: false, archived: true },
-      { id: "keep-2", fork: false, archived: false },
-    ];
-    const capped = filterThenCap(repos, {
-      includeForks:    false,
-      includeArchived: false,
-    }, 1);
-    expect(capped.map((repo) => repo.id)).toEqual(["keep-1"]);
-    const many = Array.from({ length: 600 }, (_, index) => ({
-      id:       `r${index}`,
-      fork:     index < 50,
-      archived: index >= 550,
-    }));
-    const filtered = filterThenCap(many, {
-      includeForks:    false,
-      includeArchived: false,
-    });
-    expect(filtered).toHaveLength(500);
-    expect(filtered[0]?.id).toBe("r50");
-  });
-
-  it("batches GraphQL nodes(ids:) at 100", () => {
-    const ids = Array.from({ length: 250 }, (_, index) => `id-${index}`);
-    const batches = batchNodeIds(ids);
-    expect(batches).toHaveLength(3);
-    expect(batches[0]).toHaveLength(100);
-    expect(batches[1]).toHaveLength(100);
-    expect(batches[2]).toHaveLength(50);
-  });
-
-  it("sends Authorization according to {{scheme}}", async () => {
-    switch ("{{scheme}}") {
-      case "none": {
-        const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
-        const client = new {{Id}}Client({ fetch: fetchMock });
-        await client.rest("GET", "https://example.test/fixture");
-        expect(authorizationOf(fetchMock)).toBeUndefined();
-        return;
-      }
-      case "github-bearer": {
-        const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
-        const client = new {{Id}}Client({
-          token: "ghs_test_token",
-          fetch: fetchMock,
-        });
-        await client.rest("GET", "https://example.test/v1/user");
-        expect(authorizationOf(fetchMock)).toBe("Bearer ghs_test_token");
-        return;
-      }
-      case "wakatime-basic": {
-        const fetchMock = vi.fn(async () => jsonResponse({ ok: true }));
-        const client = new {{Id}}Client({
-          token: "ghs_test_token",
-          fetch: fetchMock,
-        });
-        await client.rest("GET", "https://example.test/v1/user");
-        const expected = `Basic ${Buffer.from("ghs_test_token:", "utf8").toString("base64")}`;
-        expect(authorizationOf(fetchMock)).toBe(expected);
-        expect(authorizationOf(fetchMock)).not.toBe("Bearer ghs_test_token");
-        return;
-      }
-      case "http-optional": {
-        const unsetFetch = vi.fn(async () => jsonResponse({ ok: true }));
-        const unsetClient = new {{Id}}Client({ fetch: unsetFetch });
-        await unsetClient.rest("GET", "https://example.test/fixture");
-        expect(authorizationOf(unsetFetch)).toBeUndefined();
-
-        const tokenFetch = vi.fn(async () => jsonResponse({ ok: true }));
-        const tokenClient = new {{Id}}Client({
-          token: "ghs_test_token",
-          fetch: tokenFetch,
-        });
-        await tokenClient.rest("GET", "https://example.test/v1/user");
-        expect(authorizationOf(tokenFetch)).toBe("Bearer ghs_test_token");
-        return;
-      }
-      default:
-        throw new Error("{{id}}: unexpected scheme {{scheme}}");
+    if (oauth) {
+      fetch.mockResolvedValueOnce(Response.json({ access_token: accessToken }));
     }
+    fetch.mockResolvedValueOnce(new Response(token, { status: 302, headers: { Location: `https://other.example.invalid/?key=${token}` } }));
+    if (oauth) {
+      fetch.mockResolvedValueOnce(Response.json({ access_token: accessToken }));
+    }
+    fetch.mockResolvedValueOnce(new Response(`invalid JSON ${token}`));
+    if (oauth) {
+      fetch.mockResolvedValueOnce(Response.json({ access_token: accessToken }));
+    }
+    const client = new {{Id}}Client({ ...credentials, fetch });
+    await expectWidgetFailure(client.fetchProfile());
+    expect(fetch).toHaveBeenCalledTimes(oauth ? 2 : 1);
+    await expectWidgetFailure(client.fetchProfile(), 302);
+    expect(fetch).toHaveBeenCalledTimes(oauth ? 4 : 2);
+    await expectWidgetFailure(client.fetchProfile());
+    await expect(client.fetchProfile()).resolves.toEqual({ count: 7 });
   });
+
+  if (oauth) {
+    it("does not call the resource when the token exchange fails or returns unusable data", async () => {
+      const fetch = vi.fn<typeof globalThis.fetch>()
+        .mockRejectedValueOnce(new Error(`${token} ${clientSecret} ${clientBasic}`))
+        .mockResolvedValueOnce(Response.json({ error: token }, { status: 400 }))
+        .mockResolvedValueOnce(new Response(`invalid JSON ${clientSecret}`))
+        .mockResolvedValueOnce(Response.json({ access_token: `invalid\n${accessToken}` }));
+      const client = new {{Id}}Client({ ...credentials, fetch });
+      await expectWidgetFailure(client.fetchProfile());
+      await expectWidgetFailure(client.fetchProfile(), 400);
+      await expectWidgetFailure(client.fetchProfile());
+      await expectWidgetFailure(client.fetchProfile());
+      expect(fetch).toHaveBeenCalledTimes(4);
+      expect(fetch.mock.calls.map(([url]) => String(url))).toEqual(Array(4).fill(tokenUrl));
+    });
+  }
 });

@@ -19,7 +19,7 @@ export type TopReposViewModel = {
 type RankedRepo = {
   title: string;
   stars: number;
-  forks: number;
+  forks: number | undefined;
 };
 
 export function topReposViewModel(
@@ -88,12 +88,17 @@ function toRanked(repo: Record<string, unknown>): RankedRepo | null {
   const name = stringField(repo.name);
   const fullName = stringField(repo.fullName) || stringField(repo.full_name);
   const title = name || fullName;
-  if (title === "") {
+  const stars = firstNumber(repo, [
+    "stargazersCount",
+    "stargazers_count",
+    "stars",
+  ]);
+  if (title === "" || stars === undefined) {
     return null;
   }
   return {
     title,
-    stars: firstNumber(repo, ["stargazersCount", "stargazers_count", "stars"]),
+    stars,
     forks: firstNumber(repo, ["forksCount", "forks_count", "forks"]),
   };
 }
@@ -103,6 +108,8 @@ function compareRepos(a: RankedRepo, b: RankedRepo): number {
     return b.stars - a.stars;
   }
   if (b.forks !== a.forks) {
+    if (a.forks === undefined) return 1;
+    if (b.forks === undefined) return -1;
     return b.forks - a.forks;
   }
   return a.title.localeCompare(b.title);
@@ -111,14 +118,14 @@ function compareRepos(a: RankedRepo, b: RankedRepo): number {
 function firstNumber(
   record: Record<string, unknown>,
   keys: readonly string[],
-): number {
+): number | undefined {
   for (const key of keys) {
     const value = numberOrUndef(record[key]);
     if (value !== undefined) {
       return value;
     }
   }
-  return 0;
+  return undefined;
 }
 
 function formatCount(value: number): string {

@@ -50,6 +50,7 @@ function gistInput(
 ): GistWidgetsInput {
   return {
     files: [{ path: STATS_PATH, contents: SVG }],
+    gistId: GIST_ID,
     format: "svg",
     canGist: true,
     dryRun: false,
@@ -64,7 +65,7 @@ function jsonResponse(status: number, body: unknown): Response {
   });
 }
 
-function gistCreated(id = GIST_ID, files: readonly string[] = ["stats.svg"]) {
+function gistResponse(id = GIST_ID, files: readonly string[] = ["stats.svg"]) {
   return {
     id,
     files: Object.fromEntries(files.map((name) => [name, { filename: name }])),
@@ -84,7 +85,7 @@ function authorization(init?: RequestInit): string | undefined {
 
 function createHarness(fetchImpl?: GistFetch, env: NodeJS.ProcessEnv = {}) {
   const fetch = vi.fn<GistFetch>(
-    fetchImpl ?? (async () => jsonResponse(201, gistCreated())),
+    fetchImpl ?? (async () => jsonResponse(200, gistResponse())),
   );
   const ports = createGistOutputPorts({
     fetch,
@@ -98,9 +99,47 @@ function createHarness(fetchImpl?: GistFetch, env: NodeJS.ProcessEnv = {}) {
 }
 
 describe("gistWidgets svg", () => {
-  it("publishes svg files to a gist with Authorization and no token in the URL", async () => {
+  it.each([undefined, "", "   ", "../123", "starred", "aa#123"])(
+    "never creates a Gist for target %j",
+    async (gistId) => {
+      const { ports, fetch } = createHarness();
+      await expect(ports.gistWidgets(gistInput({ gistId }))).rejects.toThrow(
+        /committer_gist/,
+      );
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([{}, gistResponse("def456"), { files: {} }])(
+    "stops before PATCH when the destination is unverified",
+    async (response) => {
+      const { ports, fetch } = createHarness(async () =>
+        jsonResponse(200, response),
+      );
+      await expect(ports.gistWidgets(gistInput())).rejects.toThrow(
+        /verify the selected Gist/,
+      );
+      expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(["GET"]);
+    },
+  );
+
+  it("reports an unconfirmed PATCH without changing the target or replaying it", async () => {
+    const { ports, fetch } = createHarness(async (_url, init) =>
+      jsonResponse(
+        200,
+        gistResponse(init?.method === "GET" ? GIST_ID : "def456"),
+      ),
+    );
+    await expect(ports.gistWidgets(gistInput())).rejects.toThrow(/unconfirmed/);
+    expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual([
+      "GET",
+      "PATCH",
+    ]);
+  });
+
+  it("updates SVG files in the specified Gist without changing visibility", async () => {
     const { ports, fetch } = createHarness(async () =>
-      jsonResponse(201, gistCreated(GIST_ID, ["stats.svg", "languages.svg"])),
+      jsonResponse(200, gistResponse(GIST_ID, ["stats.svg", "languages.svg"])),
     );
 
     const result = await ports.gistWidgets(
@@ -114,18 +153,21 @@ describe("gistWidgets svg", () => {
 
     expect(result.gistId).toBe(GIST_ID);
     expect(result.files).toEqual([STATS_PATH, LANGUAGES_PATH]);
-    expect(fetch).toHaveBeenCalledOnce();
-    const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(String(url)).toBe("https://api.github.com/gists");
+    expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual([
+      "GET",
+      "PATCH",
+    ]);
+    const [url, init] = fetch.mock.calls[1] ?? [];
+    expect(String(url)).toBe(`https://api.github.com/gists/${GIST_ID}`);
+    expect(fetch.mock.calls[0]?.[0]).toBe(url);
     expect(String(url)).not.toContain(TOKEN);
     expect(String(url)).not.toMatch(/[?&](access_token|token)=/i);
-    expect(init?.method).toBe("POST");
+    expect(init?.method).toBe("PATCH");
     expect(authorization(init)).toBe(`Bearer ${TOKEN}`);
     const body = JSON.parse(String(init?.body)) as {
       files: Record<string, { content: string }>;
-      public: boolean;
     };
-    expect(body.public).toBe(true);
+    expect(Object.keys(body)).toEqual(["files"]);
     expect(body.files["stats.svg"]?.content).toBe(SVG);
     expect(body.files["languages.svg"]?.content).toBe("<svg id='lang' />");
     expect(body.files["README.md"]).toBeUndefined();
@@ -133,7 +175,7 @@ describe("gistWidgets svg", () => {
 
   it("updates an existing gist id with PATCH and keeps the token out of the URL", async () => {
     const { ports, fetch } = createHarness(async () =>
-      jsonResponse(200, gistCreated()),
+      jsonResponse(200, gistResponse()),
     );
 
     const result = await ports.gistWidgets(gistInput({ gistId: GIST_ID }));
@@ -155,7 +197,7 @@ describe("gistWidgets svg", () => {
     const { ports, fetch } = createHarness(async (_url, init) => {
       await resume.promise;
       expect(init?.signal?.aborted).toBe(true);
-      return jsonResponse(200, gistCreated());
+      return jsonResponse(200, gistResponse());
     });
     const pending = ports.gistWidgets(
       gistInput({ gistId: GIST_ID, signal: controller.signal }),
@@ -179,7 +221,7 @@ describe("gistWidgets svg", () => {
         await resume.promise;
         expect(init.signal?.aborted).toBe(false);
       }
-      return jsonResponse(200, gistCreated());
+      return jsonResponse(200, gistResponse());
     });
     const pending = ports.gistWidgets(
       gistInput({ gistId: GIST_ID, signal: controller.signal }),
@@ -213,6 +255,7 @@ describe("gistWidgets svg", () => {
     const { ports, fetch } = createHarness(async (_url, init) =>
       init?.method === "GET"
         ? jsonResponse(200, {
+            id: GIST_ID,
             files: {
               "stats.svg": { content: SVG, truncated: false },
               "languages.svg": { content: SVG, truncated: true },
@@ -222,7 +265,7 @@ describe("gistWidgets svg", () => {
               },
             },
           })
-        : jsonResponse(200, gistCreated()),
+        : jsonResponse(200, gistResponse()),
     );
     await ports.gistWidgets(
       gistInput({
@@ -252,6 +295,16 @@ describe("gistWidgets svg", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("needs neither a write token nor an ID in dry run mode", async () => {
+    const { ports, fetch } = createHarness(undefined, { GITHUB_TOKEN: "" });
+    await expect(
+      ports.gistWidgets(
+        gistInput({ dryRun: true, canGist: false, gistId: undefined }),
+      ),
+    ).resolves.toMatchObject({ files: [STATS_PATH] });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it("prefers INPUT_COMMITTER_TOKEN and GITHUB_API_URL without leaking either into the URL", async () => {
     const { ports, fetch } = createHarness(undefined, {
       INPUT_COMMITTER_TOKEN: COMMITTER_TOKEN,
@@ -261,9 +314,11 @@ describe("gistWidgets svg", () => {
 
     await ports.gistWidgets(gistInput());
 
-    expect(fetch).toHaveBeenCalledOnce();
-    const [url, init] = fetch.mock.calls[0] ?? [];
-    expect(String(url)).toBe("https://github.example.com/api/v3/gists");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    const [url, init] = fetch.mock.calls[1] ?? [];
+    expect(String(url)).toBe(
+      `https://github.example.com/api/v3/gists/${GIST_ID}`,
+    );
     expect(String(url)).not.toContain(COMMITTER_TOKEN);
     expect(String(url)).not.toContain(TOKEN);
     expect(authorization(init)).toBe(`Bearer ${COMMITTER_TOKEN}`);

@@ -9,8 +9,11 @@ jobs:
   profile-bits:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: wyattowalsh/profile-bits@v1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # Before enabling the workflow, verify that wyatt9000/profile-bits@v1 is published and points to the packaged Action.
+      - uses: wyatt9000/profile-bits@v1
         with:
           user: ${{ github.repository_owner }}
           github_token: ${{ github.token }}

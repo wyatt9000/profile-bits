@@ -68,8 +68,8 @@ describe("GlobalBar", () => {
     }
     expect(html).toContain("gif");
     expect(html).toContain("apng");
-    expect(html).toContain("animated webp");
-    expect(GLOBAL_BAR_FORMAT_LABELS.webp).toBe("animated webp");
+    expect(html).toContain('value="webp"');
+    expect(GLOBAL_BAR_FORMAT_LABELS.webp).toBe("webp");
     expect(PREVIEW_OUTPUT_FORMATS).toEqual(
       expect.arrayContaining(["gif", "apng", "webp"]),
     );
@@ -146,7 +146,7 @@ describe("global-bar source contract", () => {
     expect(source).toContain("PREVIEW_OUTPUT_FORMATS");
     expect(source).toContain("ThemePicker");
     expect(source).toContain("ThemeMixer");
-    expect(source).toContain("animated webp");
+    expect(source).toContain('webp: "webp"');
     expect(source).toContain("output_pair");
     expect(source).not.toContain('from "@/components/ui/tabs"');
     expect(source).not.toContain('from "./permalink"');

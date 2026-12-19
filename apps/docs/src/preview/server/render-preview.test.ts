@@ -1,6 +1,13 @@
 import { readFile } from "node:fs/promises";
+import { parseRssXml } from "@profile-bits/integrations";
+import { render, resolveWidgetTheme } from "@profile-bits/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PreviewFile, PreviewRequest } from "../types";
+import { jsonTemplate } from "../../../../../packages/plugins/src/http/widgets/json/template";
+import type {
+  DashboardPreviewRequest,
+  PreviewFile,
+  PreviewRequest,
+} from "../types";
 import {
   clearPreviewGithubCache,
   type PreviewGithubClient,
@@ -84,6 +91,20 @@ function packWidgetRequest(
 const CODING_REQUEST = packWidgetRequest("wakatime", "coding");
 const FEED_REQUEST = packWidgetRequest("rss", "feed");
 const JSON_REQUEST = packWidgetRequest("http", "json");
+const DASHBOARD_REQUEST: DashboardPreviewRequest = {
+  scope: "widget",
+  plugin: "http",
+  widget: "json",
+  user: "",
+  theme: "light",
+  format: "png",
+  output_pair: false,
+  options: { json: { url: "https://data.example/metrics" } },
+  dashboardMetrics: [
+    { path: "amount", label: "Revenue", theme: "light" },
+    { path: "active", label: "Enabled", theme: "dark" },
+  ],
+};
 const CHIPS_REQUEST = packWidgetRequest("http", "chips");
 
 function decodeSvg(file: PreviewFile | undefined): string {
@@ -445,13 +466,18 @@ describe("renderPreview", () => {
 
     expect(renderMotion).toHaveBeenCalledOnce();
     expect(renderStill).not.toHaveBeenCalled();
-    expect(result.files).toEqual([
+    expect(result.files).toMatchObject([
       {
         id: "stats",
         mime: "image/gif",
         bytesBase64: Buffer.from(MOTION_BYTES).toString("base64"),
         filename: "stats.gif",
         animated: true,
+        widget: "stats",
+        polarity: "dark",
+        source: "live",
+        width: 480,
+        height: 160,
       },
     ]);
   });
@@ -473,13 +499,18 @@ describe("renderPreview", () => {
 
     expect(renderMotion).toHaveBeenCalledOnce();
     expect(renderStill).not.toHaveBeenCalled();
-    expect(result.files).toEqual([
+    expect(result.files).toMatchObject([
       {
         id: "stats",
         mime: "image/png",
         bytesBase64: Buffer.from(MOTION_BYTES).toString("base64"),
         filename: "stats.png",
         animated: true,
+        widget: "stats",
+        polarity: "dark",
+        source: "live",
+        width: 480,
+        height: 160,
       },
     ]);
   });
@@ -580,6 +611,30 @@ describe("renderPreview", () => {
     expect(result.files.some((file) => file.id === "stats")).toBe(false);
   });
 
+  it("reports only sample provenance when demo is the sole surviving file", async () => {
+    const loadPayload = vi.fn(async () => {
+      throw Object.assign(new Error("GitHub widget unavailable"), {
+        outcome: "fail_widget",
+      });
+    });
+    const result = await renderPreview(
+      {
+        ...STATS_REQUEST,
+        scope: "plugin",
+        plugin: "github",
+        enabled: ["demo", "stats"],
+      },
+      {
+        readToken: () => "fixture-token",
+        createGithubClient: () => publicClient({ loadPayload }),
+        renderStill: () => STILL_BYTES,
+      },
+    );
+    expect(result.files).toMatchObject([{ id: "demo", source: "fixture" }]);
+    expect(result.missing).toEqual(["stats"]);
+    expect(result.provenance).toBe("fixture");
+  });
+
   it("fail_widget without status skips that widget instead of fixtures", async () => {
     vi.stubEnv("GITHUB_APP", "ghs_preview_test");
     fixtures.loadPreviewFixtures.mockResolvedValue([FIXTURE_FILE]);
@@ -595,8 +650,9 @@ describe("renderPreview", () => {
       renderStill: async () => STILL_BYTES,
     });
 
-    expect(result.provenance).toBe("live");
+    expect(result.provenance).toBe("fixture");
     expect(result.files).toEqual([]);
+    expect(result.missing).toEqual(["stats"]);
     expect(fixtures.loadPreviewFixtures).not.toHaveBeenCalled();
   });
 
@@ -1106,13 +1162,18 @@ describe("renderPreview", () => {
 
       expect(result.provenance).toBe("fixture");
       expect(result.generatedAt).toBe(FIXED_NOW.toISOString());
-      expect(result.files).toEqual([
+      expect(result.files).toMatchObject([
         {
           id: widget,
           mime: "image/svg+xml",
           bytesBase64: Buffer.from(STILL_BYTES).toString("base64"),
           filename,
           animated: false,
+          widget,
+          polarity: "dark",
+          source: "fixture",
+          width: 480,
+          height: 160,
         },
       ]);
       expect(seen).toHaveLength(1);
@@ -1488,16 +1549,14 @@ describe("renderPreview", () => {
   });
 
   it("live feed uses the visitor https URL through the rss SSRF client", async () => {
-    const items = [
-      {
-        title: "Live Item",
-        url: "https://example.com/1",
-        published_at: null,
-      },
-    ];
+    const dump = parseRssXml(`<rss version="2.0"><channel>
+      <title>Live source</title><link>https://example.com/</link><description>News</description>
+      <item><title>Live Item</title><link>https://example.com/1</link></item>
+      <item><title>Next Item</title><link>https://example.com/2</link></item>
+    </channel></rss>`);
     const fetchFeed = vi.fn(async (url: string) => {
       expect(url).toBe("https://example.com/feed.xml");
-      return items;
+      return dump;
     });
     const createRssClient = vi.fn(async () => ({ fetchFeed }));
     const seen: unknown[] = [];
@@ -1505,7 +1564,7 @@ describe("renderPreview", () => {
     const result = await renderPreview(
       {
         ...FEED_REQUEST,
-        options: { feed: { url: "https://example.com/feed.xml" } },
+        options: { feed: { url: "https://example.com/feed.xml", limit: 1 } },
       },
       {
         now: () => FIXED_NOW,
@@ -1520,7 +1579,19 @@ describe("renderPreview", () => {
     expect(result.provenance).toBe("live");
     expect(createRssClient).toHaveBeenCalledOnce();
     expect(fetchFeed).toHaveBeenCalledOnce();
-    expect(seen).toEqual([items]);
+    expect(seen).toEqual([
+      [
+        {
+          title: "Live Item",
+          url: "https://example.com/1",
+          published_at: null,
+        },
+      ],
+    ]);
+    expect(result.files[0]).toMatchObject({
+      source: "live",
+      summary: "Feed articles: Live Item",
+    });
     assertNoUnauthGithub(fetchMock);
   });
 
@@ -1549,6 +1620,79 @@ describe("renderPreview", () => {
 
     expect(createRssClient).not.toHaveBeenCalled();
     assertNoUnauthGithub(fetchMock);
+  });
+
+  it("renders individual dashboard labels and themes as PNGs from one anonymous snapshot", async () => {
+    const fetchJson = vi.fn(async () => ({
+      amount: 0,
+      active: false,
+      private: "UNSELECTED",
+    }));
+    const result = await renderPreview(DASHBOARD_REQUEST, {
+      createHttpClient: () => ({ fetchJson }),
+    });
+    expect(fetchJson).toHaveBeenCalledExactlyOnceWith({
+      url: "https://data.example/metrics",
+      auth: "none",
+    });
+    expect(result.files.map((f) => f.summary)).toEqual([
+      "Revenue · 0",
+      "Enabled · false",
+    ]);
+    expect(JSON.stringify(result)).not.toContain("UNSELECTED");
+    for (const [
+      index,
+      { theme, label },
+    ] of DASHBOARD_REQUEST.dashboardMetrics.entries()) {
+      const expected = await render(
+        jsonTemplate({
+          theme: resolveWidgetTheme(theme),
+          label,
+          empty: false,
+          value: index === 0 ? 0 : false,
+        }),
+        "png",
+      );
+      expect(result.files[index].bytesBase64).toBe(
+        Buffer.from(expected).toString("base64"),
+      );
+      expect(result.files[index].dashboardIndex).toEqual(index);
+    }
+  });
+
+  it("never reads credentials, falls back to scraping or fetches a disallowed dashboard source", async () => {
+    const createHtmlScrapeClient = vi.fn();
+    const readToken = vi.fn();
+    const fetchJson = vi.fn().mockRejectedValue({ code: "invalid_json" });
+    const host = {
+      createHttpClient: () => ({ fetchJson }),
+      createHtmlScrapeClient,
+      readToken,
+    };
+    const offline = await renderPreview(DASHBOARD_REQUEST, {
+      ...host,
+      fixturesOnly: true,
+    });
+    expect(offline.files).toEqual([]);
+    for (const url of [
+      "http://data.example/report",
+      "https://api.github.com/user",
+      "https://raw.githubusercontent.com/example/data",
+      "https://data.example/report?token=example",
+      "https://visitor@example.org/file",
+    ]) {
+      const result = await renderPreview(
+        { ...DASHBOARD_REQUEST, options: { json: { url } } },
+        host,
+      );
+      expect(result.files).toEqual([]);
+    }
+    expect(fetchJson).not.toHaveBeenCalled();
+    expect((await renderPreview(DASHBOARD_REQUEST, host)).files).toEqual([]);
+    expect(fetchJson).toHaveBeenCalledOnce();
+    expect(createHtmlScrapeClient).not.toHaveBeenCalled();
+    expect(readToken).not.toHaveBeenCalled();
+    expect(fixtures.loadPreviewFixtures).not.toHaveBeenCalled();
   });
 
   it("live json uses the visitor https URL with auth none", async () => {
@@ -1583,6 +1727,69 @@ describe("renderPreview", () => {
     expect(seen).toEqual([document]);
     assertNoUnauthGithub(fetchMock);
   });
+
+  it("preserves a successful JSON null instead of replacing it with a sample", async () => {
+    const fetchJson = vi.fn(async () => null);
+    const scrape = vi.fn();
+    const result = await renderPreview(
+      {
+        ...JSON_REQUEST,
+        options: { json: { url: "https://data.example/value.json" } },
+      },
+      {
+        createHttpClient: () => ({ fetchJson }),
+        createHtmlScrapeClient: () => ({ scrape }),
+        includeLayout: false,
+      },
+    );
+    expect(result.provenance).toBe("live");
+    expect(result.files).toMatchObject([{ id: "json", source: "live" }]);
+    expect(decodeSvg(result.files[0])).toContain("No data");
+    expect(fetchJson).toHaveBeenCalledOnce();
+    expect(scrape).not.toHaveBeenCalled();
+  });
+
+  it.each([0, false])(
+    "keeps a fetched JSON value of %j after a failed request",
+    async (value) => {
+      const request = {
+        ...JSON_REQUEST,
+        options: { json: { url: "https://data.example/metric.json" } },
+        output_pair: true,
+      };
+      const fetchJson = vi
+        .fn<() => Promise<unknown>>()
+        .mockRejectedValueOnce(new Error("unavailable"))
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(value);
+      const seen: unknown[] = [];
+      const preview = () =>
+        renderPreview(request, {
+          createHttpClient: () => ({ fetchJson }),
+          renderStill: ({ payload }) => {
+            seen.push(payload);
+            return STILL_BYTES;
+          },
+        });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const failed = await preview();
+        expect(failed.provenance).toBe("fixture");
+        expect(failed.files.map(({ source }) => source)).toEqual([
+          "fixture",
+          "fixture",
+        ]);
+      }
+      seen.length = 0;
+      const recovered = await preview();
+      expect(recovered.provenance).toBe("live");
+      expect(recovered.files.map(({ source }) => source)).toEqual([
+        "live",
+        "live",
+      ]);
+      expect(seen).toEqual([value, value]);
+      assertNoUnauthGithub(fetchMock);
+    },
+  );
 
   it("json invalid_json falls back to HTML scrape of the visitor URL", async () => {
     const dump = {

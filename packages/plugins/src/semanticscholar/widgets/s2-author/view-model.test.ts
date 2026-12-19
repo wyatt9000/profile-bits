@@ -24,7 +24,7 @@ describe("s2AuthorViewModel", () => {
       title: NO_AUTHOR,
     });
     expect(
-      s2AuthorViewModel({ author: { authorId: "1741101", name: "Ada" } }).rows,
-    ).toEqual([["Name", "Ada"]]);
+      s2AuthorViewModel({ author: { authorId: "1741101", name: "Ada" } }),
+    ).toMatchObject({ empty: false, rows: [["Name", "Ada"]] });
   });
 });

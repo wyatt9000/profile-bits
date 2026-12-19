@@ -632,8 +632,8 @@ HTTP 401 on that GET MUST `fail_run`. HTTP 404 MUST `fail_widget`. Empty or unus
 The identity probe (`GET /user`) MAY still run once per github client for capability. That probe MUST NOT replace the single-repo GET and MUST NOT restore the user crawl for `repo`.
 
 #### Scenario: repo fetches GET repos owner name
-- **WHEN** yaml `repo` is `wyattowalsh/profile-bits` and widget `repo` is enabled
-- **THEN** the github integration MUST issue authenticated `GET /repos/wyattowalsh/profile-bits` and MUST NOT list owner repositories to populate that card
+- **WHEN** yaml `repo` is `wyatt9000/profile-bits` and widget `repo` is enabled
+- **THEN** the github integration MUST issue authenticated `GET /repos/wyatt9000/profile-bits` and MUST NOT list owner repositories to populate that card
 
 #### Scenario: repo GET always has Authorization
 - **WHEN** the github integration performs the single-repo GET
@@ -1066,19 +1066,28 @@ Spotify MUST use scheme `oauth-refresh` (not `oauth2`, not `http-optional`). The
 - **THEN** `{{scheme}}` MUST be `oauth-refresh` and the client MUST NOT reuse `http-optional` or invent `auth.oauth2.ts.template`
 
 ### Requirement: Spotify complete dump of player and top tracks
-The Spotify cache MUST be a complete dump of allowed JSON from `GET /v1/me/player/currently-playing`, `GET /v1/me/player/recently-played`, and `GET /v1/me/top/tracks`. Widgets MUST NOT HTTP. Include/limit MUST run in the widget. Album art URLs MUST remain in the dump. Extra keys MUST NOT fail dump parse. Secrets MUST NOT appear in the dump. REST `/languages` MUST stay forbidden. Playwright MUST NOT enter the Action runtime.
+
+An explicit full Spotify dump MUST retain the allowed JSON from `GET /v1/me/player/currently-playing`, `GET /v1/me/player/recently-played`, and `GET /v1/me/top/tracks`. The Action MUST request widget-specific data. The top widget MUST request rankings without playback history. The now-playing widget MUST request current playback and MAY request recent history only when a successful current request yields no usable item. Selected scopes and endpoint failures MUST remain separate per widget. Both views MUST share the in-run token exchange. Widget limits MUST still run in the widget. Album art URLs and unknown response keys MUST remain usable in provider data. The Action MUST bound provider reads and MUST NOT persist secrets, use REST `/languages`, or include a browser runtime.
 
 #### Scenario: Dump keeps currently-playing, recently-played, and top tracks
-- **WHEN** the Spotify client fetches
-- **THEN** the typed dump MUST include currently-playing, recently-played, and top-tracks JSON (204 currently-playing MAY be `null`)
+
+- **WHEN** the Spotify client is explicitly asked for a full dump
+- **THEN** the typed dump MUST include currently-playing, recently-played, and top-tracks JSON and 204 currently-playing MUST be represented as `null`
 
 #### Scenario: Album art URLs stay in the dump
-- **WHEN** a track object in the dump has `album.images`
-- **THEN** those image URLs MUST remain in the cached dump for the Image bit to read
+
+- **WHEN** a returned track object has `album.images`
+- **THEN** those image URLs MUST remain readable by the card
 
 #### Scenario: Extra dump keys do not fail parse
+
 - **WHEN** the dump includes unexpected keys
 - **THEN** parse MUST succeed and widgets MUST still read known fields
+
+#### Scenario: Optional history scope is unavailable
+
+- **WHEN** current playback responds successfully with no playable item and recent-history authorization is absent
+- **THEN** the playback widget MUST use its empty state and rankings MUST be independent of the history outcome
 
 ### Requirement: Spotify secrets never persist or log
 Refresh token, access token, and client secret MUST NEVER appear in logs, widget payloads, typed dumps, or cache keys. Client id MUST NOT be written into yaml or widget payloads. Access tokens MUST NOT persist across Action runs. In-run memory MAY hold the access token. Cache keys MUST use `auth` `"bearer"` (never the secret). Header helpers that omit Authorization MUST return `{}` and MUST NOT return `{ Authorization: "" }`.
@@ -1248,7 +1257,7 @@ The leetcode integration MUST call `leetcode.com` directly. It MUST NOT use a co
 ### Requirement: chesscom integration is auth-none JSON with User-Agent
 Integration `chesscom` MUST use auth `none`. It MUST GET JSON from
 `https://api.chess.com` only. Every chess.com request MUST send identifying
-header `User-Agent: profile-bits-chesscom/0 (+https://github.com/wyattowalsh/profile-bits)`
+header `User-Agent: profile-bits-chesscom/0 (+https://github.com/wyatt9000/profile-bits)`
 and MUST NOT send `Authorization` (including `Authorization: ""`). Yaml MUST
 NOT add a chess token or `plugin_*_*_*` inputs. Empty GitHub tokens MUST
 still fail the job. REST `/languages` MUST stay forbidden. Playwright MUST
@@ -1476,3 +1485,97 @@ NOT run `author-integration add` for `github`, `wakatime`, `rss`, or
 - **THEN** Wave 3 MAY run `author-integration add steam` with scheme
   `query-key` and MUST NOT run `author-integration add` for `github`,
   `wakatime`, `rss`, or `http`
+
+### Requirement: Pin configurable provider connections
+
+GitLab, Lemmy, and Mastodon default connections MUST use the validated public-unicast DNS answers, and MUST validate each permitted redirect hop under their existing per-provider origin and credential policy. DNS and response reads MUST use the request cancellation deadline.
+
+#### Scenario: A configurable provider gets a validated public address
+
+- **WHEN** the provider resolves a permitted HTTPS host to validated addresses
+- **THEN** the transport MUST connect using those addresses and retain the original TLS hostname
+
+#### Scenario: DNS or a read is canceled
+
+- **WHEN** the caller cancels during DNS resolution or a response read
+- **THEN** the client MUST stop waiting for the work and MUST NOT proceed to a new hop
+
+### Requirement: Bound fixed-provider response bodies
+
+Chess.com, Lichess, LeetCode's GraphQL client, and Steam MUST bound requests and decoded response bodies, and their fixed-origin transports MUST reject redirects. A body exceeding the byte limit MUST be rejected without buffering the entire response.
+
+#### Scenario: A streamed provider response exceeds the cap
+
+- **WHEN** a provider returns a decoded response larger than the permitted byte budget
+- **THEN** the client MUST cancel the body and report a classified widget failure
+
+### Requirement: Stop waiting for expired provider work
+
+RSS and HTML scrapes MUST apply their request deadline to DNS, response headers, and response reads. RSS retries MUST observe caller cancellation. The LeetCode HTML fallback MUST inherit the caller signal. WakaTime DNS MUST have a finite deadline even without an explicit caller signal. Discarded HTTP, RSS, and HTML response bodies MUST be canceled.
+
+#### Scenario: A provider operation is still pending at cancellation
+
+- **WHEN** the provider DNS resolver, header request, or retry delay remains pending after the applicable deadline or caller cancellation
+- **THEN** the client MUST stop waiting and MUST NOT proceed with another request under the expired signal
+
+#### Scenario: An abandoned header request returns a response
+
+- **WHEN** a provider transport returns a response after its caller has stopped waiting on the request deadline or cancellation
+- **THEN** the client MUST cancel that response body without delaying the original cancellation or resuming the request
+
+#### Scenario: A GitHub request is canceled in the serial queue
+
+- **WHEN** the request deadline or caller cancellation arrives before the request begins
+- **THEN** the caller MUST stop waiting and the queued request MUST NOT issue network I/O
+- **AND** other requests MUST remain serialized behind any active request
+
+### Requirement: Credential-scoped response caches
+
+GitHub and WakaTime clients MUST partition shared response caches by credential without putting the original token into the cache key. GitHub REST and GraphQL entry points MUST apply the same partition when called directly with an injected cache.
+
+#### Scenario: Clients share an injected cache
+
+- **WHEN** two clients use the same cache and look up the same resource with different credentials
+- **THEN** each client MUST retrieve or reuse only the result scoped to its own credential
+
+### Requirement: Each caller owns its wait for a shared GitHub request
+
+GitHub cache callers sharing pending work MUST be able to stop waiting independently when their signal cancels or their budget expires. Canceling one caller MUST preserve the request for the callers still waiting. When all callers stop waiting, the cache MUST cancel the shared work and remove the pending entry. An active request MUST retain its serial turn until its transport settles.
+
+#### Scenario: The caller that started the request leaves first
+
+- **WHEN** two callers share one pending REST or GraphQL request under the same credential and the original caller cancels
+- **THEN** that caller MUST stop waiting while an eligible second caller can still receive the response from the same transport
+
+#### Scenario: A shared request loses all callers while queued
+
+- **WHEN** all callers stop waiting before their shared request begins
+- **THEN** the queue MUST skip its transport and permit a subsequent caller to request fresh work
+
+### Requirement: Package widget data requests MUST be independently bounded
+
+npm and PyPI widget data loaders MUST request only the source needed by the selected widget. Repeated views of the same source and identity in a run MUST share the request. Full-dump consumers MAY still request both records. Requests MUST keep the current fixed HTTPS hosts, no Authorization, redirect rejection, request deadline, and 1 MiB decoded read limit.
+
+#### Scenario: Compact npm metadata
+
+- **WHEN** an npm package card requests metadata for a scoped or unscoped name
+- **THEN** the integration MUST use the registry's latest-version document and MUST NOT request download counts for the card
+
+#### Scenario: Bounded PyPI metadata
+
+- **WHEN** the documented PyPI project response contains a complete root `info` member within the bounded decoded prefix
+- **THEN** the integration MUST validate that member and cancel the rest of the stream without buffering the release file inventory
+
+#### Scenario: Invalid or unavailable metadata
+
+- **WHEN** the metadata request fails or the required fields are malformed, missing, or beyond the decoded limit
+- **THEN** the metadata widget MUST fail independently of the downloads request
+
+### Requirement: WakaTime loads MUST support caller cancellation
+
+When a WakaTime load receives an abort signal, cancellation MUST stop awaiting network work and retry delays, and MUST NOT trigger additional provider requests. Existing retry classification, pinned transport, body budgets and authentication MUST remain in effect for active runs.
+
+#### Scenario: Cancellation during WakaTime backoff
+
+- **WHEN** a WakaTime fetch receives a retryable status and the run aborts during its backoff
+- **THEN** the client MUST surface cancellation without starting another request

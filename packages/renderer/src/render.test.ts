@@ -52,16 +52,30 @@ function assertMagic(format: StillFormat, bytes: Uint8Array): void {
 
   if (format === "jpeg") {
     expect(startsWith(bytes, [0xff, 0xd8, 0xff])).toBe(true);
+    const buffer = Buffer.from(bytes);
+    const frame = buffer.indexOf(Buffer.from([0xff, 0xc0]));
+    expect(frame).toBeGreaterThan(0);
+    expect([
+      buffer.readUInt16BE(frame + 7),
+      buffer.readUInt16BE(frame + 5),
+    ]).toEqual([480, 160]);
     return;
   }
 
   if (format === "webp") {
     expect(Buffer.from(bytes.subarray(0, 4)).toString("ascii")).toBe("RIFF");
     expect(Buffer.from(bytes.subarray(8, 12)).toString("ascii")).toBe("WEBP");
+    const buffer = Buffer.from(bytes);
+    expect(buffer.toString("ascii", 12, 16)).toBe("VP8L");
+    const packed = buffer.readUInt32LE(21);
+    expect([(packed & 0x3fff) + 1, ((packed >>> 14) & 0x3fff) + 1]).toEqual([
+      480, 160,
+    ]);
     return;
   }
 
   expect(startsWith(bytes, [0x00, 0x00, 0x01, 0x00])).toBe(true);
+  expect([bytes[6], bytes[7]]).toEqual([240, 80]);
 }
 
 describe("still format smoke", () => {

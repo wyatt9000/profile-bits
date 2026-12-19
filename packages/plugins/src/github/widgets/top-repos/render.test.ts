@@ -110,7 +110,7 @@ describe("top-repos widget", () => {
       payload: githubDumpFromFixtures(),
       options: { "top-repos": { limit: 1 } },
     });
-    expect(element.props.items).toEqual(model.items);
+    expect(element.props).toHaveProperty("items", model.items);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });

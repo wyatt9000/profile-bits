@@ -1,83 +1,139 @@
-import { readFile } from "node:fs/promises";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("fumadocs-ui/page", () => ({
-  DocsPage: ({ children }: { children?: import("react").ReactNode }) =>
-    createElement("div", { "data-slot": "docs-page" }, children),
-  DocsTitle: ({ children }: { children?: import("react").ReactNode }) =>
-    createElement("h1", null, children),
-  DocsDescription: ({ children }: { children?: import("react").ReactNode }) =>
-    createElement("p", null, children),
-  DocsBody: ({ children }: { children?: import("react").ReactNode }) =>
-    createElement("div", null, children),
+vi.mock("@/lib/docs-source", async () => {
+  const { loader } = await import("fumadocs-core/source");
+  const githubPageData = {
+    title: "GitHub pack",
+    description: "Configure the GitHub widgets.",
+    async load() {
+      return {
+        body: () => createElement("h2", { id: "widgets" }, "Widgets"),
+        toc: [{ title: "Widgets", url: "#widgets", depth: 2 }],
+        structuredData: {
+          headings: [{ id: "widgets", content: "Widgets" }],
+          contents: [{ heading: "widgets", content: "Contribution calendar" }],
+        },
+      };
+    },
+  };
+
+  return {
+    docsSource: loader({
+      baseUrl: "/docs",
+      source: {
+        files: [
+          {
+            type: "page",
+            path: "index.mdx",
+            data: {
+              title: "Profile Bits documentation",
+              description: "Create widgets for a GitHub profile.",
+              structuredData: { headings: [], contents: [] },
+            },
+          },
+          {
+            type: "page",
+            path: "github.mdx",
+            data: githubPageData,
+          },
+        ],
+      },
+    }),
+  };
+});
+
+vi.mock("fumadocs-ui/layouts/docs/page", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("fumadocs-ui/layouts/docs/page")>()),
+  DocsPage: ({
+    children,
+    toc,
+  }: {
+    children: ReactNode;
+    toc: { url: string }[];
+  }) => createElement("article", { "data-toc": toc[0]?.url }, children),
+  EditOnGitHub: ({ href }: { href: string }) => createElement("a", { href }),
 }));
 
-import GitHubPackDocsPage, { metadata } from "./page";
+vi.mock("next/navigation", () => ({
+  notFound() {
+    throw new Error("NEXT_HTTP_ERROR_FALLBACK;404");
+  },
+}));
 
-const PAGE_URL = new URL("./page.tsx", import.meta.url);
+import { GET as getSearchResults } from "../api/search/route";
+import DocumentationPage, {
+  dynamicParams,
+  generateMetadata,
+  generateStaticParams,
+} from "./[[...slug]]/page";
 
-describe("/docs page (server)", () => {
-  it("is a TSX stub, not a Fumadocs MDX tree", async () => {
-    const source = await readFile(PAGE_URL, "utf8");
+describe("documentation routes", () => {
+  it("builds the docs index and named pages from the content source", async () => {
+    expect(dynamicParams).toBe(false);
+    expect(generateStaticParams()).toEqual(
+      expect.arrayContaining([{ slug: [] }, { slug: ["github"] }]),
+    );
 
-    expect(source).not.toContain("use client");
-    expect(source).toContain('from "fumadocs-ui/page"');
-    expect(source).not.toContain("content/docs");
-    expect(source).not.toContain("fumadocs-mdx");
-    expect(source).not.toContain("getMDXComponents");
-    expect(source).not.toContain("@/.source");
-    expect(source).not.toContain("generateStaticParams");
-    expect(source).not.toContain("redirect(");
+    await expect(
+      generateMetadata({ params: Promise.resolve({}) }),
+    ).resolves.toEqual({
+      title: "Profile Bits documentation",
+      description: "Create widgets for a GitHub profile.",
+    });
+    await expect(
+      generateMetadata({ params: Promise.resolve({ slug: ["github"] }) }),
+    ).resolves.toEqual({
+      title: "GitHub pack",
+      description: "Configure the GitHub widgets.",
+    });
   });
 
-  it("locks layout preview, relative embeds, gist output_action, 480×160, and Takumi", async () => {
-    const source = await readFile(PAGE_URL, "utf8");
-    const html = renderToStaticMarkup(createElement(GitHubPackDocsPage));
+  it("renders source content, its table of contents, and the GitHub edit link", async () => {
+    const html = renderToStaticMarkup(
+      await DocumentationPage({
+        params: Promise.resolve({ slug: ["github"] }),
+      }),
+    );
 
-    expect(metadata.title).toBe("GitHub pack");
-    expect(metadata.description).toContain("480×160");
-
-    for (const copy of [
-      "layout preview only",
-      "not a public embed API",
-      "![](./profile-bits/…)",
-      "Gist is an optional",
-      "output_action",
-      "not a CDN",
-      "480×160",
-      "Takumi",
-      "Docs chrome",
-    ] as const) {
-      expect(source).toContain(copy);
-      expect(html).toContain(copy);
-    }
-
-    expect(html).toContain("not as a docs-chrome React tree");
-    expect(html).toContain("renderSvg");
-    expect(html).toContain("renderAnimation");
-    expect(html).toContain('href="/playground"');
+    expect(html).toContain("GitHub pack</h1>");
+    expect(html).toContain('data-toc="#widgets"');
+    expect(html).toContain('<h2 id="widgets">Widgets</h2>');
+    expect(html).toContain(
+      'href="https://github.com/wyatt9000/profile-bits/edit/main/apps/docs/content/docs/github.mdx"',
+    );
   });
 
-  it("notes named catalog yaml theme, generate picker, named-id Action, and preview is not an embed API", async () => {
-    const source = await readFile(PAGE_URL, "utf8");
-    const html = renderToStaticMarkup(createElement(GitHubPackDocsPage));
+  it("returns not found for an unregistered slug", async () => {
+    const params = Promise.resolve({ slug: ["missing"] });
 
-    for (const copy of [
-      "named catalog id or custom mix",
-      "picker applies it",
-      "named-id only",
-      "POST /api/preview",
-      "not an embed API",
-    ] as const) {
-      expect(source).toContain(copy);
-      expect(html).toContain(copy);
-    }
+    await expect(DocumentationPage({ params })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+    await expect(generateMetadata({ params })).rejects.toThrow(
+      "NEXT_HTTP_ERROR_FALLBACK;404",
+    );
+  });
+});
 
-    expect(html).toContain('href="/generate"');
-    expect(html).toContain("demo");
-    expect(html).toContain("stats");
-    expect(html).toContain("languages");
+describe("GET /api/search", () => {
+  it("indexes lazily loaded MDX text under its heading URL", async () => {
+    const response = await getSearchResults(
+      new Request("http://localhost/api/search?query=contribution%20calendar"),
+    );
+
+    expect(response.ok).toBe(true);
+    await expect(response.json()).resolves.toContainEqual(
+      expect.objectContaining({ url: "/docs/github#widgets" }),
+    );
+  });
+
+  it("returns an empty result when no search query is supplied", async () => {
+    const response = await getSearchResults(
+      new Request("http://localhost/api/search"),
+    );
+
+    await expect(response.json()).resolves.toEqual([]);
   });
 });

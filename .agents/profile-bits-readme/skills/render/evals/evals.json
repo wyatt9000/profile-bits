@@ -24,10 +24,20 @@
     {
       "id": "relative-embeds",
       "prompt": "Paste README images for the generated widgets.",
-      "expected_output": "Relative ![](./profile-bits/\u2026) embeds. Do not use gist as a CDN.",
+      "expected_output": "Relative ![Description](./profile-bits/\u2026) embeds with meaningful alt text. Do not use gist as a CDN.",
       "assertions": [
-        "Uses relative profile-bits/ embeds",
+        "Uses relative profile-bits/ embeds with meaningful descriptions",
         "Does not treat gist as a CDN"
+      ]
+    },
+    {
+      "id": "update-existing-gist",
+      "prompt": "Publish the two standalone SVGs to my Gist.",
+      "expected_output": "Require a verified existing Gist ID and a user token in the environment before running a Gist update. A dashboard needs commit or pull-request delivery.",
+      "assertions": [
+        "Uses --output-action gist and --committer-gist with an existing ID",
+        "Does not create a new Gist or publish a dashboard to Gist",
+        "Keeps credentials out of flags, configuration and logs"
       ]
     },
     {

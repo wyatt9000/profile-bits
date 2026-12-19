@@ -17,7 +17,6 @@ export const ANIMATION_DURATION_MS_DEFAULT = 400;
 export type AnimationOptions = RenderAssetOptions & {
   fps?: number;
   durationMs?: number;
-  stylesheets?: readonly string[];
   keyframes?: Keyframes;
 };
 
@@ -71,8 +70,9 @@ export async function renderAnimation(
       format,
       scenes: [{ node, durationMs }],
       ...takumiRenderAssets(options),
-      stylesheets: options.stylesheets && [...options.stylesheets],
-      keyframes: options.keyframes,
+      ...(options.keyframes === undefined
+        ? {}
+        : { keyframes: options.keyframes }),
     });
 
     return bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);

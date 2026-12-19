@@ -230,7 +230,7 @@ plugins:
   github:
     widgets:
       repo:
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
 `,
     });
 
@@ -239,7 +239,7 @@ plugins:
     expect(config.plugins.github?.widgets?.demo).toBeUndefined();
     expect(config.plugins.github?.widgets?.repo).toEqual({
       ...REPO_OPTION_DEFAULTS,
-      repo: "wyattowalsh/profile-bits",
+      repo: "wyatt9000/profile-bits",
     });
   });
 
@@ -278,7 +278,7 @@ plugins:
   github:
     widgets:
       repo:
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include: [stars, views]
 `,
       }),
@@ -293,7 +293,7 @@ plugins:
   github:
     widgets:
       repo:
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include: []
 `,
       }),
@@ -308,7 +308,7 @@ plugins:
   github:
     widgets:
       repo:
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include_private: true
 `,
       }),
@@ -322,7 +322,7 @@ plugins:
   github:
     widgets:
       repo:
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include: [stars, forks, stars, issues]
 `,
     });

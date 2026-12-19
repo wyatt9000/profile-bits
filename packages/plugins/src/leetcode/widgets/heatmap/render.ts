@@ -17,7 +17,10 @@ type HeatmapCardInput = {
 export async function buildHeatmapCard(input: HeatmapCardInput): Promise<Node> {
   const model = heatmapViewModel(input.payload);
   const node = await fromJsx(
-    createElement(HeatmapWidget, { ...model, theme: input.theme }),
+    createElement(HeatmapWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

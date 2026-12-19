@@ -23,6 +23,7 @@ export function StackBar({ segments, height = STACK_HEIGHT }: StackBarProps) {
   );
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-row"
       style={{
         display: "flex",

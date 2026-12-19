@@ -142,7 +142,7 @@ describe("createSpotifyRenderWidget", () => {
     ]);
   });
 
-  it("passes a run signal to selection and opt-in media preparation", async () => {
+  it("isolates the provider signal and passes the card signal to media preparation", async () => {
     const { signal } = new AbortController();
     const fetchDump = vi.fn<SpotifyDumpClient["fetchDump"]>(async () => ({
       top_tracks: { items: [] },
@@ -157,12 +157,36 @@ describe("createSpotifyRenderWidget", () => {
     });
     expect(fetchDump).toHaveBeenCalledExactlyOnceWith({
       widget: "top",
-      signal,
+      signal: expect.any(AbortSignal),
     });
+    expect(fetchDump.mock.calls[0]?.[0]?.signal).not.toBe(signal);
     expect(prepareMedia).toHaveBeenCalledExactlyOnceWith(
       expect.any(Object),
       signal,
     );
+  });
+
+  it("cancels one waiter without aborting a second reader of that snapshot", async () => {
+    const ready = Promise.withResolvers<AbortSignal | undefined>();
+    const response = Promise.withResolvers<unknown>();
+    const fetchDump = vi.fn<SpotifyDumpClient["fetchDump"]>(async (demand) => {
+      ready.resolve(demand?.signal);
+      return response.promise;
+    });
+    const render = createSpotifyRenderWidget({ client: { fetchDump } });
+    const first = new AbortController();
+    const abandoned = render({ ...request("top"), signal: first.signal });
+    const keep = render({
+      ...request("top"),
+      signal: new AbortController().signal,
+    });
+    const shared = await ready.promise;
+    first.abort(new Error("removed card"));
+    await expect(abandoned).rejects.toThrow("removed card");
+    expect(shared?.aborted).toBe(false);
+    response.resolve({ top_tracks: { items: [] } });
+    await expect(keep).resolves.toMatchObject({ outcome: "render" });
+    expect(fetchDump).toHaveBeenCalledOnce();
   });
 
   it("throws for a widget this pack does not own", async () => {

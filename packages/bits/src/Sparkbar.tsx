@@ -51,6 +51,7 @@ export function Sparkbar({
   const peak = peakOf(values);
   return (
     <div
+      aria-hidden="true"
       tw="flex flex-row items-end"
       style={{
         display: "flex",

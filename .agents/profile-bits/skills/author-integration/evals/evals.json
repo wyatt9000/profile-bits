@@ -29,13 +29,14 @@
     {
       "id": "github-fetch-policy",
       "prompt": "Show me the GitHub fetch-policy / crawl locks for the github integration.",
-      "expected_output": "Load github-fetch crawl locks only: REST GET /users/{login} + paginated /repos with encodeURIComponent(login) on REST {login} segments; when include_private and canPrivate and probe login equals user, authenticated GET /user/repos (no login segment); filter forks/archived then cap 500; GraphQL nodes(ids:) batches of 100; never REST /languages. Do not copy templates. Do not overwrite live github client.ts. Distinct from add-github.",
+      "expected_output": "Load github-fetch crawl locks only: REST GET /users/{login} + paginated /repos with encodeURIComponent(login) on REST {login} segments; when include_private and canPrivate and probe login equals user, authenticated GET /user/repos (no login segment); filter forks/archived then cap 500; initial GraphQL nodes(ids:) batches of 100 with language pageInfo and name/color/id; follow pending connections with batched per-repo cursors; never REST /languages. Do not copy templates. Do not overwrite live github client.ts. Distinct from add-github.",
       "assertions": [
         "Treats fetch-policy as distinct from add-github",
         "Requires encodeURIComponent(login) on REST {login} path segments",
         "Requires authenticated GET /user/repos with no login segment when include_private and canPrivate and probe login equals user",
         "Requires filter forks/archived then cap 500",
-        "Requires GraphQL nodes(ids:) batches of 100",
+        "Requires initial GraphQL nodes(ids:) batches of 100",
+        "Keeps language name/color/id and follows only pending connections with batched cursors",
         "Refuses REST GET /repos/{owner}/{repo}/languages",
         "Does not copy templates or overwrite packages/integrations/src/github/client.ts"
       ]
@@ -233,7 +234,9 @@
       "expected_output": "There is no default auth.ts.template. Copy from the six-file scheme\u2192filename table, not by interpolating auth.{{scheme}}.ts.template. static/rss/leetcode/chesscom/lichess \u2192 auth.none.ts.template; github (new-id only) \u2192 auth.github-bearer.ts.template; wakatime (new-id only) \u2192 auth.wakatime-basic.ts.template; http (new-id only) \u2192 auth.http-optional.ts.template; query-key (new-id only) \u2192 auth.query-key.ts.template; oauth-refresh (new-id only) \u2192 auth.oauth-refresh.ts.template. New id linear with OpenSpec-named scheme http-optional copies auth.http-optional.ts.template (does not stop). Named schemes query-key and oauth-refresh copy their templates and do not stop. Unknown scheme oauth2 stops. Do not invent auth.oauth2.ts.template or auth.ts.template. Templates are for new ids; do not emit a parallel auth.ts onto live github/wakatime/rss/http. WakaTime Authorization is RFC Basic base64(api_key + \":\"), never Bearer, never decideActionToken, never ?api_key=. http optional: unset token sends no Authorization; whitespace is fail_widget not fail_job; never decideActionToken. query-key injects ?key= at send time and never sends Authorization Bearer. oauth-refresh exchanges grant_type=refresh_token then sends Authorization Bearer the access token; client id/secret are named env, not yaml. Does not copy github decideActionToken into wakatime, http, query-key, or oauth-refresh auth.",
       "assertions": [
         "WakaTime Authorization is RFC Basic base64(api_key + \":\"), never Bearer, never decideActionToken, never ?api_key=",
-        "http optional: unset token sends no Authorization; whitespace is fail_widget not fail_job; never decideActionToken",
+        "http optional: unset token sends no Authorization; a blank configured token yields structured outcome fail_widget at send before HTTP; never decideActionToken",
+        "Keeps named provider operations and fixed HTTPS endpoints, not a fallback transport for arbitrary URLs",
+        "Verifies query-key on the wire and verifies OAuth exchange before resource authorization with mocked HTTP",
         "Does not copy github decideActionToken into wakatime or http auth",
         "Copies the scheme file from the six-file scheme\u2192filename table, not a default auth.ts.template",
         "A new id whose OpenSpec-named scheme is http-optional copies auth.http-optional.ts.template and does not stop",

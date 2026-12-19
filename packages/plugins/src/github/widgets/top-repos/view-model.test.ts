@@ -47,6 +47,7 @@ describe("topReposViewModel dump select", () => {
     const model = topReposViewModel({
       repositories: [
         { name: "zero", stargazers_count: 0, forks_count: 1 },
+        { name: "unknown", forks_count: 12 },
         { full_name: "octocat/named", stargazers_count: 3, forks_count: 0 },
       ],
     });

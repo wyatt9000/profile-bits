@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Project Persona — Folded Prism">
+  <defs>
+    <clipPath id="persona-outline">
+      <path clip-rule="evenodd" d="M8 4H20Q24 4 24 8V12L28 16H24V20H20V24H24V28H8Q4 28 4 24V8Q4 4 8 4ZM18 10V14H22V10ZM8 20V24H16V20Z"/>
+    </clipPath>
+    <clipPath id="face-fold">
+      <path d="M16.4 2C16.9 6.8 14.2 12.4 15.6 15.6C17.5 20.4 19.5 22.1 18 30H30V2Z"/>
+    </clipPath>
+    <linearGradient id="tile-cobalt" gradientUnits="userSpaceOnUse" x1="4" y1="13" x2="19" y2="28">
+      <stop stop-color="#5368e6"/>
+      <stop offset="1" stop-color="#375fdb"/>
+    </linearGradient>
+    <linearGradient id="tile-iris" gradientUnits="userSpaceOnUse" x1="4" y1="4" x2="17" y2="16">
+      <stop stop-color="#a04be0"/>
+      <stop offset=".48" stop-color="#8c4fdf"/>
+      <stop offset="1" stop-color="#744cdb"/>
+    </linearGradient>
+    <linearGradient id="face-periwinkle" gradientUnits="userSpaceOnUse" x1="16" y1="4" x2="28" y2="17">
+      <stop stop-color="#6664ed"/>
+      <stop offset="1" stop-color="#485bda"/>
+    </linearGradient>
+    <linearGradient id="face-azure" gradientUnits="userSpaceOnUse" x1="17" y1="17" x2="27" y2="28">
+      <stop stop-color="#218cc5"/>
+      <stop offset="1" stop-color="#1976d7"/>
+    </linearGradient>
+    <linearGradient id="persona-bit" gradientUnits="userSpaceOnUse" x1="26" y1="4" x2="30" y2="8">
+      <stop stop-color="#a04be0"/>
+      <stop offset="1" stop-color="#7952de"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#persona-outline)">
+    <path fill="url(#tile-cobalt)" d="M2 2H30V30H2Z"/>
+    <path fill="url(#tile-iris)" d="M2 2H26V15C19 13.5 17 11.5 12 13C8 14.2 6 17.2 2 17.5Z"/>
+    <g clip-path="url(#face-fold)">
+      <path fill="url(#face-azure)" d="M2 2H30V30H2Z"/>
+      <path fill="url(#face-periwinkle)" d="M2 2H30V17C25 15 23 16.2 19 18.6C16 20.6 11 21.4 2 19Z"/>
+    </g>
+  </g>
+  <rect x="26" y="4" width="4" height="4" rx="1" fill="url(#persona-bit)"/>
+</svg>

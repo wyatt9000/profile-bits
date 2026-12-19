@@ -72,7 +72,7 @@ describe("W1-M-01 marketplace operator checklist", () => {
   });
 
   it("requires live pin @v1 and Marketplace output_action commit, not CLI none", () => {
-    expect(checklist).toContain("uses: wyattowalsh/profile-bits@v1");
+    expect(checklist).toContain("uses: wyatt9000/profile-bits@v1");
     expect(checklist).toContain("MUST NOT use `@main`");
     expect(checklist).toContain("`output_action` is **`commit`**");
     expect(checklist).toContain("CLI default `none`");
@@ -110,7 +110,7 @@ describe("W1-M-01 git preconditions for the listing", () => {
 
   it("keeps Marketplace README pin at orphan @v1", () => {
     const body = read(ACTION_README);
-    expect(body).toMatch(/uses:\s+wyattowalsh\/profile-bits@v1/);
+    expect(body).toMatch(/uses:\s+wyatt9000\/profile-bits@v1/);
     expect(body).not.toMatch(/uses:\s+\S+@main\b/);
     expect(body).not.toContain("profile-bits@main");
     expect(body).toContain("does **not** patch consumer `README.md`");
@@ -174,7 +174,7 @@ describe("W1-M-01 git preconditions for the listing", () => {
       "- [ ] 5.1 Publish or update the GitHub Marketplace listing from the orphan `@v1` tree after a `workflow_dispatch` of `release.yml`.",
     );
     expect(tasks).toContain(
-      "- [ ] 5.2 Confirm the live listing usage snippet is `uses: wyattowalsh/profile-bits@v1`",
+      "- [ ] 5.2 Confirm the live listing usage snippet is `uses: wyatt9000/profile-bits@v1`",
     );
   });
 });

@@ -26,7 +26,7 @@ files; `just render` / `pnpm render` is the same engine locally.
 | yaml / `.github/profile-bits.yml` | Write config SSOT (`additionalProperties: false`) |
 | workflow / Action `with:` | Thin inputs only; never `plugin_*_*_*` |
 | `just render` / `pnpm render` | Shell out; default `output_action: none` |
-| README embeds | Relative `![](./profile-bits/…)` |
+| README embeds | Relative `![Description](./profile-bits/…)` |
 | `packages/**` / author-bit / pack | Stop → sibling `.agents/profile-bits` |
 | MCP, flatten, embed API, `runMain` | Refuse |
 
@@ -35,8 +35,8 @@ files; `just render` / `pnpm render` is the same engine locally.
 1. Write or update `.github/profile-bits.yml` (config SSOT,
    `additionalProperties: false`).
 2. Write or update a thin GitHub Actions workflow (thin `with:` keys only).
-3. Run `just render` or `pnpm render`. Agents and CI should pass
-   `-- --json --no-input --quiet`.
+3. Run `just render` or `pnpm render` with the requested account. Agents
+   and CI should also pass `--json --no-input --quiet` after the separator.
 4. Paste relative README embeds for the files the CLI wrote.
 5. Stop. Do not author `packages/**`.
 
@@ -47,26 +47,32 @@ Default CLI `output_action` is `none`: write files under yaml `output_dir`
 unless the user asked. Do not invent a second renderer. Do not call
 `POST /api/preview` (docs layout preview only, not an embed API).
 
+For the GitHub config below, set `GITHUB_TOKEN` in the environment and
+replace `octocat` with the intended account. Choose either wrapper.
+
 ```bash
-just render
-pnpm render
+just render -- --user octocat
+pnpm render -- --user octocat
 ```
 
-Agent / CI (JSON on stdout, no prompts, quiet stderr):
+Agents and CI can read the JSON result on stdout without prompts.
 
 ```bash
-just render -- --json --no-input --quiet
-pnpm render -- --json --no-input --quiet
+just render -- --user octocat --json --no-input --quiet
+pnpm render -- --user octocat --json --no-input --quiet
 ```
 
 `--json` stdout is `{ files, skipped, did_commit }`. Tokens must never appear
 in stdout, stderr, JSON, yaml, README, or command logs.
 
-Gist only when the user asked:
+Only update a Gist when the user explicitly requests it. For standalone
+SVG files, set `GIST_ID` to the existing destination ID and supply a user
+token with Gist access through `GITHUB_TOKEN`. Verify the destination
+before updating it. For a dashboard use commit or pull-request delivery.
 
 ```bash
-just render -- --output-action gist
-pnpm render -- --output-action gist
+just render -- --user octocat --output-action gist --committer-gist "$GIST_ID"
+pnpm render -- --user octocat --output-action gist --committer-gist "$GIST_ID"
 ```
 
 `--output-action` values are `none` | `commit` | `pull-request` | `gist`.
@@ -123,7 +129,9 @@ Use thin workflow `with:` keys from `ActionInputsSchema` and generated
 `action.yml`. Never add flattened `plugin_<plugin>_<widget>_<option>` inputs or
 pack-enable booleans.
 
-Pin `@v1` (orphan release tag), not `main`:
+The example requires a published `wyatt9000/profile-bits@v1` release with
+the requested features. Check that release before enabling the workflow.
+Confirm that the repository owner is the intended account.
 
 ```yaml
 name: Profile Bits
@@ -138,7 +146,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wyattowalsh/profile-bits@v1
+      - uses: wyatt9000/profile-bits@v1
         with:
           user: ${{ github.repository_owner }}
           github_token: ${{ github.token }}
@@ -155,8 +163,8 @@ Never paste token literals into yaml.
 Default delivery is **relative committed files**. After a local render:
 
 ```md
-![](./profile-bits/stats.svg)
-![](./profile-bits/languages.svg)
+![GitHub followers, repositories and stars](./profile-bits/stats.svg)
+![GitHub languages by bytes](./profile-bits/languages.svg)
 ```
 
 Match `output_dir` + widget `filename` + format. Dark pair files are
@@ -209,7 +217,7 @@ Redirect those requests. Do not implement them here.
 
 1. Empty `$ARGUMENTS` / help describe the flow and stop if the user only asked how.
 2. Yaml SSOT is `.github/profile-bits.yml`; never flattened `plugin_*_*_*` inputs.
-3. Paste relative `![](./profile-bits/…)` embeds; gist is not a CDN.
+3. Paste relative embeds with descriptive alt text. Gist is not a CDN.
 4. Never put tokens in yaml, README, workflow literals, or logs.
 5. Never document `POST /api/preview` as a public embed API.
 6. Never implement `runMain` or author `packages/**`.

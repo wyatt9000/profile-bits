@@ -18,7 +18,7 @@ import {
   type SkipFailOutcome,
   type TokenClass,
 } from "@profile-bits/core";
-import { GithubRequestCache } from "./cache.js";
+import { createGithubSnapshotCache, GithubRequestCache } from "./cache.js";
 import {
   type GithubProbeResult,
   mapGithubCapabilities,
@@ -70,6 +70,8 @@ export type GithubPayloadResource =
 
 export type GithubPayloadInput = {
   user: string;
+  /** Cancel only this request, retaining any equivalent requests still in use. */
+  signal?: AbortSignal | undefined;
   widget?: string;
   repo?: string;
   includePrivate: boolean;
@@ -105,7 +107,7 @@ export class GithubClientError extends Error {
       options?.cause === undefined ? undefined : { cause: options.cause },
     );
     this.outcome = outcome;
-    this.status = options?.status;
+    if (options?.status !== undefined) this.status = options.status;
   }
 }
 
@@ -142,12 +144,14 @@ export function createGithubClient(
   let tokenClass = inferGithubTokenClass(token);
   // Probe has not run yet: never invent matching "_"/"_" logins so a
   // ghp_/github_pat_ looks like canPrivate for every requested user.
-  let capabilities: Capabilities = {
+  let capabilities: Capabilities = Object.freeze({
     canPrivate: false,
     canContributions: false,
-    canGist: tokenClass === "user_pat",
-  };
-  let probe: Promise<GithubProbeResult> | undefined;
+    canGist: false,
+  });
+  const snapshot = createGithubSnapshotCache<GithubWidgetPayload>();
+  let probe: GithubProbeResult | undefined;
+  let probeFailure: GithubClientError | undefined;
   let runBudget: GithubRequestBudget | undefined;
 
   const client: GithubClient = {
@@ -165,26 +169,51 @@ export function createGithubClient(
 
   async function probeCapabilities(
     user = configuredUser,
+    budget = getBudget(),
   ): Promise<Capabilities> {
-    const identity = await ensureProbe();
+    budget.signal.throwIfAborted();
+    if (publicOnly) return capabilities;
+    const identity = await ensureProbe(budget);
+    budget.signal.throwIfAborted();
     tokenClass = inferGithubTokenClass(token, identity);
-    capabilities = mapGithubCapabilities({
-      probe: identity,
-      configuredUser: resolveLogin(user, configuredUser),
-      tokenClass,
-    });
+    capabilities = Object.freeze(
+      mapGithubCapabilities({
+        probe: identity,
+        configuredUser: resolveLogin(user, configuredUser),
+        tokenClass,
+      }),
+    );
     return capabilities;
   }
 
   async function loadPayload(
-    payloadInput: GithubPayloadInput,
+    request: GithubPayloadInput,
   ): Promise<GithubWidgetPayload> {
-    const login = resolveLogin(payloadInput.user, configuredUser);
-    const budget = getBudget();
+    const login = resolveLogin(request.user, configuredUser);
+    const payloadInput = {
+      ...request,
+      user: login,
+      ...(request.resources === undefined
+        ? {}
+        : { resources: [...request.resources] }),
+    };
+    const run = getBudget();
+    const budget = request.signal
+      ? { ...run, signal: AbortSignal.any([run.signal, request.signal]) }
+      : run;
     budget.signal.throwIfAborted();
-    const runCapabilities = publicOnly
-      ? undefined
-      : await probeCapabilities(login);
+    const runCapabilities = await probeCapabilities(login, budget);
+    return snapshot(githubPayloadKey(payloadInput), budget, async (work) =>
+      freezePayload(await fetchSnapshot(payloadInput, runCapabilities, work)),
+    );
+  }
+
+  async function fetchSnapshot(
+    payloadInput: GithubPayloadInput,
+    runCapabilities: Capabilities,
+    budget: GithubRequestBudget,
+  ): Promise<GithubWidgetPayload> {
+    const login = payloadInput.user;
 
     if (payloadInput.widget === "demo") {
       return { ...emptyGithubCrawl(login), languages: [] };
@@ -196,9 +225,9 @@ export function createGithubClient(
           repo: payloadInput.repo ?? "",
           token,
           cache,
-          publicOnly,
+          publicOnly: publicOnly || !runCapabilities.canPrivate,
           fetchImpl,
-          logger: runLog,
+          ...(runLog ? { logger: runLog } : {}),
           budget,
         });
         return {
@@ -215,7 +244,7 @@ export function createGithubClient(
     }
 
     const includePrivate = !publicOnly && payloadInput.includePrivate;
-    const canPrivate = runCapabilities?.canPrivate === true;
+    const canPrivate = runCapabilities.canPrivate;
     if (
       decideIncludePrivate({ includePrivate, canPrivate }) === "fail_widget"
     ) {
@@ -230,13 +259,13 @@ export function createGithubClient(
         login,
         token,
         cache,
-        publicOnly,
+        publicOnly: publicOnly || !canPrivate,
         includePrivate,
         canPrivate,
         includeForks: payloadInput.includeForks,
         includeArchived: payloadInput.includeArchived,
         fetchImpl,
-        logger: runLog,
+        ...(runLog ? { logger: runLog } : {}),
         budget,
       });
       const request = {
@@ -261,7 +290,7 @@ export function createGithubClient(
           wants("contributions")
             ? fetchContributionCalendar({
                 ...request,
-                canContributions: runCapabilities?.canContributions === true,
+                canContributions: runCapabilities.canContributions,
               })
             : undefined,
           wants("pinnedItems")
@@ -292,23 +321,53 @@ export function createGithubClient(
     }
   }
 
-  function ensureProbe(): Promise<GithubProbeResult> {
-    probe ??= fetchIdentityProbe({
-      token,
-      cache,
-      fetchImpl,
-      budget: getBudget(),
-    });
-    return probe;
+  async function ensureProbe(
+    budget: GithubRequestBudget,
+  ): Promise<GithubProbeResult> {
+    if (probeFailure) throw probeFailure;
+    if (probe) return probe;
+    try {
+      // cachedGithubGet coalesces the transport and tracks each waiter's signal.
+      probe = await fetchIdentityProbe({ token, cache, fetchImpl, budget });
+      return probe;
+    } catch (error) {
+      if (!budget.signal.aborted && error instanceof GithubClientError) {
+        probeFailure = error;
+      }
+      throw error;
+    }
   }
 
   function getBudget(): GithubRequestBudget {
-    runBudget ??= githubRequestBudget({
-      signal: options.signal,
-      timeoutMs: options.timeoutMs,
-    });
+    runBudget ??= githubRequestBudget(options);
     return runBudget;
   }
+}
+
+/** For resolved accounts within a single client (fixed endpoint and credential). */
+export function githubPayloadKey(input: GithubPayloadInput): string {
+  const login = input.user.trim().toLowerCase();
+  if (input.widget === "demo") return JSON.stringify(["demo", login]);
+  if (input.widget === "repo") {
+    return JSON.stringify(["repo", login, input.repo?.trim().toLowerCase()]);
+  }
+  return JSON.stringify([
+    "crawl",
+    login,
+    input.includePrivate,
+    input.includeForks,
+    input.includeArchived,
+    input.resources === undefined ? null : [...new Set(input.resources)].sort(),
+  ]);
+}
+
+/** The parsed dump contains plain JSON data, never transport or caller objects. */
+function freezePayload<T>(value: T): T {
+  if (value && typeof value === "object") {
+    for (const child of Object.values(value)) freezePayload(child);
+    Object.freeze(value);
+  }
+  return value;
 }
 
 export function inferGithubTokenClass(
@@ -389,12 +448,12 @@ function parseProbe(
   if (
     record == null ||
     typeof record.login !== "string" ||
-    record.login === ""
+    record.login.trim() === ""
   ) {
     return null;
   }
   return {
-    login: record.login,
+    login: record.login.trim(),
     type: typeof record.type === "string" ? record.type : "",
   };
 }
@@ -408,7 +467,7 @@ function wrapGithubDataError(
   }
   if (error instanceof GithubGraphqlError || error instanceof GithubRestError) {
     return new GithubClientError(error.outcome, error.message, {
-      status: error.status,
+      ...(error.status === undefined ? {} : { status: error.status }),
       cause: error,
     });
   }

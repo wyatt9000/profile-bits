@@ -3,6 +3,7 @@ import {
   CODING_LIMIT_MAX,
   CODING_LIMIT_MIN,
   CODING_OPTION_DEFAULTS,
+  type DashboardSource,
   FEED_ANIMATE_DEFAULT,
   FEED_FILENAME_DEFAULT,
   FEED_LIMIT_DEFAULT,
@@ -19,6 +20,15 @@ import {
   type WidgetOutputFile,
   widgetOutputFile,
 } from "@profile-bits/core";
+import { normalizeChessUsername } from "../../../../packages/integrations/src/chesscom/user";
+import { normalizeCodeforcesUser } from "../../../../packages/integrations/src/codeforces/user";
+import { normalizeCodewarsUser } from "../../../../packages/integrations/src/codewars/user";
+import { normalizeCrateName } from "../../../../packages/integrations/src/crates/crate";
+import { normalizeLobstersUser } from "../../../../packages/integrations/src/lobsters/user";
+import { normalizeNpmPackageName } from "../../../../packages/integrations/src/npm/package";
+import { normalizePypiProject } from "../../../../packages/integrations/src/pypi/project";
+import { normalizeRedditUsername } from "../../../../packages/integrations/src/reddit/user";
+import { pickPublicHttpsUrl } from "../preview/permalink";
 import { registeredWidgetsForPack } from "../preview/preview-registry";
 import {
   containsGithubCredential,
@@ -44,9 +54,13 @@ import {
 } from "../preview/types";
 
 /** Consumer pin. `@v1` is the floating tag on orphan `release/v1`, not `main`. */
-export const EXPORT_ACTION_USES = "wyattowalsh/profile-bits@v1";
+export const EXPORT_ACTION_USES = "wyatt9000/profile-bits@v1";
+export const ACCOUNT_PREREQUISITE =
+  "For private repositories or contributions, set PROFILE_BITS_GITHUB_TOKEN to a read token for the selected GitHub account. Review what the resulting images will disclose before publishing.";
+export const ACTION_PREREQUISITE = `Before enabling the workflow, verify that ${EXPORT_ACTION_USES} is published and points to the packaged Action.`;
 
 export const EXPORT_CONFIG_PATH = ".github/profile-bits.yml";
+export const EXPORT_WORKFLOW_PATH = ".github/workflows/profile-bits.yml";
 
 export const EXPORT_OUTPUT_ACTIONS = [
   "none",
@@ -55,6 +69,7 @@ export const EXPORT_OUTPUT_ACTIONS = [
   "gist",
 ] as const;
 export type ExportOutputAction = (typeof EXPORT_OUTPUT_ACTIONS)[number];
+export type ExportWorkflowTrigger = "daily" | "manual";
 
 /** Thin `with:` keys the emitter may write. Widget options belong in config yaml. */
 export const EXPORT_THIN_WITH_KEYS = [
@@ -91,18 +106,33 @@ const CUSTOM_WIDGETS = [
 ] as const satisfies readonly WidgetId[];
 const CUSTOM_WIDGET_IDS = new Set<WidgetId>(CUSTOM_WIDGETS);
 
-const PACKAGE_EXAMPLES = {
-  crates: "serde",
-  npm: "react",
-  pypi: "requests",
+const PACKAGE_SOURCES = {
+  crates: { sample: "serde", normalize: normalizeCrateName },
+  npm: { sample: "react", normalize: normalizeNpmPackageName },
+  pypi: { sample: "requests", normalize: normalizePypiProject },
 } as const;
 
-const ACCOUNT_EXAMPLES = {
-  hackernews: "pg",
-  lobsters: "jcs",
-  bluesky: "bsky.app",
-  devto: "ben",
-  codeforces: "tourist",
+function handle(value: string): string | undefined {
+  return /^[A-Za-z0-9_.-]+$/.test(value) && value !== "." && value !== ".."
+    ? value
+    : undefined;
+}
+
+const ACCOUNT_SOURCES = {
+  hackernews: { sample: "pg", normalize: handle },
+  lobsters: { sample: "jcs", normalize: normalizeLobstersUser },
+  bluesky: {
+    sample: "bsky.app",
+    normalize: (value: string) =>
+      value.includes(".") ? handle(value) : undefined,
+  },
+  devto: { sample: "ben", normalize: handle },
+  codeforces: { sample: "tourist", normalize: normalizeCodeforcesUser },
+  codewars: { sample: "sample_user", normalize: normalizeCodewarsUser },
+  reddit: { sample: "sample_user", normalize: normalizeRedditUsername },
+  chess: { sample: "sample_player", normalize: normalizeChessUsername },
+  leetcode: { sample: "sample_user", normalize: handle },
+  steam: { sample: "sample_player", normalize: handle },
 } as const;
 
 /** Playground sample https URLs so rss/json rails parse without visitor input. */
@@ -177,11 +207,14 @@ const REPO_OPTION_DEFAULTS: {
 
 /** Workflow expressions for the repository token and named secrets. */
 const GITHUB_TOKEN_EXPR = `\${{ github.token }}`;
+const ACCOUNT_TOKEN_EXPR = `\${{ secrets.PROFILE_BITS_GITHUB_TOKEN }}`;
 const GITHUB_USER_EXPR = `\${{ github.repository_owner }}`;
 const GIST_TOKEN_EXPR = `\${{ secrets.PROFILE_BITS_GIST_TOKEN }}`;
 const GIST_ID_EXPR = `\${{ vars.PROFILE_BITS_GIST_ID }}`;
 const WAKATIME_TOKEN_EXPR = `\${{ secrets.WAKATIME_TOKEN }}`;
 const SPOTIFY_TOKEN_EXPR = `\${{ secrets.SPOTIFY_TOKEN }}`;
+const SPOTIFY_CLIENT_ID_EXPR = `\${{ secrets.SPOTIFY_CLIENT_ID }}`;
+const SPOTIFY_CLIENT_SECRET_EXPR = `\${{ secrets.SPOTIFY_CLIENT_SECRET }}`;
 const STEAM_TOKEN_EXPR = `\${{ secrets.STEAM_TOKEN }}`;
 const SCHEDULE_CRON = "0 0 * * *";
 
@@ -209,11 +242,13 @@ export type ExportWorkflowState = {
   animated?: boolean;
   output_action?: ExportOutputAction;
   dry_run?: boolean;
+  workflow_trigger?: ExportWorkflowTrigger;
   timezone?: string;
   output_dir?: string;
   /** Route/selector pack. Omitted → github. */
   plugin?: PluginId;
   package?: string;
+  latest_url?: string;
   /** Checkbox list. Omitted → keys present on widgets/options, else pack defaults. */
   enabled?: readonly WidgetId[];
   widgets?: ExportWorkflowWidgets;
@@ -226,31 +261,50 @@ export type ExportWorkflowResult = {
   configYml: string;
   outputDir: string;
   outputFiles: string[];
-  outputPlan: WidgetOutputFile[];
+  outputPlan: (WidgetOutputFile & { ranking?: "pinned" | "stars" })[];
 };
+
+export function needsRssCompanionFeed(
+  plugin: PluginId | undefined,
+  enabled: readonly WidgetId[],
+): boolean {
+  return (
+    plugin === "rss" && enabled.includes("latest") && !enabled.includes("feed")
+  );
+}
 
 export function exportWorkflow(
   state: ExportWorkflowState,
 ): ExportWorkflowResult {
   const plugin = resolvePlugin(state.plugin);
-  const selection = resolveSelection(state, plugin);
-  const widgets = resolveWidgets(state, selection);
+  const requested = resolveSelection(state, plugin);
+  const companionFeed = needsRssCompanionFeed(plugin, requested);
+  const selection = companionFeed
+    ? (["feed", ...requested] as const)
+    : requested;
+  const latestUrl =
+    pickPublicHttpsUrl(state.latest_url) ?? EXPORT_FEED_SAMPLE_URL;
+  const widgets = resolveWidgets(
+    state,
+    selection,
+    companionFeed ? latestUrl : undefined,
+  );
   const packConfig = packConfigLines(state, plugin);
   const basic = selection
     .filter(isCustomWidget)
     .filter((id) => widgets[id] !== undefined);
   const additional = selection.filter((id) => !isCustomWidget(id));
+  const ranking =
+    state.widgets?.["top-repos"]?.source ??
+    state.options?.["top-repos"]?.source ??
+    "stars";
   const widgetLines = [
     ...renderWidgetBlocks(plugin, widgets, basic),
     ...additional.map((id) => {
       if (id === "latest") {
-        return `      latest: { url: ${yamlScalar(EXPORT_FEED_SAMPLE_URL)} }`;
+        return `      latest: { url: ${yamlScalar(latestUrl)} }`;
       }
-      if (
-        id === "top-repos" &&
-        (state.widgets?.[id]?.source ?? state.options?.[id]?.source) ===
-          "pinned"
-      ) {
+      if (id === "top-repos" && ranking === "pinned") {
         return "      top-repos: { source: pinned }";
       }
       return `      ${id}: {}`;
@@ -297,23 +351,64 @@ export function exportWorkflow(
     workflowYml: renderWorkflowYml(
       state,
       widgetLines.length > 0 ? plugin : undefined,
+      plugin === "github" &&
+        (selection.includes("contributions") ||
+          widgets.stats?.include_private === true ||
+          widgets.languages?.include_private === true ||
+          widgets.stats?.include?.includes("contributions") === true),
     ),
     configYml: renderConfigYml(state, outputDir, packLines),
     outputDir,
     outputFiles: outputPlan.map(({ filename }) => filename),
-    outputPlan,
+    outputPlan: outputPlan.map((file) =>
+      file.id === "top-repos" ? { ...file, ranking } : file,
+    ),
   };
+}
+
+export type DashboardDelivery = {
+  output_action: Exclude<ExportOutputAction, "gist">;
+  workflow_trigger: ExportWorkflowTrigger;
+  dry_run?: boolean;
+};
+
+export function dashboardWorkflowYml(
+  plugins: readonly PluginId[],
+  delivery: DashboardDelivery,
+  privileged: boolean,
+): string {
+  // Dashboard identity and theme live in the configuration, independent of the runner.
+  return renderWorkflowYml(
+    {
+      user: "",
+      format: CONFIG_FORMAT_DEFAULT,
+      theme: CONFIG_THEME_DEFAULT,
+      output_pair: false,
+      ...delivery,
+    },
+    undefined,
+    privileged,
+    plugins,
+  );
 }
 
 function renderWorkflowYml(
   state: ExportWorkflowState,
-  plugin?: PluginId,
+  plugin: PluginId | undefined,
+  privileged: boolean,
+  plugins: readonly PluginId[] = plugin ? [plugin] : [],
 ): string {
-  const outputAction = resolveOutputAction(state.output_action);
+  const outputAction = resolveOutputAction(state.output_action, state.format);
   const publishes = state.dry_run !== true;
   const writesGit =
     publishes && (outputAction === "commit" || outputAction === "pull-request");
-  const withLines = renderWithLines(state, outputAction, plugin);
+  const withLines = renderWithLines(
+    state,
+    outputAction,
+    plugins,
+    privileged,
+    plugin,
+  );
   const permissionLines = [`  contents: ${writesGit ? "write" : "read"}`];
   if (writesGit && outputAction === "pull-request") {
     permissionLines.push("  pull-requests: write");
@@ -322,8 +417,9 @@ function renderWorkflowYml(
   return [
     "name: Profile Bits",
     "on:",
-    "  schedule:",
-    `    - cron: ${quoteDouble(SCHEDULE_CRON)}`,
+    ...(state.workflow_trigger === "manual"
+      ? []
+      : ["  schedule:", `    - cron: ${quoteDouble(SCHEDULE_CRON)}`]),
     "  workflow_dispatch:",
     "permissions:",
     ...permissionLines,
@@ -331,10 +427,34 @@ function renderWorkflowYml(
     "  profile-bits:",
     "    runs-on: ubuntu-latest",
     "    steps:",
-    "      - uses: actions/checkout@v4",
+    "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7",
+    "        with:",
+    "          persist-credentials: false",
+    ...(publishes && outputAction === "gist"
+      ? [
+          "      - name: Verify the existing Gist ID",
+          "        shell: bash",
+          "        env:",
+          `          TARGET_GIST: ${GIST_ID_EXPR}`,
+          "        run: |",
+          '          if ! [[ "$TARGET_GIST" =~ ^[a-fA-F0-9]+$ ]]; then',
+          '            echo "Set PROFILE_BITS_GIST_ID to the ID of an existing Gist." >&2',
+          "            exit 1",
+          "          fi",
+        ]
+      : []),
+    `      # ${ACTION_PREREQUISITE}`,
+    ...(privileged ? [`      # ${ACCOUNT_PREREQUISITE}`] : []),
     `      - uses: ${EXPORT_ACTION_USES}`,
     "        with:",
     ...withLines.map((line) => `          ${line}`),
+    ...(plugins.includes("spotify")
+      ? [
+          "        env:",
+          `          SPOTIFY_CLIENT_ID: ${SPOTIFY_CLIENT_ID_EXPR}`,
+          `          SPOTIFY_CLIENT_SECRET: ${SPOTIFY_CLIENT_SECRET_EXPR}`,
+        ]
+      : []),
     "",
   ].join("\n");
 }
@@ -342,12 +462,17 @@ function renderWorkflowYml(
 function renderWithLines(
   state: ExportWorkflowState,
   outputAction: ExportOutputAction,
+  plugins: readonly PluginId[],
+  privileged: boolean,
   plugin?: PluginId,
 ): string[] {
   const writesGist = outputAction === "gist" && state.dry_run !== true;
+  const user = githubUser(state.user);
   const lines: string[] = [
-    `user: ${resolveUser(state.user)}`,
-    `github_token: ${GITHUB_TOKEN_EXPR}`,
+    ...(plugin === "github" || plugin === "http"
+      ? [`user: ${user ? yamlScalar(user) : GITHUB_USER_EXPR}`]
+      : []),
+    `github_token: ${privileged ? ACCOUNT_TOKEN_EXPR : GITHUB_TOKEN_EXPR}`,
     `committer_token: ${writesGist ? GIST_TOKEN_EXPR : GITHUB_TOKEN_EXPR}`,
     `config: ${EXPORT_CONFIG_PATH}`,
     `output_action: ${outputAction}`,
@@ -356,11 +481,12 @@ function renderWithLines(
   if (writesGist) {
     lines.push(`committer_gist: ${GIST_ID_EXPR}`);
   }
-  if (plugin === "wakatime") {
+  if (plugins.includes("wakatime")) {
     lines.push(`wakatime_token: ${WAKATIME_TOKEN_EXPR}`);
   }
-  if (plugin === "spotify") lines.push(`spotify_token: ${SPOTIFY_TOKEN_EXPR}`);
-  if (plugin === "steam") lines.push(`steam_token: ${STEAM_TOKEN_EXPR}`);
+  if (plugins.includes("spotify"))
+    lines.push(`spotify_token: ${SPOTIFY_TOKEN_EXPR}`);
+  if (plugins.includes("steam")) lines.push(`steam_token: ${STEAM_TOKEN_EXPR}`);
   if (state.dry_run !== undefined) {
     lines.push(`dry_run: ${state.dry_run}`);
   }
@@ -456,17 +582,22 @@ function renderWidgetBlocks(
   return lines;
 }
 
-function resolveUser(user: string): string {
+export function githubUser(user: string): string | undefined {
   const trimmed = user.trim();
-  if (trimmed === "" || containsGithubCredential(trimmed)) {
-    return GITHUB_USER_EXPR;
+  if (
+    !/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/i.test(trimmed) ||
+    containsGithubCredential(trimmed)
+  ) {
+    return undefined;
   }
-  return yamlScalar(trimmed);
+  return trimmed;
 }
 
 function resolveOutputAction(
   value: ExportOutputAction | undefined,
+  format: PreviewOutputFormat,
 ): ExportOutputAction {
+  if (value === "gist" && format !== "svg") return "none";
   if (
     value !== undefined &&
     (EXPORT_OUTPUT_ACTIONS as readonly string[]).includes(value)
@@ -485,38 +616,49 @@ function isCustomWidget(id: WidgetId): id is (typeof CUSTOM_WIDGETS)[number] {
   return CUSTOM_WIDGET_IDS.has(id);
 }
 
+/** The board has no implicit repository-owner fallback or sample substitution. */
+export function validProviderIdentifier({
+  plugin,
+  user,
+  package: packageName,
+}: DashboardSource): boolean {
+  if (plugin in ACCOUNT_SOURCES)
+    return (
+      !!user &&
+      ACCOUNT_SOURCES[plugin as keyof typeof ACCOUNT_SOURCES].normalize(
+        user,
+      ) === user
+    );
+  if (plugin in PACKAGE_SOURCES)
+    return (
+      !!packageName &&
+      PACKAGE_SOURCES[plugin as keyof typeof PACKAGE_SOURCES].normalize(
+        packageName,
+      ) === packageName
+    );
+  return true;
+}
+
 function packConfigLines(
   state: ExportWorkflowState,
   plugin: PluginId,
 ): string[] {
-  if (plugin === "crates" || plugin === "npm" || plugin === "pypi") {
-    const name = state.package?.trim();
+  if (plugin in PACKAGE_SOURCES) {
+    const source = PACKAGE_SOURCES[plugin as keyof typeof PACKAGE_SOURCES];
+    const name = source.normalize(state.package?.trim() ?? "");
     const selected =
-      name &&
-      /^[A-Za-z0-9_@./-]+$/.test(name) &&
-      !containsGithubCredential(name)
-        ? name
-        : PACKAGE_EXAMPLES[plugin];
-    return [`    package: ${yamlScalar(selected)}`];
+      name && !containsGithubCredential(name) ? name : source.sample;
+    return [`    package: ${quoteDouble(selected)}`];
   }
-  switch (plugin) {
-    case "hackernews":
-    case "lobsters":
-    case "bluesky":
-    case "devto":
-    case "codeforces": {
-      const user = state.user.trim();
-      const valid =
-        !containsGithubCredential(user) &&
-        /^[A-Za-z0-9_.-]+$/.test(user) &&
-        (plugin !== "bluesky" || user.includes("."));
-      return [
-        `    user: ${yamlScalar(valid ? user : ACCOUNT_EXAMPLES[plugin])}`,
-      ];
-    }
-    default:
-      return [];
+  if (plugin in ACCOUNT_SOURCES) {
+    const source = ACCOUNT_SOURCES[plugin as keyof typeof ACCOUNT_SOURCES];
+    const user = source.normalize(state.user.trim());
+    const selected =
+      user && !containsGithubCredential(user) ? user : source.sample;
+    // Even a numeric Steam ID is a string. Never let YAML round or coerce it.
+    return [`    user: ${quoteDouble(selected)}`];
   }
+  return [];
 }
 
 function defaultEnabledForPlugin(
@@ -563,6 +705,7 @@ function resolveSelection(
 function resolveWidgets(
   state: ExportWorkflowState,
   enabled: readonly WidgetId[],
+  companionFeedUrl: string | undefined,
 ): ExportWorkflowWidgets {
   const source: ExportWorkflowWidgets = {
     ...(state.options?.demo !== undefined ? { demo: state.options.demo } : {}),
@@ -600,10 +743,11 @@ function resolveWidgets(
     } else if (id === "coding") {
       out.coding = mergeCoding(source.coding);
     } else if (id === "feed") {
-      const feed = mergeFeed(source.feed);
-      if (feed !== undefined) {
-        out.feed = feed;
-      }
+      out.feed = mergeFeed(
+        companionFeedUrl === undefined
+          ? source.feed
+          : { url: companionFeedUrl },
+      );
     } else if (id === "json") {
       const json = mergeJson(source.json);
       if (json !== undefined) {
@@ -742,12 +886,8 @@ function mergeCoding(
 
 function mergeFeed(
   options: PreviewFeedOptions | undefined,
-): PreviewFeedOptions | undefined {
-  const raw = options?.url?.trim() ?? "";
-  const url = isSafeHttpsUrl(raw) ? raw : EXPORT_FEED_SAMPLE_URL;
-  if (!isSafeHttpsUrl(url)) {
-    return undefined;
-  }
+): PreviewFeedOptions {
+  const url = pickPublicHttpsUrl(options?.url) ?? EXPORT_FEED_SAMPLE_URL;
   return {
     filename: options?.filename ?? FEED_FILENAME_DEFAULT,
     url,
@@ -929,9 +1069,6 @@ function yamlFlowSeq(items: readonly string[]): string {
 }
 
 function yamlScalar(value: string): string {
-  if (value.startsWith(`\${{`) && value.endsWith("}}")) {
-    return value;
-  }
   if (value === "" || needsYamlQuotes(value)) {
     return quoteDouble(value);
   }
@@ -940,6 +1077,8 @@ function yamlScalar(value: string): string {
 
 function needsYamlQuotes(value: string): boolean {
   return (
+    Number.isFinite(Number(value)) ||
+    /[\r\n\t]/.test(value) ||
     /[:#{}[\],&*!|>'"%@`]/.test(value) ||
     /^(?:true|false|null|yes|no|on|off)$/i.test(value) ||
     /^[\s-]/.test(value) ||
@@ -948,5 +1087,5 @@ function needsYamlQuotes(value: string): boolean {
 }
 
 function quoteDouble(value: string): string {
-  return `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`;
+  return JSON.stringify(value);
 }

@@ -58,6 +58,33 @@ function load(
 }
 
 describe("loadConfig", () => {
+  describe("Gist target", () => {
+    it.each([undefined, "", "   ", "public", "../abc", "aa?query"])(
+      "refuses %j before reading the config",
+      (committer_gist) => {
+        const existsSync = vi.fn(() => false);
+        expect(() =>
+          loadConfig(
+            { github_token: TOKEN, output_action: "gist", committer_gist },
+            { fs: { existsSync, readFileSync: () => "" } },
+          ),
+        ).toThrow(/committer_gist/);
+        expect(existsSync).not.toHaveBeenCalled();
+      },
+    );
+
+    it("trims a valid ID and accepts a dry run without one", () => {
+      expect(
+        load({ output_action: "gist", committer_gist: " 123abc " }).inputs
+          .committer_gist,
+      ).toBe("123abc");
+      expect(
+        load({ output_action: "gist", committer_gist: " ", dry_run: "true" })
+          .inputs.dry_run,
+      ).toBe(true);
+    });
+  });
+
   describe("github_token", () => {
     it("fails the job when github_token is omitted", () => {
       expect(() =>

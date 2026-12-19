@@ -736,6 +736,12 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(
                 artifact.find_artifact(REPOSITORY, self.source, "14", "2"), selected
             )
+            with self.assertRaisesRegex(ValueError, "exact main push"):
+                artifact.find_artifact("unexpected/profile-bits", self.source, "14", "2")
+            stale = f"unexpected-action-{self.source}-14-2"
+            with patch.dict(selected, {"name": stale}):
+                with self.assertRaisesRegex(ValueError, "artifact identity"):
+                    artifact.find_artifact(REPOSITORY, self.source, "14", "2")
             selected["size_in_bytes"] = artifact.ARCHIVE_LIMIT + 1
             with self.assertRaisesRegex(ValueError, "download budget"):
                 artifact.find_artifact(REPOSITORY, self.source, "14", "2")

@@ -178,7 +178,7 @@ describe("yaml option schemas stay additionalProperties-false", () => {
     );
     expect(
       RepoOptionsSchema.safeParse({
-        repo: "wyattowalsh/profile-bits",
+        repo: "wyatt9000/profile-bits",
         source: "react",
       }).success,
     ).toBe(false);

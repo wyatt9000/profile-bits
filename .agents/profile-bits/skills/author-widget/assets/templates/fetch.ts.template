@@ -39,8 +39,8 @@ function mapCachedPayload(
 ): {{WIDGET_PASCAL}}Payload {
   return {
     title:     payload.title,
-    subtitle:  payload.subtitle,
-    avatarUrl: payload.avatarUrl,
+    ...(payload.subtitle === undefined ? {} : { subtitle: payload.subtitle }),
+    ...(payload.avatarUrl === undefined ? {} : { avatarUrl: payload.avatarUrl }),
     statLabel: payload.statLabel,
     statValue: payload.statValue,
     chip:      payload.chip,

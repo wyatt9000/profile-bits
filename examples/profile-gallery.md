@@ -1,6 +1,17 @@
 # Profile card gallery
 
-Use linked project, writing, and activity cards to give a profile README context without making the reader search for the underlying information. The docs showcase at `/generate/showcase` renders all four examples from committed fixtures and offers links to configure each card.
+Use a single image to compare projects or link each card to its source. The Playground showcase at `/generate/showcase` uses sample values and offers links to configure four cards.
+
+## Project dashboard
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../apps/docs/public/showcase/portfolio-dark.png">
+  <img src="../apps/docs/public/showcase/portfolio.png" alt="Sample dashboard for Hello-World and Spoon-Knife with 1,462 downloads and 38 builds" width="968">
+</picture>
+
+Open `/generate/github?dashboard=portfolio` to edit this layout. The two GitHub cards have separate project sources. Downloads and builds share a single JSON document. For a one-off image, select **Local JSON** and paste your own data. For repeatable renders, replace the placeholder address in [portfolio.yml](portfolio.yml) with an approved HTTPS endpoint that returns both fields.
+
+Use the [paired image markup](readme-embed.md#a-paired-dashboard) in your README or put the PNG in a [slide](slide.html). The original numbers are samples.
 
 ## Featured project
 

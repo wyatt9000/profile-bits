@@ -13,7 +13,6 @@ import {
   type PreviewStageProps,
   prefersReducedMotion,
   REDUCED_MOTION_NOTICE,
-  ReadmeModeSlot,
   visiblePreviewFiles,
 } from "./preview-stage";
 import type { PreviewFile, PreviewResponse } from "./types";
@@ -198,23 +197,16 @@ describe("Layout WASM", () => {
 });
 
 describe("README tab", () => {
-  it("renders T312 ReadmeMode with accessible captions", () => {
-    const slot = renderToStaticMarkup(
-      createElement(ReadmeModeSlot, { files: [previewFile()] }),
-    );
+  it("names the README pane and identifies each artifact's data source", () => {
     const html = renderStage({
-      files: [previewFile()],
+      files: [previewFile({ source: "fixture", polarity: "dark" })],
       tab: "readme",
     });
 
-    expect(slot).toContain('data-readme-mode="pane"');
-    expect(slot).toContain("<figure");
-    expect(slot).toContain("<figcaption>");
-    expect(slot).toContain("stats.svg");
-    expect(slot).toContain(`width="${CARD_WIDTH}"`);
-    expect(slot).toContain(`height="${CARD_HEIGHT}"`);
     expect(html).toContain('data-readme-mode="pane"');
-    expect(html).toContain("stats.svg");
+    expect(html).toContain('aria-labelledby="readme-mode-heading"');
+    expect(html).toContain("GitHub README constraints");
+    expect(html).toContain("stats.svg · Dark · Sample data");
   });
 });
 
@@ -252,7 +244,12 @@ describe("prefers-reduced-motion", () => {
     expect(html).toContain(REDUCED_MOTION_NOTICE);
     expect(html).toContain('data-slot="reduced-motion-notice"');
     expect(html).toContain('role="status"');
-    expect(html).not.toContain("data:image/gif;base64,");
+    expect(html).not.toContain('src="data:image/gif;base64,');
+    expect(html).toContain(`src="data:image/png;base64,${LAYOUT_BYTES}"`);
+    expect(html).toContain("GitHub README constraints");
+    expect(html).toContain("Animations are paused here.");
+    expect(html).toContain('href="data:image/gif;base64,');
+    expect(html).toContain('download="demo.gif"');
     expect(isMotionFormat("gif")).toBe(true);
     expect(fileIsMotion(gif, "svg")).toBe(true);
   });
@@ -274,7 +271,7 @@ describe("prefers-reduced-motion", () => {
     expect(fileIsMotion({ ...still, animated: true }, "png")).toBe(true);
   });
 
-  it("shows the reduced-motion notice when files are empty", () => {
+  it("does not claim a preview was paused before an animated file exists", () => {
     const empty = renderStage({
       files: [],
       reducedMotion: true,
@@ -287,10 +284,12 @@ describe("prefers-reduced-motion", () => {
       reducedMotion: false,
     });
 
-    expect(withoutStyles(empty)).toContain('data-slot="reduced-motion-notice"');
-    expect(empty).toContain(REDUCED_MOTION_NOTICE);
+    expect(withoutStyles(empty)).not.toContain(
+      'data-slot="reduced-motion-notice"',
+    );
+    expect(empty).not.toContain(REDUCED_MOTION_NOTICE);
     expect(withoutStyles(empty)).toContain('role="status"');
-    expect(withoutStyles(omitted)).toContain(
+    expect(withoutStyles(omitted)).not.toContain(
       'data-slot="reduced-motion-notice"',
     );
     expect(withoutStyles(off)).not.toContain(

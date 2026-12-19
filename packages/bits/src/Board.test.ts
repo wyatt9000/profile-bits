@@ -115,10 +115,10 @@ describe("Board", () => {
     expect(rankRowsOf(node, 16)).toHaveLength(8);
 
     const texts = collectTexts(node);
-    expect(texts.filter((text) => text === "♟")).toHaveLength(8);
-    expect(texts.filter((text) => text === "♙")).toHaveLength(8);
+    expect(texts.filter((text) => text === "p")).toHaveLength(8);
+    expect(texts.filter((text) => text === "P")).toHaveLength(8);
     expect(texts).toEqual(
-      expect.arrayContaining(["a", "h", "1", "8", "♔", "♚", "♕", "♛"]),
+      expect.arrayContaining(["a", "h", "1", "8", "K", "k", "Q", "q"]),
     );
   });
 
@@ -153,14 +153,14 @@ describe("Board", () => {
     expect(bottom[0]?.style?.color).toBe(LIGHT_THEME.text);
   });
 
-  it("places squares[] glyphs and keeps 64 cells when size is not a multiple of 8", async () => {
+  it("places supplied FEN letters and keeps 64 cells when size is not a multiple of 8", async () => {
     const squares = emptySquares();
     squares[36] = "Q";
     const node = await renderBoard({ squares, size: 160, showLabels: false });
     const cells = cellsOf(node, 20);
     expect(cells).toHaveLength(64);
-    expect(collectTexts(node)).toContain("♕");
-    expect(collectTexts(node)).not.toContain("♟");
+    expect(collectTexts(node)).toContain("Q");
+    expect(collectTexts(node)).not.toContain("p");
   });
 
   it("prefers squares over fen and still renders 8x8 for invalid fen", async () => {
@@ -171,8 +171,8 @@ describe("Board", () => {
       squares,
       showLabels: false,
     });
-    expect(collectTexts(preferred)).toContain("♔");
-    expect(collectTexts(preferred).filter((text) => text === "♟")).toHaveLength(
+    expect(collectTexts(preferred)).toContain("K");
+    expect(collectTexts(preferred).filter((text) => text === "p")).toHaveLength(
       0,
     );
 
@@ -181,7 +181,7 @@ describe("Board", () => {
     expect(collectTexts(invalid)).toEqual(
       expect.arrayContaining(["a", "h", "1", "8"]),
     );
-    expect(collectTexts(invalid)).not.toContain("♔");
+    expect(collectTexts(invalid)).not.toContain("K");
   });
 
   it("hides file/rank labels when occupied and showLabels is false", async () => {

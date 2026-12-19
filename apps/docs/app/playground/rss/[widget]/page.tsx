@@ -41,12 +41,7 @@ export default async function RssWidgetPlaygroundPage({
       data-primary-cta={canPreview ? PRIMARY_CTA : undefined}
     >
       <h2>{widget}</h2>
-      {canPreview && (
-        <p>
-          Canonical playground for the <code>rss</code> <code>{widget}</code>{" "}
-          widget. Primary CTA is {PRIMARY_CTA}.
-        </p>
-      )}
+      {canPreview && <p>Configure this RSS card in the Playground.</p>}
     </section>
   );
 }

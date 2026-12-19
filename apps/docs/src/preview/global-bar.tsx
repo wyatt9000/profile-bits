@@ -23,7 +23,7 @@ export const GLOBAL_BAR_FORMAT_LABELS = {
   svg: "svg",
   png: "png",
   jpeg: "jpeg",
-  webp: "animated webp",
+  webp: "webp",
   ico: "ico",
   gif: "gif",
   apng: "apng",
@@ -91,6 +91,7 @@ export type GlobalBarProps = Omit<
   "children" | "onChange"
 > & {
   value: GlobalBarValue;
+  showUser?: boolean;
   onChange?: (value: GlobalBarValue) => void;
 };
 
@@ -105,6 +106,7 @@ function selectedToggleValue(value: string | string[]): string {
 /** Shared playground/generate chrome: format, theme, output_pair, user. */
 export function GlobalBar({
   value,
+  showUser = true,
   onChange,
   className,
   ...props
@@ -192,22 +194,24 @@ export function GlobalBar({
             />
           </Field>
 
-          <Field data-field="user">
-            <FieldLabel htmlFor={userId}>{USER_FIELD_LABEL}</FieldLabel>
-            <input
-              id={userId}
-              name="user"
-              type="text"
-              value={value.user}
-              autoComplete="username"
-              autoCapitalize="off"
-              autoCorrect="off"
-              spellCheck={false}
-              onChange={(event) => {
-                patch({ user: event.target.value });
-              }}
-            />
-          </Field>
+          {showUser ? (
+            <Field data-field="user">
+              <FieldLabel htmlFor={userId}>{USER_FIELD_LABEL}</FieldLabel>
+              <input
+                id={userId}
+                name="user"
+                type="text"
+                value={value.user}
+                autoComplete="username"
+                autoCapitalize="off"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(event) => {
+                  patch({ user: event.target.value });
+                }}
+              />
+            </Field>
+          ) : null}
         </FieldGroup>
       </div>
     </>

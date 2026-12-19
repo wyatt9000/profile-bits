@@ -34,9 +34,9 @@ import {
 } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
 import { createElement, type ReactElement } from "react";
-import { PREVIEW_BIT_IDS, type PreviewBitName } from "../preview/types";
+import { PREVIEW_BIT_IDS, type PreviewBitName } from "../preview/types.ts";
 
-import { standaloneBitSamples } from "./standalone-bit-samples";
+import { standaloneBitSamples } from "./standalone-bit-samples.ts";
 
 export const BIT_SAMPLE_IDS = PREVIEW_BIT_IDS;
 
@@ -77,6 +77,15 @@ export function bitSampleElement(
 
 function sampleInner(bit: PreviewBitName): ReactElement {
   const Sample = standaloneBitSamples[bit];
+  if (bit === "Spacer" && Sample !== undefined) {
+    return createElement(
+      Stack,
+      { gap: 0 },
+      createElement(Text, null, "Above"),
+      createElement(Sample),
+      createElement(Text, null, "Below"),
+    );
+  }
   if (Sample !== undefined) return createElement(Sample);
   switch (bit) {
     case "Theme":

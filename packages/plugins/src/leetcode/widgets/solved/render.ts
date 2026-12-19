@@ -17,7 +17,10 @@ type SolvedCardInput = {
 export async function buildSolvedCard(input: SolvedCardInput): Promise<Node> {
   const model = solvedViewModel(input.payload);
   const node = await fromJsx(
-    createElement(SolvedWidget, { ...model, theme: input.theme }),
+    createElement(SolvedWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

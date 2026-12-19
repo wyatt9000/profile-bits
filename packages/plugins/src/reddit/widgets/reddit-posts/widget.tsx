@@ -1,5 +1,6 @@
-import { Frame, List, Text, Theme } from "@profile-bits/bits";
+import { Frame, Text, Theme } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel } from "../../../card-panel.js";
 import type { PostsViewModel } from "./view-model.js";
 
 export function RedditPostsWidget({
@@ -11,7 +12,16 @@ export function RedditPostsWidget({
   return (
     <Theme theme={theme}>
       <Frame>
-        {empty ? <Text size={16}>{title}</Text> : <List items={items} />}
+        {empty ? (
+          <Text size={16}>{title}</Text>
+        ) : (
+          <CardPanel
+            heading="Reddit posts"
+            extra={<Text>Community · score</Text>}
+          >
+            <CardList items={items} metaWidth={184} />
+          </CardPanel>
+        )}
       </Frame>
     </Theme>
   );

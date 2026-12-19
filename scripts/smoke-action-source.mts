@@ -1,5 +1,6 @@
-/** Run the real Action and CLI against synthetic fixtures with network denied. */
+/** Run source or packed Action delivery against offline consumer fixtures. */
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   mkdir,
   mkdtemp,
@@ -23,6 +24,7 @@ import {
   verifySmokeFiles,
   WITH_SKIP,
 } from "./smoke-action-fixtures.mts";
+import { smokeDashboardDelivery } from "./smoke-dashboard-delivery.mts";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -210,23 +212,42 @@ async function smokeCommit(temp: string, preload: string): Promise<string> {
   return "ok: source CLI published a paired set to a local bare repository and an identical rerun was a no-op";
 }
 
-const temp = await mkdtemp(
-  join(await realpath(tmpdir()), "profile-bits-source-smoke-"),
-);
+const suppliedArgs = process.argv.slice(2);
+const [mode, entry] = suppliedArgs;
+if (
+  suppliedArgs.length !== 0 &&
+  (suppliedArgs.length !== 2 || mode !== "--packed-entry" || !entry)
+) {
+  throw new Error(
+    "usage: smoke-action-source.mts [--packed-entry <dist/index.js>]",
+  );
+}
+const packedEntry = entry ? await realpath(resolve(entry)) : undefined;
+// Leave room for the tsx IPC socket under macOS's length-limited temp path.
+const temp = await mkdtemp(join(await realpath(tmpdir()), "profile-bits-"));
 try {
-  const preload = join(temp, "probe.cjs");
-  await writeFile(preload, probeSource);
-  const results = await Promise.allSettled([
-    smokeAction(temp, preload),
-    smokeCli(temp, preload),
-    smokeCommit(temp, preload),
-  ]);
-  for (const result of results) {
-    if (result.status === "fulfilled")
-      process.stdout.write(`${result.value}\n`);
-    else {
-      process.stderr.write(`${String(result.reason)}\n`);
-      process.exitCode = 1;
+  if (packedEntry) {
+    const digest = createHash("sha256")
+      .update(await readFile(packedEntry))
+      .digest("hex");
+    const result = await smokeDashboardDelivery(temp, packedEntry);
+    process.stdout.write(`packed entry sha256 ${digest}\n${result}\n`);
+  } else {
+    const preload = join(temp, "probe.cjs");
+    await writeFile(preload, probeSource);
+    const results = await Promise.allSettled([
+      smokeAction(temp, preload),
+      smokeCli(temp, preload),
+      smokeCommit(temp, preload),
+      smokeDashboardDelivery(temp),
+    ]);
+    for (const result of results) {
+      if (result.status === "fulfilled")
+        process.stdout.write(`${result.value}\n`);
+      else {
+        process.stderr.write(`${String(result.reason)}\n`);
+        process.exitCode = 1;
+      }
     }
   }
 } finally {

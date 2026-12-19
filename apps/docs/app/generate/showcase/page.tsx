@@ -8,30 +8,67 @@ import {
   WakatimeStatsEnvelopeSchema,
 } from "@profile-bits/integrations";
 import { toCodingViewModel } from "@profile-bits/plugins";
-import type { Metadata } from "next";
+import { discoveryMetadata } from "@/lib/discovery";
+import { PaletteLink } from "@/src/generate/palette-link";
 import {
   fixtureCalendar,
   fixtureRepository,
   galleryAsOf,
 } from "@/src/preview/server/github-fixtures";
-import { renderPreview } from "@/src/preview/server/render-preview";
 import { loadRssPreviewItems } from "@/src/preview/server/rss-fixtures";
 import type { WidgetPreviewRequest } from "@/src/preview/types";
 import wakatimeWeek from "../../../../../packages/integrations/src/wakatime/fixtures/last_7_days.json";
-import { contributionsViewModel } from "../../../../../packages/plugins/src/github/widgets/contributions/view-model";
+import { contributionStreaks } from "../../../../../packages/plugins/src/github/widgets/contributions/view-model";
 import { latestViewModel } from "../../../../../packages/plugins/src/rss/widgets/latest/view-model";
 
-export const metadata: Metadata = {
-  title: "Profile card showcase",
-  description:
-    "Example project, article, and activity cards with accessible summaries.",
-};
+export const metadata = discoveryMetadata(
+  "/generate/showcase",
+  "GitHub Profile README Card Examples",
+  "See GitHub project, latest article, contribution, and WakaTime cards in light and dark themes, then configure the examples for your own README.",
+);
+
+const fixtureDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+});
+
+function summarizeContributions(): string {
+  if (!fixtureCalendar) return "Sample contribution data is unavailable.";
+
+  const { weeks, totalContributions } = fixtureCalendar;
+  const total = `Total reported by the fixture: ${totalContributions.toLocaleString("en-US")} contributions.`;
+  const days = weeks.flatMap(({ contributionDays }) =>
+    contributionDays.map(({ date, contributionCount }) => ({
+      date,
+      count: contributionCount,
+    })),
+  );
+  const first = days[0];
+  const last = days.at(-1);
+  if (!first || !last) return `${total} No dated entries in the sample.`;
+
+  const range = fixtureDate.formatRange(
+    new Date(first.date),
+    new Date(last.date),
+  );
+  const { current, longest } = contributionStreaks(days, galleryAsOf);
+  const activeDates = days
+    .filter(({ count }) => count > 0)
+    .map(
+      ({ date, count }) =>
+        `${fixtureDate.format(new Date(date))} (${count} ${count === 1 ? "contribution" : "contributions"})`,
+    );
+  return [
+    `Sample entries span ${range} across ${weeks.length} calendar ${weeks.length === 1 ? "week" : "weeks"}.`,
+    total,
+    `Sample streaks as of ${fixtureDate.format(new Date(galleryAsOf))}: ${current} ${current === 1 ? "day" : "days"} current, ${longest} ${longest === 1 ? "day" : "days"} longest.`,
+    activeDates.length > 0
+      ? `Active dates: ${activeDates.join("; ")}.`
+      : "No active dates in the sample.",
+  ].join(" ");
+}
 
 const article = latestViewModel(loadRssPreviewItems(), 1).items[0];
-const calendar = contributionsViewModel(
-  { calendar: fixtureCalendar },
-  galleryAsOf,
-);
 const coding = toCodingViewModel(
   selectCodingPayload(
     WakatimeStatsEnvelopeSchema.parse(wakatimeWeek).data,
@@ -51,16 +88,15 @@ const EXAMPLES = [
     plugin: "github",
     widget: "repo",
     title: "Featured project",
-    alternative: fixtureRepository
-      ? `${fixtureRepository.fullName}. ${fixtureRepository.description} Stars: ${fixtureRepository.stargazersCount.toLocaleString("en-US")}. Forks: ${fixtureRepository.forksCount.toLocaleString("en-US")}. Open issues: ${fixtureRepository.openIssuesCount}.`
+    summary: fixtureRepository
+      ? `${fixtureRepository.fullName}. ${fixtureRepository.description ?? ""} Stars: ${fixtureRepository.stargazersCount?.toLocaleString("en-US") ?? "unavailable"}. Forks: ${fixtureRepository.forksCount?.toLocaleString("en-US") ?? "unavailable"}. Open issues: ${fixtureRepository.openIssuesCount ?? "unavailable"}.`
       : "Featured sample GitHub repository.",
-    options: { repo: { avatar: false, include: ["stars", "forks", "issues"] } },
   },
   {
     plugin: "rss",
     widget: "latest",
     title: "Latest article",
-    alternative: article
+    summary: article
       ? [
           article.title,
           article.source,
@@ -70,55 +106,25 @@ const EXAMPLES = [
           .filter(Boolean)
           .join(" · ")
       : "Sample Atom article.",
-    options: {},
   },
   {
     plugin: "github",
     widget: "contributions",
     title: "Contribution activity",
-    alternative: `GitHub contribution activity as of ${galleryAsOf}. ${calendar.chips.map(({ label, value }) => `${label}: ${value}`).join(" · ")}.`,
-    options: {},
+    summary: summarizeContributions(),
   },
   {
     plugin: "wakatime",
     widget: "coding",
     title: "Coding activity",
-    alternative: `${coding.windowLabel ?? "Sample WakaTime week"}. Total ${coding.totalText}. ${codingRows.join(". ")}.`,
-    options: {},
+    summary: `${coding.windowLabel ?? "Sample WakaTime week"}. Total ${coding.totalText}. ${codingRows.join(". ")}.`,
   },
-] as const satisfies readonly ({ title: string; alternative: string } & Pick<
+] as const satisfies readonly ({ title: string; summary: string } & Pick<
   WidgetPreviewRequest,
-  "plugin" | "widget" | "options"
+  "plugin" | "widget"
 >)[];
 
-function cardData(file: { mime: string; bytesBase64: string }): string {
-  return `data:${file.mime};base64,${file.bytesBase64}`;
-}
-
-export default async function ProfileShowcasePage() {
-  const sections = await Promise.all(
-    EXAMPLES.map(async (example) => {
-      const preview = await renderPreview(
-        {
-          scope: "widget",
-          plugin: example.plugin,
-          widget: example.widget,
-          options: example.options,
-          format: "svg",
-          theme: "light",
-          output_pair: true,
-          user: "octocat",
-        },
-        {
-          fixturesOnly: true,
-          includeLayout: false,
-          now: () => new Date(`${galleryAsOf}T00:00:00.000Z`),
-        },
-      );
-      return { ...example, files: preview.files };
-    }),
-  );
-
+export default function ProfileShowcasePage() {
   return (
     <section
       data-slot="profile-card-showcase"
@@ -127,35 +133,47 @@ export default async function ProfileShowcasePage() {
       <style href="profile-bits-card-showcase" precedence="default">{`
         [data-slot="profile-card-showcase"] { display: grid; gap: 1rem; min-width: 0; }
         [data-slot="profile-card-grid"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr)); gap: 1rem; }
-        [data-slot="profile-card-grid"] article { min-width: 0; border: 1px solid var(--color-fd-border); border-radius: 0.75rem; padding: 1rem; display: grid; gap: 0.6rem; }
-        [data-slot="profile-card-grid"] h3, [data-slot="profile-card-grid"] p { margin: 0; }
-        [data-slot="profile-card-grid"] img { display: block; width: 100%; height: auto; border-radius: 0.375rem; }
+        [data-slot="profile-card-grid"] article { min-width: 0; border: 1px solid var(--color-fd-border); border-radius: 0.75rem; padding: 1rem; display: grid; align-content: start; gap: 0.6rem; }
+        [data-slot="profile-card-grid"] h2, [data-slot="profile-card-grid"] p { margin: 0; }
+        [data-slot="profile-card-grid"] p { font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; }
+        [data-slot="profile-card-grid"] picture { min-width: 0; }
+        [data-slot="profile-card-grid"] img { display: block; max-width: 100%; height: auto; border-radius: 0.375rem; }
         [data-slot="profile-card-grid"] a { width: fit-content; text-decoration: underline; }
       `}</style>
-      <h2 id="profile-card-showcase-title">Profile card showcase</h2>
-      <p>Explore projects, writing and activity with sample data.</p>
+      <h1 id="profile-card-showcase-title">Profile card showcase</h1>
+      <p>
+        See how a featured project, latest article, contribution calendar, and
+        coding activity can look in a GitHub profile README. These cards use
+        sample data, not a live account. Customize an example in Image mode or
+        open the same card in Repository setup to prepare your files.
+      </p>
       <div data-slot="profile-card-grid">
-        {sections.map(({ plugin, widget, title, alternative, files }) => {
-          const light = files[0];
-          const dark = files.find(({ id }) => id.endsWith("-dark"));
+        {EXAMPLES.map(({ plugin, widget, title, summary }) => {
+          const sample = `/showcase/readme-showcase-${widget}`;
           return (
             <article key={widget}>
-              <h3>{title}</h3>
-              {light ? (
-                <picture>
-                  {dark ? (
-                    <source
-                      media="(prefers-color-scheme: dark)"
-                      srcSet={cardData(dark)}
-                    />
-                  ) : null}
-                  <img alt="" height={160} width={480} src={cardData(light)} />
-                </picture>
-              ) : null}
-              <p>{alternative}</p>
-              <a href={`/playground/${plugin}/${widget}`}>
-                Configure {title.toLowerCase()}
-              </a>
+              <h2>{title}</h2>
+              <p>{summary}</p>
+              <picture>
+                <source
+                  media="(prefers-color-scheme: dark)"
+                  srcSet={`${sample}.png`}
+                />
+                <img
+                  alt=""
+                  height={160}
+                  width={480}
+                  src={`${sample}-light.png`}
+                />
+              </picture>
+              <PaletteLink href={`/generate/${plugin}/${widget}`}>
+                Customize {title.toLowerCase()}
+              </PaletteLink>
+              <PaletteLink
+                href={`/generate/${plugin}/${widget}?mode=repository`}
+              >
+                Set up {title.toLowerCase()} in a repository
+              </PaletteLink>
             </article>
           );
         })}

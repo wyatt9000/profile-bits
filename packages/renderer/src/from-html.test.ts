@@ -44,7 +44,7 @@ describe("fromHtml", () => {
   });
 
   it("does not require a DOM document", () => {
-    expect(globalThis.document).toBeUndefined();
+    expect(Reflect.get(globalThis, "document")).toBeUndefined();
 
     const node = fromHtml("<span>ok</span>");
 

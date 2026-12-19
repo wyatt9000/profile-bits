@@ -10,6 +10,7 @@ import type {
 } from "../engine.ts";
 import { mapRenderError } from "../map-render-error.ts";
 import type { createActionCardMedia } from "../prepare-media.ts";
+import { RenderSnapshots } from "../render-snapshots.ts";
 import { logWorkflowWarning } from "../workflow-log.ts";
 
 export class UnhandledSpotifyWidgetError extends Error {
@@ -30,20 +31,18 @@ export function createSpotifyRenderWidget(input: {
   client: SpotifyDumpClient;
   prepareMedia?: ReturnType<typeof createActionCardMedia>;
 }): RenderWidget {
-  const pending = new Map<SpotifyWidget, Promise<unknown>>();
+  // The two Spotify demands each retain their own outcome for this run.
+  const snapshots = new RenderSnapshots<unknown>({ cacheFailures: true });
   const load = (
     widget: SpotifyWidget,
     signal?: AbortSignal,
   ): Promise<unknown> => {
-    let request = pending.get(widget);
-    if (request === undefined) {
-      request = input.client.fetchDump({
+    return snapshots.get(widget, signal, (sharedSignal) =>
+      input.client.fetchDump({
         widget,
-        ...(signal === undefined ? {} : { signal }),
-      });
-      pending.set(widget, request);
-    }
-    return request;
+        ...(sharedSignal === undefined ? {} : { signal: sharedSignal }),
+      }),
+    );
   };
   return async (request) =>
     renderSpotifyWidget(load, request, input.prepareMedia);

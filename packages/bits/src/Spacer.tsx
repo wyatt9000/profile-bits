@@ -14,6 +14,7 @@ function spacerHeight(height: number): number {
 export function Spacer({ height }: SpacerProps) {
   return (
     <div
+      aria-hidden="true"
       tw="w-full"
       style={{
         display: "flex",

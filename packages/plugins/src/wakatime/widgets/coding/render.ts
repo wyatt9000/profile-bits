@@ -1,12 +1,11 @@
 import type { CodingIncludeToken } from "@profile-bits/core";
-import type { CodingPayload } from "@profile-bits/integrations";
 import { fromJsx, renderSvg, type WidgetTheme } from "@profile-bits/renderer";
 import { createElement } from "react";
-import { toCodingViewModel } from "./view-model.js";
+import { type CodingReader, toCodingViewModel } from "./view-model.js";
 import { CodingWidget } from "./widget.js";
 
 type CodingCardInput = {
-  payload: CodingPayload;
+  payload: CodingReader;
   include: readonly CodingIncludeToken[];
   limit: number;
   theme?: WidgetTheme;

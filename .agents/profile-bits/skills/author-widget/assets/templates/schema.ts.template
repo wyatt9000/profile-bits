@@ -1,22 +1,18 @@
-import * as z from "zod";
+import {
+  CARD_HEIGHT,
+  CARD_WIDTH,
+  OUTPUT_FORMATS,
+  PluginsConfigSchema,
+} from "@profile-bits/core";
 
-/** Option schema for plugins.{{PACK_ID}}.widgets.{{WIDGET_ID}} (yaml SSOT).
- *  Not Action inputs. Never plugin_{{PACK_ID}}_{{WIDGET_ID}}_* names.
- *  Bits are not yaml keys. Public API change → OpenSpec delta first.
- *  bitsUsed: union names into pack-level {{PACK_ID_UPPER}}_BITS_USED on
- *  {{PACK_ID}}Plugin. Not a widget-entry field. Not yaml. */
-
-export const {{WIDGET_PASCAL}}OptionsSchema = z.strictObject({
-  filename: z.string().default("{{WIDGET_ID}}"),
-  animate:  z.boolean().default(false),
-  // github-class widgets add include_private via OpenSpec and fail closed
-  // on canPrivate. Do not add it to the generic widget schema:
-  // include_private: z.boolean().default(false),
-  // md/mdx families are later renderer/md, not Action yaml.
-  // Profile yaml `md.` fails strictObject. Do not uncomment onto Config.
-});
-
-export type {{WIDGET_PASCAL}}Options = z.infer<typeof {{WIDGET_PASCAL}}OptionsSchema>;
+// Reuse the approved core YAML schema; this file does not register an option.
+const widgets =
+  PluginsConfigSchema.shape["{{PACK_ID}}"].unwrap().shape.widgets{{WIDGETS_SCHEMA_UNWRAP}};
+export const {{WIDGET_PASCAL}}OptionsSchema =
+  widgets.shape["{{WIDGET_ID}}"]{{OPTIONS_SCHEMA_UNWRAP}};
+export type {{WIDGET_PASCAL}}Options = ReturnType<
+  typeof {{WIDGET_PASCAL}}OptionsSchema.parse
+>;
 
 export type {{WIDGET_PASCAL}}Payload = {
   title:      string;
@@ -28,21 +24,7 @@ export type {{WIDGET_PASCAL}}Payload = {
   barPct:     number;
 };
 
-export const {{WIDGET_PASCAL}}Formats = [
-  "svg",
-  "png",
-  "jpeg",
-  "webp",
-  "ico",
-  "gif",
-  "apng",
-] as const;
+export const {{WIDGET_PASCAL}}Formats = [...OUTPUT_FORMATS];
+export const {{WIDGET_PASCAL}}Size = { width: CARD_WIDTH, height: CARD_HEIGHT };
 
-export const {{WIDGET_PASCAL}}Size = { width: 480, height: 160 } as const;
-
-export const {{WIDGET_PASCAL}}Examples = [
-  {
-    filename: "{{WIDGET_ID}}",
-    animate:  false,
-  },
-] as const;
+export const {{WIDGET_PASCAL}}Examples = [{{WIDGET_EXAMPLE}}] as const;

@@ -4,13 +4,14 @@ export type RatingProps = {
   readonly value: number;
   /** The grouped fill and outline scale. Takes precedence when both scales are supplied. */
   readonly max?: number;
-  /** The individual-star scale with nearest-star rounding. */
+  /** Display one mark per unit and round to the nearest whole number. */
   readonly outOf?: number;
 };
 
 const RATING_MAX_DEFAULT = 5;
-const RATING_MARK = "\u2605";
-const RATING_EMPTY = "\u2606";
+// Both shapes have outlines in the bundled face. Stars would show tofu.
+const RATING_MARK = "\u25cf";
+const RATING_EMPTY = "\u25ca";
 const RATING_NONE = "\u2014";
 
 function ratingTotal(max: number): number {
@@ -27,7 +28,7 @@ function clampFilled(value: number, total: number): number {
   return Math.min(total, Math.max(0, value));
 }
 
-/** Count filled stars after rounding to the nearest star on the given scale. */
+/** Count filled marks after rounding to the nearest unit on the given scale. */
 export function ratingFilled(
   value: number,
   outOf = RATING_MAX_DEFAULT,
@@ -42,6 +43,8 @@ export function Rating({ value, max, outOf }: RatingProps) {
     const filled = ratingFilled(value, marks);
     return (
       <div
+        role="img"
+        aria-label={`Rating ${filled} of ${marks}`}
         tw="flex flex-row"
         style={{ display: "flex", flexDirection: "row", gap: 2 }}
       >
@@ -49,13 +52,13 @@ export function Rating({ value, max, outOf }: RatingProps) {
           <span
             key={String(index)}
             style={{
-              color: index < filled ? theme.accent : theme.border,
+              color: index < filled ? theme.accent : theme.muted,
               fontFamily: theme.font,
               fontSize: 14,
               fontWeight: 700,
             }}
           >
-            {RATING_MARK}
+            {index < filled ? RATING_MARK : RATING_EMPTY}
           </span>
         ))}
       </div>
@@ -73,6 +76,8 @@ export function Rating({ value, max, outOf }: RatingProps) {
   };
   return (
     <div
+      role="img"
+      aria-label={total ? `Rating ${filled} of ${total}` : "No rating"}
       tw="flex flex-row items-center"
       style={{
         display: "flex",

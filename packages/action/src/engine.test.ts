@@ -330,9 +330,58 @@ describe("runEngine Git delivery", () => {
 });
 
 describe("runEngine gist", () => {
+  it.each([undefined, "", " ", "../id", "aa?query"])(
+    "rejects target %j even when loadConfig was bypassed",
+    async (committer_gist) => {
+      const probeCapabilities = vi.fn(() => ({
+        ...PUBLIC_CAPABILITIES,
+        canGist: true,
+      }));
+      const writeFiles = vi.fn<WriteWidgetFiles>();
+      const output = createNoopOutputPorts();
+      const gist = vi.spyOn(output, "gistWidgets");
+      await expect(
+        runEngine(loaded({ output_action: "gist", committer_gist }), {
+          probeCapabilities,
+          renderWidget: skipAll,
+          output,
+          writeFiles,
+        }),
+      ).rejects.toThrow(/committer_gist/);
+      expect(probeCapabilities).not.toHaveBeenCalled();
+      expect(writeFiles).not.toHaveBeenCalled();
+      expect(gist).not.toHaveBeenCalled();
+    },
+  );
+
+  it("preflights Gist's flat filenames before writing local files", async () => {
+    const writeFiles = vi.fn<WriteWidgetFiles>();
+    const output = createNoopOutputPorts();
+    const gist = vi.spyOn(output, "gistWidgets");
+    await expect(
+      runEngine(loaded({ output_action: "gist", committer_gist: "abc123" }), {
+        probeCapabilities: () => ({ ...PUBLIC_CAPABILITIES, canGist: true }),
+        renderWidget: ({ id }) => ({
+          id,
+          outcome: "render",
+          files: [
+            {
+              path: id === "stats" ? "one/total.svg" : "two/TOTAL.svg",
+              contents: "<svg />",
+            },
+          ],
+        }),
+        writeFiles,
+        output,
+      }),
+    ).rejects.toThrow(/same output file/);
+    expect(writeFiles).not.toHaveBeenCalled();
+    expect(gist).not.toHaveBeenCalled();
+  });
+
   it("fails the run when output_action is gist without canGist", async () => {
     await expect(
-      runEngine(loaded({ output_action: "gist" }), {
+      runEngine(loaded({ output_action: "gist", committer_gist: "abc123" }), {
         probeCapabilities: () => PUBLIC_CAPABILITIES,
         renderWidget: skipAll,
       }),
@@ -343,7 +392,7 @@ describe("runEngine gist", () => {
     await expect(
       runEngine(
         {
-          inputs: inputs({ output_action: "gist" }),
+          inputs: inputs({ output_action: "gist", committer_gist: "abc123" }),
           config: parseConfig({
             yaml: GITHUB_WIDGETS_YAML,
             format: "png",
@@ -376,7 +425,7 @@ describe("runEngine delivery cancellation", () => {
         files.map(({ path }) => path),
       );
 
-      await runEngine(loaded({ output_action }), {
+      await runEngine(loaded({ output_action, committer_gist: "abc123" }), {
         probeCapabilities: () => ({ ...PUBLIC_CAPABILITIES, canGist: true }),
         renderWidget: ({ id }) => ({
           id,
@@ -389,7 +438,9 @@ describe("runEngine delivery cancellation", () => {
       });
 
       if (output_action === "gist") {
-        expect(gist).toHaveBeenCalledWith(expect.objectContaining({ signal }));
+        expect(gist).toHaveBeenCalledWith(
+          expect.objectContaining({ signal, gistId: "abc123" }),
+        );
         expect(writeFiles.mock.invocationCallOrder[0]).toBeLessThan(
           gist.mock.invocationCallOrder[0] ?? 0,
         );
@@ -404,31 +455,36 @@ describe("runEngine delivery cancellation", () => {
 });
 
 describe("runEngine dry_run", () => {
-  it("leaves did_commit false and does not publish", async () => {
-    const commitWidgets = vi.fn(async () => ({ didCommit: true, files: [] }));
-    const gistWidgets = vi.fn(async () => ({ files: [] }));
+  it.each(["none", "commit", "pull-request", "gist"])(
+    "writes files locally without publishing or requiring write access for %s",
+    async (output_action) => {
+      const commitWidgets = vi.fn(async () => ({ didCommit: true, files: [] }));
+      const gistWidgets = vi.fn(async () => ({ files: [] }));
+      const writeFiles = vi.fn<WriteWidgetFiles>((files) =>
+        files.map(({ path }) => path),
+      );
 
-    const result = await runEngine(
-      loaded({ output_action: "commit", dry_run: true }),
-      {
+      const result = await runEngine(loaded({ output_action, dry_run: true }), {
         probeCapabilities: () => PUBLIC_CAPABILITIES,
+        writeFiles,
         renderWidget: ({ id }) => ({
           id,
           outcome: "render",
           files: [{ path: `${id}.svg`, contents: "<svg />" }],
         }),
         output: { commitWidgets, gistWidgets },
-      },
-    );
+      });
 
-    expect(result.did_commit).toBe(false);
-    expect(result.files).toEqual([
-      "profile-bits/stats.svg",
-      "profile-bits/languages.svg",
-    ]);
-    expect(commitWidgets).not.toHaveBeenCalled();
-    expect(gistWidgets).not.toHaveBeenCalled();
-  });
+      expect(result.did_commit).toBe(false);
+      expect(writeFiles).toHaveBeenCalledOnce();
+      expect(result.files).toEqual([
+        "profile-bits/stats.svg",
+        "profile-bits/languages.svg",
+      ]);
+      expect(commitWidgets).not.toHaveBeenCalled();
+      expect(gistWidgets).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe("runEngine rss feed", () => {

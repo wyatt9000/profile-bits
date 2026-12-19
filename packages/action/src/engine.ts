@@ -7,6 +7,7 @@ import {
   type CodingOptions,
   type Config,
   type ContributionsOptions,
+  type DashboardPlan,
   type DemoOptions,
   decideActionToken,
   decideAllGithubWidgetsSkipped,
@@ -18,7 +19,9 @@ import {
   type EditorsOptions,
   type FeedOptions,
   type GameOptions,
+  GIST_TARGET_ERROR,
   type GithubWidgetOutcome,
+  gistUpdateId,
   type HeatmapOptions,
   type JsonOptions,
   type LangsOptions,
@@ -29,6 +32,7 @@ import {
   type PlayerOptions,
   type ProjectsOptions,
   parseConfig,
+  planWidgetOutputFiles,
   type RatingsOptions,
   type RecentOptions,
   type RepoOptions,
@@ -45,8 +49,14 @@ import {
   widgetOutputFlags,
 } from "@profile-bits/core";
 import {
+  type CompositeCard,
+  renderComposite,
+  resolveWidgetTheme,
+} from "@profile-bits/renderer";
+import {
   type ActionRunOutputs,
   createNoopOutputPorts,
+  type DashboardDelivery,
   type OutputPorts,
   type WidgetBlob,
   widgetCommitMessage,
@@ -59,6 +69,7 @@ import {
   type ProviderCredentials,
   resolveProviderCredentials,
 } from "./provider-credentials.ts";
+import { dashboardDelivery, renderPlan } from "./render-plan.ts";
 import {
   underWidgetOutputDir,
   validateWidgetPaths,
@@ -171,6 +182,8 @@ export type CapabilityProbe = (
 
 export type WidgetRenderRequest = {
   id: WidgetId;
+  instanceId?: string;
+  label?: string;
   options: EnabledWidget["options"];
   config: Config;
   inputs: ActionInputs;
@@ -192,6 +205,7 @@ export type RenderWidget = (
 
 export type WriteWidgetFiles = (
   files: readonly WidgetBlob[],
+  dashboard?: DashboardDelivery,
 ) => readonly string[] | Promise<readonly string[]>;
 
 /**
@@ -236,11 +250,22 @@ export async function runEngine(
     );
   }
 
+  // Direct engine callers can supply parsed inputs without going through loadConfig.
+  const gistId = gistUpdateId(inputs.committer_gist);
+  if (inputs.output_action === "gist" && !inputs.dry_run && !gistId) {
+    throw new GistOutputError(GIST_TARGET_ERROR);
+  }
   const config = resolveConfig(loaded);
+  const plan = renderPlan(config, inputs);
+  if (plan.dashboard && inputs.output_action === "gist" && !inputs.dry_run) {
+    throw new GistOutputError(
+      "Dashboard publication requires commit or pull-request",
+    );
+  }
   if (
     decideWakatimeToken({
       token: inputs.wakatime_token,
-      packEnabled: config.plugins.wakatime !== undefined,
+      packEnabled: plan.wakatimeDomain !== undefined,
     }) === "fail_job"
   ) {
     throw new EngineError(
@@ -250,9 +275,9 @@ export async function runEngine(
   }
   const credentials =
     deps.providerCredentials ??
-    resolveProviderCredentials(inputs, config.plugins);
+    resolveProviderCredentials(inputs, plan.credentials);
   if (
-    config.plugins.spotify !== undefined &&
+    plan.credentials.spotify !== undefined &&
     credentials.spotify === undefined
   ) {
     throw new EngineError(
@@ -260,10 +285,62 @@ export async function runEngine(
       "fail_job",
     );
   }
-  if (config.plugins.steam !== undefined && credentials.steam === undefined) {
+  if (plan.credentials.steam !== undefined && credentials.steam === undefined) {
     throw new EngineError(
       'steam_token is missing: empty, "", or whitespace fails the job when plugins.steam is on',
       "fail_job",
+    );
+  }
+  if (plan.dashboard) {
+    assertGistAllowed(inputs, config, PUBLIC_CAPABILITIES);
+    const dashboard = dashboardDelivery(
+      plan.dashboard,
+      config.output_dir,
+      signal,
+    );
+    const files = await renderDashboard(plan.dashboard, inputs, deps);
+    if (
+      files.length !== dashboard.paths.length ||
+      files.some(
+        ({ path, contents }, index) =>
+          !contents.length || path !== dashboard.paths[index],
+      )
+    ) {
+      throw new EngineError(
+        "Dashboard did not produce the complete planned set",
+        "fail_job",
+      );
+    }
+    return deliverFiles(inputs, config, deps, {
+      dashboard,
+      pendingWrites: files,
+      dataChanged: true,
+      skipped: [],
+      capabilities: PUBLIC_CAPABILITIES,
+    });
+  }
+  const enabled = enabledWidgets(config);
+  const members = themeMembersFor(config);
+  try {
+    const files = planWidgetOutputFiles({
+      format: config.format,
+      outputPair: config.output_pair,
+      polarity: members[0].polarity,
+      widgets: enabled.map(({ id, options }) => ({
+        widget: id,
+        filename: "filename" in options ? options.filename : undefined,
+      })),
+    });
+    validateDeliveryPaths(
+      inputs,
+      files.map((file) =>
+        underWidgetOutputDir(config.output_dir, file.filename),
+      ),
+    );
+  } catch (error) {
+    throw new EngineError(
+      error instanceof Error ? error.message : "Invalid output path",
+      "fail_run",
     );
   }
   const capabilities = await Promise.resolve(
@@ -271,11 +348,6 @@ export async function runEngine(
   );
   signal?.throwIfAborted();
   assertGistAllowed(inputs, config, capabilities);
-
-  const enabled = enabledWidgets(config);
-  const writeFiles = deps.writeFiles ?? defaultWriteFiles;
-  const ports = deps.output ?? createNoopOutputPorts();
-  const tokenClass = deps.tokenClass ?? DEFAULT_TOKEN_CLASS;
 
   const outcomes: GithubWidgetOutcome[] = [];
   const skipped: string[] = [];
@@ -305,7 +377,6 @@ export async function runEngine(
     }
 
     const render = requireRenderWidget(deps.renderWidget);
-    const members = themeMembersFor(config);
     const polarityFiles: WidgetBlob[] = [];
     let renderedOutcome: WidgetRenderResult["outcome"] | undefined;
     let renderedSkipped: string[] | undefined;
@@ -418,8 +489,51 @@ export async function runEngine(
     throw new EngineError(catalogFailure, "fail_job");
   }
 
+  return deliverFiles(inputs, config, deps, {
+    pendingWrites,
+    dataChanged,
+    skipped,
+    capabilities,
+  });
+}
+
+function validateDeliveryPaths(inputs: ActionInputs, paths: string[]) {
+  validateWidgetPaths(paths);
+  if (inputs.output_action === "gist") {
+    // Gist flattens subdirectories. Detect collisions before local writes too.
+    validateWidgetPaths(
+      paths.map((path) => path.slice(path.lastIndexOf("/") + 1)),
+    );
+  }
+}
+
+async function deliverFiles(
+  inputs: ActionInputs,
+  config: Config,
+  deps: EngineDependencies,
+  {
+    pendingWrites,
+    dashboard,
+    dataChanged,
+    skipped,
+    capabilities,
+  }: {
+    pendingWrites: WidgetBlob[];
+    dashboard?: DashboardDelivery;
+    dataChanged: boolean;
+    skipped: string[];
+    capabilities: Capabilities;
+  },
+): Promise<ActionRunOutputs> {
+  const { signal } = deps;
+  const writeFiles = deps.writeFiles ?? defaultWriteFiles;
+  const ports = deps.output ?? createNoopOutputPorts();
+  const tokenClass = deps.tokenClass ?? DEFAULT_TOKEN_CLASS;
   try {
-    validateWidgetPaths(pendingWrites.map((file) => file.path));
+    validateDeliveryPaths(
+      inputs,
+      pendingWrites.map((file) => file.path),
+    );
   } catch (error) {
     if (error instanceof WriteFilesError) {
       throw new EngineError(error.message, "fail_run");
@@ -436,6 +550,7 @@ export async function runEngine(
   ) {
     const published = await ports.commitWidgets({
       mode: outputAction,
+      ...(dashboard ? { dashboard } : {}),
       files: pendingWrites,
       outputDir: config.output_dir,
       branch: inputs.committer_branch,
@@ -454,13 +569,19 @@ export async function runEngine(
   }
 
   const files =
-    pendingWrites.length === 0 ? [] : [...(await writeFiles(pendingWrites))];
+    pendingWrites.length === 0
+      ? []
+      : [
+          ...(await (dashboard
+            ? writeFiles(pendingWrites, dashboard)
+            : writeFiles(pendingWrites))),
+        ];
 
   if (!dryRun && outputAction === "gist") {
     signal?.throwIfAborted();
     await ports.gistWidgets({
       files: pendingWrites,
-      gistId: inputs.committer_gist,
+      gistId: gistUpdateId(inputs.committer_gist),
       format: config.format,
       canGist: capabilities.canGist,
       dryRun: false,
@@ -473,6 +594,153 @@ export async function runEngine(
     did_commit: false,
     skipped: unique(skipped),
   };
+}
+
+/** A dashboard is one generation. No card, polarity or composite is optional. */
+async function renderDashboard(
+  plan: DashboardPlan,
+  inputs: ActionInputs,
+  deps: EngineDependencies,
+): Promise<WidgetBlob[]> {
+  const { signal } = deps;
+  const render = requireRenderWidget(deps.renderWidget);
+  const access = new Map<string, Capabilities>();
+  const requests: WidgetRenderRequest[][] = [];
+  for (const { card, source, config } of plan.cards) {
+    signal?.throwIfAborted();
+    // RSS latest has a required feed companion in the pack schema. Only the
+    // explicit instance is scheduled, including when widgets repeat.
+    const widget = enabledWidgets(config).find(({ id }) => id === card.widget);
+    if (!widget)
+      throw new EngineError(`Missing settings for card ${card.id}`, "fail_run");
+    const user = source.user ?? source.repo?.split("/")[0];
+    const bound = { ...inputs, user };
+    let capabilities = PUBLIC_CAPABILITIES;
+    if (usesGithubIntegration(widget.id) && user) {
+      const key = user.toLowerCase();
+      const cached = access.get(key);
+      capabilities =
+        cached ??
+        (await cardStep(card.id, "access check", signal, async () =>
+          Object.freeze({
+            ...((await deps.probeCapabilities?.({ inputs: bound, config })) ??
+              PUBLIC_CAPABILITIES),
+          }),
+        ));
+      access.set(key, capabilities);
+    }
+    const needsContributions =
+      widget.id === "contributions" ||
+      (widget.id === "stats" &&
+        widget.options.include.includes("contributions"));
+    if (
+      preflightWidget(widget, capabilities) !== "render" ||
+      (needsContributions && !capabilities.canContributions)
+    ) {
+      throw new EngineError(`Access denied for card ${card.id}`, "fail_job");
+    }
+    requests.push(
+      themeMembersFor(config).map(({ theme }) => ({
+        ...widget,
+        instanceId: card.id,
+        ...(card.label === undefined ? {} : { label: card.label }),
+        config,
+        inputs: bound,
+        capabilities,
+        theme,
+        signal,
+      })),
+    );
+  }
+
+  const files: WidgetBlob[] = [];
+  const layers = plan.members.map((): CompositeCard[] => []);
+  for (const [
+    index,
+    { card, source, config, rect, files: planned },
+  ] of plan.cards.entries()) {
+    for (const [member, file] of planned.entries()) {
+      signal?.throwIfAborted();
+      const request = requests[index][member];
+      const result = await cardStep(card.id, "render", signal, () =>
+        render(request),
+      );
+      signal?.throwIfAborted();
+      const blob = result.files?.[0];
+      const stem = card.widget === "demo" ? "demo" : card.filename;
+      if (
+        result.id !== card.widget ||
+        result.outcome !== "render" ||
+        result.skipped?.length ||
+        !blob ||
+        result.files?.length !== 1 ||
+        !blob.contents.length ||
+        blob.path !== `${stem}.${plan.format}`
+      ) {
+        throw new EngineError(
+          `Dashboard card ${card.id} did not render completely`,
+          "fail_job",
+        );
+      }
+      const bytes =
+        typeof blob.contents === "string"
+          ? new TextEncoder().encode(blob.contents)
+          : blob.contents;
+      const ranking =
+        request.id === "top-repos" && "source" in request.options
+          ? request.options.source
+          : undefined;
+      const description = [
+        card.widget,
+        ranking,
+        source.repo ?? source.user ?? source.package ?? card.label ?? card.id,
+      ]
+        .filter(Boolean)
+        .join(" ");
+      layers[member].push({ ...rect, bytes, description });
+      files.push(
+        locateBlob(config.output_dir, { path: file.filename, contents: bytes }),
+      );
+    }
+  }
+  for (const [member, file] of plan.files.entries()) {
+    signal?.throwIfAborted();
+    const contents = await renderComposite({
+      format: plan.format,
+      width: plan.width,
+      height: plan.height,
+      background: resolveWidgetTheme(plan.members[member].theme).bg,
+      cards: layers[member],
+    });
+    if (!contents.length)
+      throw new EngineError("Dashboard did not render", "fail_job");
+    files.push(
+      locateBlob(plan.cards[0].config.output_dir, {
+        path: file.filename,
+        contents,
+      }),
+    );
+  }
+  return files;
+}
+
+async function cardStep<T>(
+  id: string,
+  phase: string,
+  signal: AbortSignal | undefined,
+  run: () => T | Promise<T>,
+): Promise<T> {
+  try {
+    return await run();
+  } catch {
+    signal?.throwIfAborted();
+    // Provider errors may include credentials and private response data.
+    throw new EngineError(
+      `Dashboard card ${id} failed during ${phase}`,
+      "fail_job",
+      { cause: { id, phase } },
+    );
+  }
 }
 
 function resolveConfig(loaded: RunEngineInput): Config {
@@ -620,13 +888,14 @@ function assertGistAllowed(
     outputAction: inputs.output_action,
     format: config.format,
     canGist: capabilities.canGist,
+    dryRun: inputs.dry_run,
   });
   if (decision !== "fail_run") {
     return;
   }
-  if (!capabilities.canGist) {
+  if (!inputs.dry_run && !capabilities.canGist) {
     throw new GistOutputError(
-      "output_action: gist requires canGist (user PAT); installation tokens cannot create gists",
+      "output_action: gist requires canGist (user PAT) to update a Gist",
     );
   }
   throw new GistOutputError(

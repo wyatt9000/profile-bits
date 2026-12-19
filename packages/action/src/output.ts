@@ -18,6 +18,13 @@ export type WidgetBlob = {
   contents: string | Uint8Array;
 };
 
+/** Complete, workspace-relative inventory of one dashboard generation. */
+export type DashboardDelivery = {
+  outputDir: string;
+  paths: readonly string[];
+  signal?: AbortSignal | undefined;
+};
+
 export const INSTALLATION_COMMIT_MESSAGE =
   "chore: update profile-bits widgets [skip ci]" as const;
 export const USER_PAT_COMMIT_MESSAGE =
@@ -39,6 +46,7 @@ export function shouldIncludeSkipCi(tokenClass: TokenClass): boolean {
 
 export type CommitWidgetsInput = {
   mode: "commit" | "pull-request";
+  dashboard?: DashboardDelivery;
   files: readonly WidgetBlob[];
   outputDir: string;
   branch?: string;
@@ -78,7 +86,7 @@ export type GistWidgetsResult = {
  *
  * - `commitWidgets`: own writes for commit/PR mode; skip identical blobs;
  *   use `message` (`[skip ci]` unless `user_pat`).
- * - `gistWidgets`: SVG only and require `canGist` (engine fails the run first).
+ * - `gistWidgets`: update an existing Gist with SVG only after ID and capability checks.
  */
 export type OutputPorts = {
   commitWidgets(input: CommitWidgetsInput): Promise<CommitWidgetsResult>;

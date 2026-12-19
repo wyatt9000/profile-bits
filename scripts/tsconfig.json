@@ -16,6 +16,7 @@
   },
   "include": [
     "./**/*.ts",
+    "./**/*.mts",
     "../packages/bits/src/**/*.tsx",
     "../packages/plugins/src/**/*.tsx"
   ]

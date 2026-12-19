@@ -176,6 +176,60 @@ describe("POST /api/preview", () => {
     }
   });
 
+  it("allows a bounded dashboard selection only on a public JSON widget POST", async () => {
+    const metric = { path: "rows[0].amount", label: "Revenue", theme: "light" };
+    const url = "https://data.example/report";
+    const body = {
+      ...PREVIEW_BODY,
+      user: "",
+      scope: "widget",
+      plugin: "http",
+      widget: "json",
+      options: { json: { url } },
+      dashboardMetrics: [metric],
+    };
+    const response = await POST(postRequest(body));
+    expect(response.status).toBe(200);
+    expect(mocks.renderPreview).toHaveBeenCalledExactlyOnceWith(
+      { ...body, user: "octocat" },
+      { fixturesOnly: false, signal: expect.any(AbortSignal) },
+    );
+    mocks.renderPreview.mockClear();
+    for (const invalid of [
+      { user: "octocat" },
+      { scope: "plugin" },
+      { plugin: "rss", widget: "feed" },
+      { widget: "chips" },
+      { format: "gif" },
+      { options: {} },
+      { options: { json: { url: "https://visitor@example.org/report" } } },
+      {
+        options: {
+          json: { url: "https://example.org/report?api_key=example" },
+        },
+      },
+      { options: { json: { url, headers: { Accept: "text/html" } } } },
+      { options: { json: { url, jmespath: "ignored" } } },
+      { options: { json: { url }, feed: { url } } },
+      { dashboardMetrics: [] },
+      { dashboardMetrics: Array(33).fill(metric) },
+      ...[
+        { path: "sum(rows[*])" },
+        { path: "x".repeat(257) },
+        { label: " " },
+        { label: "x".repeat(81) },
+        { theme: "unknown" },
+        { url },
+        { headers: {} },
+      ].map((patch) => ({ dashboardMetrics: [{ ...metric, ...patch }] })),
+    ]) {
+      expect((await POST(postRequest({ ...body, ...invalid }))).status).toBe(
+        400,
+      );
+    }
+    expect(mocks.renderPreview).not.toHaveBeenCalled();
+  });
+
   it.each([
     { input: ["repo", "stats", "stats"], selected: ["stats", "repo"] },
     { input: [], selected: [] },

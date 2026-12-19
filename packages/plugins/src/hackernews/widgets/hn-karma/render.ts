@@ -14,7 +14,10 @@ export async function buildKarmaCard(input: {
 }) {
   const model = karmaViewModel(input.payload);
   const node = await fromJsx(
-    createElement(KarmaWidget, { ...model, theme: input.theme }),
+    createElement(KarmaWidget, {
+      ...model,
+      ...(input.theme === undefined ? {} : { theme: input.theme }),
+    }),
   );
   assertTakumiTree(node);
   return node;

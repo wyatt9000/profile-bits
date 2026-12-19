@@ -8,6 +8,7 @@ import type {
   WidgetRenderResult,
 } from "../engine.ts";
 import { mapRenderError } from "../map-render-error.ts";
+import { RenderSnapshots } from "../render-snapshots.ts";
 import { logWorkflowWarning } from "../workflow-log.ts";
 
 export class UnhandledLeetcodeWidgetError extends Error {
@@ -26,20 +27,14 @@ export function createLeetcodeRenderWidget(input: {
   client: LeetcodeDumpClient;
 }): RenderWidget {
   const { client } = input;
-  let pendingUser = "";
-  let pending: Promise<unknown> | undefined;
-  const load = (user: string): Promise<unknown> => {
-    if (pending === undefined || pendingUser !== user) {
-      pendingUser = user;
-      pending = client.fetchDump(user);
-    }
-    return pending;
-  };
+  const snapshots = new RenderSnapshots<unknown>();
+  const load = (user: string, signal?: AbortSignal) =>
+    snapshots.get(user, signal, () => client.fetchDump(user));
   return async (request) => renderLeetcodeWidget(load, request);
 }
 
 async function renderLeetcodeWidget(
-  load: (user: string) => Promise<unknown>,
+  load: (user: string, signal?: AbortSignal) => Promise<unknown>,
   request: WidgetRenderRequest,
 ): Promise<WidgetRenderResult> {
   if (request.id !== "solved" && request.id !== "heatmap") {
@@ -59,7 +54,7 @@ async function renderLeetcodeWidget(
     return { id: request.id, outcome: "fail_widget" };
   }
   try {
-    const payload = await load(user);
+    const payload = await load(user, request.signal);
     const node =
       request.id === "heatmap"
         ? await buildHeatmapCard({ payload, theme: request.theme })
@@ -69,7 +64,7 @@ async function renderLeetcodeWidget(
     const { contents, extension } = await renderCard(
       node,
       request.config.format,
-      { animated },
+      { animated, signal: request.signal },
     );
     return {
       id: request.id,
@@ -77,6 +72,7 @@ async function renderLeetcodeWidget(
       files: [{ path: `${options.filename}.${extension}`, contents }],
     };
   } catch (error: unknown) {
+    request.signal?.throwIfAborted();
     const mapped = mapRenderError(error);
     logWorkflowWarning({
       message: `leetcode ${request.id} fail_widget`,

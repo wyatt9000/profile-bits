@@ -18,8 +18,10 @@ handoff and ideate inventory only; **not** empty args / help:
 - `packages/core/src/types.ts`
 - `openspec/specs/author-plugin/spec.md` when present
 
-Do not use parent-relative file paths from this skill. Do not treat generated
-`.cursor/skills/openspec-*` or `.agents/skills/openspec-*` as SSOT.
+Use repo-root paths for write destinations; never traverse a parent in a
+scaffold path. Relative links to read-only references are not destinations.
+Do not treat generated `.cursor/skills/openspec-*` or
+`.agents/skills/openspec-*` as SSOT.
 
 ## Router refuse (stop; no inventory)
 
@@ -35,9 +37,9 @@ Name the lock and stop. Do not route. Do not inventory a consolation add.
 | Second pack | Do not create a second pack for an id already in `FIRST_PARTY_PLUGIN_IDS`. Complete the existing catalog id. |
 | Invented Action input | Read `ActionInputsSchema`. Never invent names. |
 
-Named bits, including the `Theme` component and in-card `Chip`, route to
-`author-bit`. Yaml `theme`, named palettes, and seven-token maps route to
-`author-palette`. Completing an existing catalog id is allowed.
+Named bits follow live `BIT_EXPORTS` and route to `author-bit`, including
+`Theme` and in-card `Chip`. Palette authoring routes to `author-palette`;
+consumer YAML and README delivery go to sibling `render`.
 
 ## Engine JSON
 
@@ -60,9 +62,9 @@ Completing an id already in those lists is allowed. Adding a new id requires
 OpenSpec first. Do not create a second pack for an id already in
 `FIRST_PARTY_PLUGIN_IDS`. WakaTime-class **architecture** (client, auth, scopes,
 inputs, mocked HTTP) still applies to **new** data sources. Read live types;
-never invent names. Today's packs (`github`, `wakatime`, `rss`, `http`) are a
-snapshot. Skills follow live `FIRST_PARTY_*` — not a frozen four-id table.
-Never invent `plugin_*_*_*`.
+never invent names. Follow live `FIRST_PARTY_*`, not a fixed list. Source or a
+catalog slice outside registration is library-only; don't call it shipped or
+scaffold over it. Never invent `plugin_*_*_*`.
 
 Read the live constants **after** empty-args/help is ruled out. Do not paste a
 frozen github-only table into new work.
@@ -95,14 +97,14 @@ frozen github-only table into new work.
 
 ## Bits, palettes, and Takumi
 
-Bits (composition metadata, **not** yaml keys): `Theme`, `Frame`, `Stack`,
-`Row`, `Text`, `Muted`, `Stat`, `Bar`, `Chip`, `Avatar`, `Divider`. Widgets
-compose bits. `bitsUsed: string[]` lives on the pack registry
+Bits (composition metadata, **not** yaml keys) follow `BIT_EXPORTS` in
+`packages/bits/src/bit-names.ts`. Widgets compose bits. `bitsUsed: string[]`
+lives on the pack registry
 (`{{id}}Plugin` / `{{ID}}_BITS_USED`), not a widget entry.
 
-Named bits (add a bit / frozen 11 / `packages/bits`) → `author-bit`. Yaml
-theme and named flavor work → `author-palette`. A 12th bit or a new palette id
-requires OpenSpec first. Do not copy widget or pack templates into
+Shared primitive work → `author-bit`. Named theme and flavor authoring →
+`author-palette`. Registering a new public bit or named palette id requires
+OpenSpec first. Do not copy widget or pack templates into
 `packages/bits`, and never create `packages/palettes/`.
 
 - Takumi **2.9.2** via `@profile-bits/renderer` only. Do not import
@@ -139,12 +141,11 @@ requires OpenSpec first. Do not copy widget or pack templates into
 - Engine JSON is a **subcommand flag**. Never `openspec --json`.
 - Fail closed on stale codegen. If generated `action.yml` would contain a
   flattened option input, stop.
-- After a public-API or docs-field change, tell the user to run
-  `just generate-action` and `just generate-docs` when those recipes exist.
-  `just generate-docs` refreshes `playground-fields.json` only. It does not
-  rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`. Docs-closeout is the
-  destination skill’s job.
-  CI: `just generate-action --check`.
+- Hand off `just generate-action` for changed thin inputs and
+  `just generate-docs` for changed playground fields (including named palette
+  IDs), when those recipes exist. Do not patch generated files. The docs
+  recipe refreshes `playground-fields.json` only, not handwritten docs or
+  bit gallery samples. Use `--check` for read-only drift verification.
 - Read registries and `packages/core/src/types.ts`. Do not invent Action
   input names.
 - Write from the specialized skill's templates. Do not hand-edit a second

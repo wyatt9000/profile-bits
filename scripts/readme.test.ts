@@ -46,12 +46,34 @@ function expectPicturePairs(markdown: string, ids: readonly string[]): void {
 }
 
 describe("root README", () => {
-  it("pins wyattowalsh/profile-bits@v1 and never uses @main", () => {
+  it("shares the actual editor export with the sample slide", () => {
+    const sample = "apps/docs/public/showcase/portfolio.png";
+    expect(readme()).toContain(`src="${sample}"`);
+    const slide = readFileSync(join(ROOT, "examples/slide.html"), "utf8");
+    expect(slide).toContain(`src="../${sample}"`);
+    for (const name of [sample, sample.replace(".png", "-dark.png")]) {
+      const file = readFileSync(join(ROOT, name));
+      expect(file.readUInt32BE(0)).toBe(0x89504e47);
+      expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([
+        968, 328,
+      ]);
+    }
+  });
+
+  it("pins wyatt9000/profile-bits@v1 and never uses @main", () => {
     const body = readme();
-    expect(body).toContain("wyattowalsh/profile-bits@v1");
-    expect(body).toMatch(/uses:\s+wyattowalsh\/profile-bits@v1/);
+    expect(body).toContain("wyatt9000/profile-bits@v1");
+    expect(body).toMatch(/uses:\s+wyatt9000\/profile-bits@v1/);
     expect(body).not.toMatch(/uses:\s+\S+@main\b/);
     expect(body).not.toContain("profile-bits@main");
+  });
+
+  it("shows the decorative project mark in the README title", () => {
+    const brand = "apps/docs/public/brand/profile-bits-32.png";
+    expect(readme()).toContain(
+      `# <img src="${brand}" alt="" width="32" height="32"> Profile Bits`,
+    );
+    expect(existsSync(join(ROOT, brand))).toBe(true);
   });
 
   it("embeds stills from .github/assets and not docs/assets/readme/", () => {
@@ -74,6 +96,26 @@ describe("root README", () => {
         `${id}-light.png`,
       ).toBe(true);
     }
+  });
+
+  it("keeps the docs fixture images aligned with the checked-in README images", () => {
+    const docsAssets = join(ROOT, "apps/docs/public/showcase");
+    for (const id of SHOWCASE_STILLS) {
+      for (const suffix of [".png", "-light.png"]) {
+        const file = `${id}${suffix}`;
+        expect(
+          readFileSync(join(docsAssets, file)).equals(
+            readFileSync(join(ASSETS_DIR, file)),
+          ),
+          file,
+        ).toBe(true);
+      }
+    }
+    expect(
+      readFileSync(join(docsAssets, "github-stats.png")).equals(
+        readFileSync(join(ASSETS_DIR, "github-stats.png")),
+      ),
+    ).toBe(true);
   });
 
   it("documents output_pair: false as the selected flavor, not always-dark", () => {

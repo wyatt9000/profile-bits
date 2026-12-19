@@ -12,7 +12,7 @@ describe("contributionsViewModel dump select", () => {
   it("selects calendar weeks, total, and streaks without HTTP", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const dump = githubDumpFromFixtures();
-    const model = contributionsViewModel(dump);
+    const model = contributionsViewModel(dump, "2026-01-12", true);
     const calendar = dumpCalendar(dump);
 
     expect(calendar?.totalContributions).toBe(1600);
@@ -32,12 +32,35 @@ describe("contributionsViewModel dump select", () => {
     ]);
     expect(model.chips).toEqual([
       { label: "Total", value: "1.6k" },
-      { label: "Streak", value: "0" },
-      { label: "Longest", value: "2" },
+      { label: "Streak as of 2026-01-12 UTC", value: "0 days" },
+      { label: "Longest", value: "2 days" },
     ]);
     expect(CONTRIBUTIONS_MAX_WEEKS).toBe(53);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
+  });
+
+  it.each([
+    { count: 0, value: "0 days" },
+    { count: 1, value: "1 day" },
+  ])("shows a real $count total and $value streaks", ({ count, value }) => {
+    const calendar = {
+      totalContributions: count,
+      weeks: [
+        {
+          contributionDays: [
+            { date: "2026-01-04", weekday: 0, contributionCount: count },
+          ],
+        },
+      ],
+    };
+    expect(
+      contributionsViewModel({ calendar }, "2026-01-05", true).chips,
+    ).toEqual([
+      { label: "Total", value: String(count) },
+      { label: "Streak as of 2026-01-05 UTC", value },
+      { label: "Longest", value },
+    ]);
   });
 
   it("does not invent 0 when the calendar dump is omitted", () => {
@@ -50,9 +73,9 @@ describe("contributionsViewModel dump select", () => {
 
   it("still parses when extra dump keys are present", () => {
     const dump = githubDumpFromFixtures({ heatmap: { weeks: 52 } });
-    expect(() => contributionsViewModel(dump)).not.toThrow();
-    expect(contributionsViewModel(dump).login).toBe("octocat");
-    expect(contributionsViewModel(dump).empty).toBe(false);
+    expect(() => contributionsViewModel(dump, undefined, true)).not.toThrow();
+    expect(contributionsViewModel(dump, undefined, true).login).toBe("octocat");
+    expect(contributionsViewModel(dump, undefined, true).empty).toBe(false);
   });
 
   it("slices to the last 53 weeks", () => {
@@ -65,12 +88,31 @@ describe("contributionsViewModel dump select", () => {
         },
       ],
     }));
-    const model = contributionsViewModel({
-      user: { login: "octocat" },
-      calendar: { totalContributions: 60, weeks },
-    });
+    const model = contributionsViewModel(
+      {
+        user: { login: "octocat" },
+        calendar: { totalContributions: 60, weeks },
+      },
+      undefined,
+      true,
+    );
     expect(model.weeks).toHaveLength(53);
     expect(model.empty).toBe(false);
+  });
+
+  it("never substitutes a sample account or a total from a partial calendar", () => {
+    const calendar = { weeks: [{ days: [{ date: "2026-01-01", count: 0 }] }] };
+    const model = contributionsViewModel({ calendar }, "2026-01-01", true);
+    expect(model.login).toBe("GitHub");
+    expect(model.chips.some(({ label }) => label === "Total")).toBe(false);
+    expect(model.weeks[0]?.days[0]?.count).toBe(0);
+    expect(
+      contributionsViewModel({ calendar }, "2026-01-01", false),
+    ).toMatchObject({
+      empty: true,
+      chips: [],
+      weeks: [],
+    });
   });
 });
 

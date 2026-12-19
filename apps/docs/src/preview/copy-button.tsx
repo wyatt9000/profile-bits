@@ -57,6 +57,7 @@ export type CopyButtonProps = Omit<
   value: string;
   label?: string;
   copiedLabel?: string;
+  absoluteUrl?: boolean;
 };
 
 /** Playground primary CTA primitive. Copies `value` to the clipboard. */
@@ -64,11 +65,13 @@ export function CopyButton({
   value,
   label = COPY_BUTTON_LABEL,
   copiedLabel = COPY_BUTTON_COPIED_LABEL,
+  absoluteUrl = false,
   className,
   onClick,
   ...props
 }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
+  const [failedValue, setFailedValue] = useState<string>();
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -86,11 +89,16 @@ export function CopyButton({
         return;
       }
       try {
-        await copyText(value);
+        const text = absoluteUrl
+          ? new URL(value, window.location.origin).href
+          : value;
+        await copyText(text);
       } catch {
         setCopied(false);
+        setFailedValue(value);
         return;
       }
+      setFailedValue(undefined);
       setCopied(true);
       if (resetTimer.current !== null) {
         clearTimeout(resetTimer.current);
@@ -100,7 +108,7 @@ export function CopyButton({
         resetTimer.current = null;
       }, COPY_BUTTON_RESET_MS);
     },
-    [onClick, value],
+    [absoluteUrl, onClick, value],
   );
 
   const name = copied ? copiedLabel : label;
@@ -124,6 +132,20 @@ export function CopyButton({
       >
         {name}
       </button>
+      {failedValue === value ? (
+        <label className="block min-w-0">
+          <span role="status">
+            Clipboard unavailable. Select and copy the text manually.
+          </span>
+          <textarea
+            className="block w-full"
+            value={
+              absoluteUrl ? new URL(value, window.location.origin).href : value
+            }
+            readOnly
+          />
+        </label>
+      ) : null}
     </>
   );
 }

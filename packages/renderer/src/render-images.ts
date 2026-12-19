@@ -13,6 +13,7 @@ export type RenderImageLoader = (
 export type RenderAssetOptions = {
   images?: readonly PreparedRenderImage[];
   signal?: AbortSignal;
+  stylesheets?: readonly string[];
 };
 
 /** Collect explicit image nodes only. The renderer itself never retrieves URLs. */
@@ -101,7 +102,10 @@ function imageNodeSources(node: Node): Map<string, URL> {
 export function takumiRenderAssets(options: RenderAssetOptions) {
   options.signal?.throwIfAborted();
   return {
-    signal: options.signal,
+    ...(options.signal === undefined ? {} : { signal: options.signal }),
+    ...(options.stylesheets === undefined
+      ? {}
+      : { stylesheets: [...options.stylesheets] }),
     images:
       options.images
         ?.slice(0, MAX_IMAGES)

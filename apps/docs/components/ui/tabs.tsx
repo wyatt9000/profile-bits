@@ -3,6 +3,7 @@
 import {
   type ComponentProps,
   createContext,
+  type KeyboardEvent,
   type ReactNode,
   use,
   useCallback,
@@ -71,12 +72,62 @@ export function Tabs({
   );
 }
 
-export function TabsList({ className, ...props }: ComponentProps<"div">) {
+function handleTabKeys(event: KeyboardEvent<HTMLDivElement>) {
+  if (
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  ) {
+    return;
+  }
+  const tabs = [
+    ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+      'button[role="tab"]:not(:disabled):not([aria-disabled="true"])',
+    ),
+  ].filter((tab) => tab.closest('[role="tablist"]') === event.currentTarget);
+  const index = (tabs as readonly EventTarget[]).indexOf(event.target);
+  if (index < 0) {
+    return;
+  }
+
+  let next: number;
+  switch (event.key) {
+    case "ArrowLeft":
+      next = (index + tabs.length - 1) % tabs.length;
+      break;
+    case "ArrowRight":
+      next = (index + 1) % tabs.length;
+      break;
+    case "Home":
+      next = 0;
+      break;
+    case "End":
+      next = tabs.length - 1;
+      break;
+    default:
+      return;
+  }
+  event.preventDefault();
+  tabs[next]?.focus();
+  tabs[next]?.click();
+}
+
+export function TabsList({
+  className,
+  onKeyDown,
+  ...props
+}: ComponentProps<"div">) {
   return (
     <div
       data-slot="tabs-list"
       role="tablist"
       className={cn(className)}
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        handleTabKeys(event);
+      }}
       {...props}
     />
   );

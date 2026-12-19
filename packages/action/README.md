@@ -5,7 +5,7 @@ GitHub Action that renders profile widgets and **commits widget files**. Config 
 Pin the orphan release tag:
 
 ```yaml
-- uses: wyattowalsh/profile-bits@v1
+- uses: wyatt9000/profile-bits@v1
 ```
 
 `v1` / `@v1` is the orphan `release/v1` tree only. Never tag `v1` at `main`. `dist/` is gitignored on `main`. Runtime is Node 24 (`runs.using: node24`).
@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: wyattowalsh/profile-bits@v1
+      - uses: wyatt9000/profile-bits@v1
         with:
           github_token: ${{ github.token }}
           committer_token: ${{ github.token }}
@@ -64,4 +64,4 @@ With `output_pair: false` (default), the unsuffixed file is the **selected flavo
 | `rss` | `feed` |
 | `http` | `json`, `chips` |
 
-Github pack defaults are `stats` + `languages`. `demo` and `repo` are opt-in. `repo` requires yaml `repo: owner/name` (for example `wyattowalsh/profile-bits`).
+Github pack defaults are `stats` + `languages`. `demo` and `repo` are opt-in. `repo` requires yaml `repo: owner/name` (for example `wyatt9000/profile-bits`).

@@ -37,7 +37,7 @@ export type LichessRunContext = CreateLichessClientInput;
 
 export const LICHESS_ORIGIN = "https://lichess.org";
 export const LICHESS_USER_AGENT =
-  "profile-bits-lichess/0 (+https://github.com/wyattowalsh/profile-bits)";
+  "profile-bits-lichess/0 (+https://github.com/wyatt9000/profile-bits)";
 export const LICHESS_GRAPHQL_URL = "https://example.invalid/graphql";
 
 const REST_LANGUAGES = /\/repos\/[^/]+\/[^/]+\/languages(?:\?|$)/i;
@@ -45,7 +45,7 @@ const REST_LANGUAGES = /\/repos\/[^/]+\/[^/]+\/languages(?:\?|$)/i;
 export class LichessClientError extends Error {
   override readonly name = "LichessClientError";
   readonly outcome: SkipFailOutcome;
-  readonly status?: number;
+  readonly status: number | undefined;
 
   constructor(
     outcome: SkipFailOutcome,
@@ -126,7 +126,7 @@ export function assertPinnedLichessUrl(urlString: string): URL {
 export class LichessClient {
   readonly scopes = LICHESS_SCOPES;
   private readonly fetchImpl: LichessFetch;
-  private readonly signal?: AbortSignal;
+  private readonly signal: AbortSignal | undefined;
   private readonly cache = new RequestCache();
 
   constructor(context: LichessRunContext = {}) {

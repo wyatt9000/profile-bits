@@ -46,9 +46,9 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$GITHUB_SERVER_URL" != "https://github.com" ||
-                "$GITHUB_REPOSITORY" != "wyattowalsh/profile-bits" ||
+                "$GITHUB_REPOSITORY" != "wyatt9000/profile-bits" ||
                 "$GITHUB_REF" != "refs/heads/main" || "$GITHUB_SHA" != "$SOURCE_SHA" ]]; then
-            printf 'release requires the exact main SHA of wyattowalsh/profile-bits\n' >&2
+            printf 'release requires the exact main SHA of wyatt9000/profile-bits\n' >&2
             exit 1
           fi
 

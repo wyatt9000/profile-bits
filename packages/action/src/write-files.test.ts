@@ -42,6 +42,99 @@ async function inWorkspace(test: (cwd: string) => Promise<void>) {
   }
 }
 
+describe("complete dashboard delivery", () => {
+  const paths = [
+    "tiles/card",
+    "tiles/card-dark",
+    "summary",
+    "summary-dark",
+  ].map((stem) => `images/set/${stem}.svg`);
+  const dashboard = { outputDir: "images/set", paths };
+  const files = (generation: string) =>
+    paths.map((path) => ({ path, contents: `${generation} ${path}` }));
+  const read = (cwd: string) =>
+    Promise.all(paths.map((path) => readFile(join(cwd, path), "utf8")));
+
+  it.each([false, true])(
+    "rejects short staging, interruption and concurrent delivery (seeded: %s)",
+    async (seeded) => {
+      await inWorkspace(async (cwd) => {
+        const publish = createWriteWidgetFiles({ cwd });
+        if (seeded) await publish(files("old"), dashboard);
+        const previous = async () => {
+          if (seeded)
+            expect(await read(cwd)).toEqual(
+              files("old").map(({ contents }) => contents),
+            );
+          else
+            await expect(
+              stat(join(cwd, dashboard.outputDir)),
+            ).rejects.toMatchObject({ code: "ENOENT" });
+          await expect(
+            stat(join(cwd, ".profile-bits-write.lock")),
+          ).rejects.toMatchObject({ code: "ENOENT" });
+        };
+        await expect(
+          publish(files("new").slice(0, -1), dashboard),
+        ).rejects.toThrow(/all planned/);
+        await previous();
+        const broken = createWriteWidgetFiles({
+          cwd,
+          writeFile: (path, bytes) =>
+            writeFile(
+              path,
+              path.endsWith("summary-dark.svg") ? bytes.slice(1) : bytes,
+            ),
+        });
+        await expect(broken(files("new"), dashboard)).rejects.toThrow(
+          /byte validation/,
+        );
+        await previous();
+        const interrupted = createWriteWidgetFiles({
+          cwd,
+          replaceFile: async (next, target) => {
+            await expect(publish(files("racer"), dashboard)).rejects.toThrow(
+              /delivery lock exists/,
+            );
+            await rename(next, target);
+            throw new Error("interrupted after replacement");
+          },
+        });
+        await expect(interrupted(files("new"), dashboard)).rejects.toThrow(
+          /interrupted after replacement/,
+        );
+        await previous();
+        await publish(files("new"), dashboard);
+        const installed = await stat(join(cwd, paths[0]));
+        await publish(files("new"), dashboard);
+        expect((await stat(join(cwd, paths[0]))).ino).toBe(installed.ino);
+        expect(await read(cwd)).toEqual(
+          files("new").map(({ contents }) => contents),
+        );
+      });
+    },
+  );
+
+  it.each(["old.png", "tiles/old.png", "README.md", "demo.svg"])(
+    "refuses an unplanned %s without erasing user files",
+    async (name) => {
+      await inWorkspace(async (cwd) => {
+        const publish = createWriteWidgetFiles({ cwd });
+        await publish(files("old"), dashboard);
+        const extra = join(cwd, dashboard.outputDir, name);
+        await writeFile(extra, "keep");
+        await expect(publish(files("new"), dashboard)).rejects.toThrow(
+          /fresh, dedicated output_dir/,
+        );
+        expect(await read(cwd)).toEqual(
+          files("old").map(({ contents }) => contents),
+        );
+        expect(await readFile(extra, "utf8")).toBe("keep");
+      });
+    },
+  );
+});
+
 describe("createWriteWidgetFiles", () => {
   it("writes svg bytes under a cwd-relative path and returns paths", async () => {
     await inWorkspace(async (cwd) => {

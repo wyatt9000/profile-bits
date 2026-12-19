@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 import { BitIsolator, bitIsolatorRequest } from "@/src/generate/bit-isolator";
 import { BIT_SAMPLE_IDS } from "@/src/generate/bit-samples";
 import { CARD_HEIGHT, CARD_WIDTH } from "@/src/generate/constants";
@@ -112,7 +113,9 @@ export default async function GenerateBitPage({ params }: BitPageProps) {
         Staged primitive for <code>{bit}</code>. Card size is {CARD_WIDTH}×
         {CARD_HEIGHT}. <a href={`${GENERATE_PATH_PREFIX}/bits`}>All bits</a>.
       </p>
-      <BitIsolator bit={bit} />
+      <Suspense>
+        <BitIsolator bit={bit} />
+      </Suspense>
     </section>
   );
 }

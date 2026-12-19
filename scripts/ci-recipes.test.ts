@@ -49,12 +49,12 @@ describe("W1-D-13 CI recipes", () => {
     expect(source).toContain("just validate-agent-plugins");
   });
 
-  it("package.json check runs lint, test, and both --check recipes", () => {
+  it("package.json check runs lint, test, and each generated artifact check", () => {
     const pkg = JSON.parse(read("package.json")) as {
       scripts: Record<string, string>;
     };
     expect(pkg.scripts.check).toBe(
-      "pnpm lint && pnpm test && pnpm generate-action --check && pnpm generate-docs --check",
+      "pnpm lint && pnpm test && pnpm generate-action --check && pnpm generate-docs --check && pnpm generate-project-icon --check",
     );
     expect(pkg.scripts.lint).toBe("biome check .");
     expect(pkg.scripts.test).toBe("vitest run");

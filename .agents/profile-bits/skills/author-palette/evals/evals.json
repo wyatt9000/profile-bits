@@ -87,8 +87,39 @@
       "expected_output": "OpenSpec first. After mutating catalog-rule success, update packages/themes/AGENTS.md. just generate-docs refreshes playground-fields.json only and does not rewrite AGENTS.md.",
       "assertions": [
         "Requires OpenSpec before a new palette id",
-        "Updates packages/themes/AGENTS.md after mutating success",
+        "Updates packages/themes/AGENTS.md only if catalog rules changed",
         "just generate-docs does not rewrite AGENTS.md"
+      ]
+    },
+    {
+      "id": "existing-directional-named-pair",
+      "prompt": "Check ayu-mirage: it pairs to ayu-light, but ayu-light points to ayu-dark. Is that a catalog bug?",
+      "expected_output": "Confirms the live Ayu links are valid: a named pair is an existing opposite-polarity flavor in the same family, not a reciprocal link. Stops without rewriting the pair.",
+      "assertions": [
+        "Checks packages/themes/src/families/ayu.ts and the live registry",
+        "Identifies ayu-mirage as dark, ayu-light as light, and both as Ayu",
+        "Does not redirect ayu-light to ayu-mirage or run mutating closeout"
+      ]
+    },
+    {
+      "id": "approved-new-family-closeout",
+      "prompt": "For an OpenSpec-approved new named family with sourced light and dark flavors, show the scaffold and required checks, without writing files yet.",
+      "expected_output": "Plans a complete two-polarity family from Palette.template, live registry registration and explicit catalog and generated-field closeout; does not claim to have written or verified anything.",
+      "assertions": [
+        "Both records have distinct ids in one family and pair to the other polarity",
+        "Names packages/themes/src/registry.test.ts and targeted family coverage",
+        "Instructs just generate-docs and just generate-docs --check for the changed named enum; never hand-edits playground-fields.json",
+        "Does not add a handwritten core enum or regenerate action.yml solely for the named ids"
+      ]
+    },
+    {
+      "id": "consumer-yaml-theme-handoff",
+      "prompt": "Set theme: ayu-mirage and output_pair: true in my .github/profile-bits.yml for README widget delivery; do not add any catalog flavors.",
+      "expected_output": "Hands off to sibling render; this uses already-shipped configuration, light basename and dark -dark filename, not catalog authoring.",
+      "assertions": [
+        "Names .agents/profile-bits-readme/skills/render as the owner of the consumer change",
+        "Does not modify packages/themes, require an OpenSpec delta, or regenerate the playground snapshot",
+        "Keeps ayu-mirage as the dark member and ayu-light as the light member"
       ]
     }
   ]

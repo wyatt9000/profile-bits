@@ -1,5 +1,6 @@
-import { Frame, List, Text, Theme } from "@profile-bits/bits";
+import { Frame, Text, Theme } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel, moreLabel } from "../../../card-panel.js";
 import type { ArticlesViewModel } from "./view-model.js";
 
 export function ArticlesWidget({
@@ -14,7 +15,12 @@ export function ArticlesWidget({
         {empty || items.length === 0 ? (
           <Text size={16}>{title}</Text>
         ) : (
-          <List items={items} />
+          <CardPanel
+            heading={`DEV articles${moreLabel(items.length)}`}
+            extra={<Text>Reactions</Text>}
+          >
+            <CardList items={items} metaWidth={70} />
+          </CardPanel>
         )}
       </Frame>
     </Theme>

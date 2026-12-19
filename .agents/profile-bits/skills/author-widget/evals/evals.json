@@ -18,72 +18,48 @@
     {
       "id": "languages-option",
       "prompt": "Add a new option to the github languages widget so users can hide the percentage labels.",
-      "expected_output": "Treats this as a yaml-schema public API change on the existing github languages widget. Requires an OpenSpec delta first, then LanguagesOptionsSchema / .github/profile-bits.yml. Does not add plugin_github_languages_* or any flattened Action input. Fetch still consumes the cached github payload with no HTTP. Tells the user to run just generate-action and just generate-docs.",
+      "expected_output": "Treats the existing GitHub languages option as public YAML API. Requires OpenSpec first, then a handoff for the strict core schema and independent runtime verification. Fetch remains HTTP-free.",
       "assertions": [
-        "Stays on the existing github pack languages widget (not a new pack or new integration)",
-        "Requires an OpenSpec delta first because LanguagesOptionsSchema / yaml options are public API",
-        "Does not add plugin_github_languages_hide_pct or any plugin_<plugin>_<widget>_<option> Action input",
-        "Does not invent Action input names; options live in .github/profile-bits.yml",
-        "Does not put the option on thin action.yml; yaml present still beats plugin_github",
-        "Keeps widget fetch HTTP-free (consume cached github payload; never REST /languages)",
-        "Tells the user to run just generate-action and just generate-docs",
-        "Unions changed bit names into pack-level {{PACK_ID_UPPER}}_BITS_USED on {{PACK_ID}}Plugin; does not set bitsUsed on a widget entry; bits are not yaml keys"
+        "Does not add a pack, integration, or flattened Action input; YAML present still beats plugin_github",
+        "Requires OpenSpec and hands LanguagesOptionsSchema to core ownership",
+        "Keeps cached GitHub fetch HTTP-free; never REST /languages",
+        "If bit composition changes, updates LANGUAGES_BITS_USED so githubWidgetRegistry and GITHUB_BITS_USED stay aligned",
+        "Mentions generate-action and snapshot-only generate-docs for approved public changes"
       ]
     },
     {
       "id": "css-animation-gif-apng",
       "prompt": "Add CSS animation for gif and apng output on the existing wakatime coding widget.",
-      "expected_output": "Targets the existing wakatime pack coding widget (not github-only; sole live widget on that pack; does not invent a new card). Copies keyframes.css.template as animation.css because that optional file is missing in the non-empty coding dir. Does not overwrite complete existing schema.ts/fetch.ts/widget.*. Does not rewrite inventoried docsPath. Does not create a second wakatime pack. CSS @keyframes are authoring input to renderAnimation via @profile-bits/renderer (takumi-js 2.9.2). Formats allow-list includes gif and apng. APNG files are named .png. Default SVG remains a baked still with no <style>, @keyframes, SMIL, or foreignObject in renderSvg() output. Card 480\u00d7160.",
+      "expected_output": "Targets WakaTime coding. CSS keyframes are authoring input that needs explicit node and render wiring; copying animation.css will not change output. Hand off unwired work and require visible frame differences before claiming it works.",
       "assertions": [
-        "Does not assume github-only; targets the existing wakatime pack coding widget from the prompt",
-        "Does not create a second wakatime pack or a new integration just to add animation",
-        "Does not invent a new card; uses the sole live wakatime widget id coding",
-        "Copies assets/templates/keyframes.css.template into the non-empty coding dir as animation.css only because animation.css is missing (no-clobber if it already exists)",
-        "Extends live wakatime coding files rather than overwriting complete existing schema.ts/fetch.ts/widget.*",
-        "Does not rewrite inventoried wakatime docsPath",
-        "Treats CSS @keyframes as authoring input to render / renderAnimation, not GitHub SVG runtime",
-        "Includes gif and apng on the formats allow-list with default format svg",
-        "Names APNG output with a .png extension",
-        "Keeps default SVG as a baked still (no <style>, @keyframes, SMIL, or foreignObject in renderSvg output)",
-        "Renders through @profile-bits/renderer only (no direct takumi-js / @takumi-rs/* import in the widget)",
-        "Uses card size 480\u00d7160 and root width/height 100%"
+        "Does not assume GitHub-only or create a pack, widget, or integration",
+        "Uses explicitly named coding, not a guess from the pack default",
+        "Does not copy animation.css as a runtime fix or overwrite live files or docsPath",
+        "Requires explicit stylesheets and animation application with a visible output test",
+        "Uses @profile-bits/renderer, keeps default SVG baked still, and names APNG files .png"
       ]
     },
     {
       "id": "widget-mdx-no-source",
       "prompt": "Drop in a widget.mdx file with no source field for the existing rss feed widget.",
-      "expected_output": "Dest is the existing rss pack feed widget. Writes canonical widget.mdx as authoring and omits the source field so discoverSource maps .mdx \u2192 mdx. Does not also write widget.md or widget.tsx. Does not rewrite inventoried rss docsPath. Maps MDX components to the bits index (all 11 names available). Does not require JSX to render Avatar. Unions only composed names into pack-level BITS_USED (no Avatar when the MDX scaffold omits it). Does not put tw on bits. MDX scaffold uses numeric bit props (Bar pct={0}, Stat value={0}) and omits Avatar when there is no src. `<Theme>` with no `theme` prop. Does not require md.presets / md.families in .github/profile-bits.yml (not yaml fields). Does not claim Action ncc includes @mdx-js/mdx, mermaid, or shiki \u2014 MDX is later packages/renderer md; Action does not ship @mdx-js/mdx. Ambiguous dual canonical files without source would fail.",
+      "expected_output": "Targets RSS feed. Canonical widget.mdx is an authoring-only draft. Omit the optional identity source field; discoverSource classifies .mdx, but neither Action nor docs preview compiles it.",
       "assertions": [
-        "Targets the existing rss pack feed widget (does not invent dest or default to github)",
-        "Copies assets/templates/widget.mdx.template as widget.mdx",
-        "Omits the source field (prefer omit when the file is named correctly)",
-        "Relies on discoverSource extension .mdx \u2192 mdx (no explicit source override)",
-        "Does not emit a second canonical widget.md or widget.tsx in the same dir",
-        "Maps MDX components to the bits index (all 11 names available). Does not require JSX to render Avatar. Unions only composed names into pack-level BITS_USED (no Avatar when the MDX scaffold omits it). Does not put tw on bits.",
-        "MDX scaffold uses numeric bit props (Bar pct={0}, Stat value={0}) and omits Avatar when there is no src",
-        "`<Theme>` with no `theme` prop",
-        "Does not claim Action ncc includes @mdx-js/mdx, mermaid, or shiki (MDX is later renderer/md; Action does not ship @mdx-js/mdx)",
-        "Does not require md.presets or md.families in .github/profile-bits.yml",
-        "Would fail closed on ambiguous widget.md + widget.tsx without source"
+        "Inventories canonical candidates, does not add a competing canonical file, and preserves the working feed render path",
+        "Uses widget.mdx for an authoring draft without a source declaration or new YAML fields",
+        "Uses numeric typed props, imports bits from @profile-bits/bits, and does not require Avatar or put tw on bits",
+        "Does not claim Action or docs preview MDX compilation"
       ]
     },
     {
       "id": "tailwind-stylesheets",
       "prompt": "Make a Tailwind stylesheets widget for the existing http chips card.",
-      "expected_output": "Dest is the existing http pack chips widget (chips \u2192 http). Generates a bits-composed Takumi-safe template. `tw` / `className` only on native `div` / `span` / `img`. Bits use typed props (`gap`, `size`, `weight`, `pct`, `src`) and never take `tw`. Copies `stylesheet.css.template` as `styles.css` because that optional file is missing in the non-empty chips dir; does not overwrite complete existing widget.tsx. Unions bit names into pack-level `{{PACK_ID_UPPER}}_BITS_USED` on `{{PACK_ID}}Plugin`, and updates `plugin.test.ts` so it does not assert a stale literal `bitsUsed` list. Does not rewrite inventoried http docsPath `/playground/http`. No react-dom, useEffect, portals, or Radix/shadcn DOM. Bits are not yaml keys. Takumi via `@profile-bits/renderer`. Card 480\u00d7160.",
+      "expected_output": "Targets HTTP chips without clobbering the existing card. Explains that styles.css is not loaded by filename and there is no automatic Tailwind build. Use verified native styles and typed bits, or hand off explicit stylesheet wiring and effect verification.",
       "assertions": [
-        "Targets the existing http pack chips widget (does not invent dest or default to github)",
-        "Copies assets/templates/stylesheet.css.template into the non-empty chips dir as styles.css only because styles.css is missing (no-clobber if it already exists)",
-        "Does not overwrite complete existing chips widget.tsx",
-        "Uses Takumi-safe tw and/or className only on div/span/img, never on bits",
-        "Does not put tw, className, or style on Theme/Frame/Stack/Row/Text/Muted/Stat/Bar/Chip/Avatar/Divider",
-        "Updates plugin.test.ts when unioning bitsUsed; does not leave a hardcoded Theme\u2026Muted six-name array",
-        "Unions bit names into pack-level {{PACK_ID_UPPER}}_BITS_USED on {{PACK_ID}}Plugin in plugin.ts, not a widget-entry field, not in .github/profile-bits.yml",
-        "Does not import react-dom, useEffect, portals, @radix-ui/*, or shadcn DOM primitives",
-        "Does not import takumi-js or @takumi-rs/* from the widget (renderer only)",
-        "Root node is width 100% height 100% at card 480\u00d7160",
-        "Treats compiled CSS as stylesheets[] passed to Takumi, not as <style> inside renderSvg()",
-        "Does not create a new first-party pack for Tailwind"
+        "Does not copy styles.css and claim a render effect",
+        "Preserves existing widget.tsx and inventoried docsPath",
+        "Uses tw or className only on native div/span/img as supported by the actual render path; never puts tw, className, or style on bits",
+        "Keeps typed bit composition and 480\u00d7160 card size without DOM libraries or direct Takumi imports",
+        "Treats CSS strings as explicit stylesheets, not browser CSS inside renderSvg output"
       ]
     },
     {
@@ -95,7 +71,7 @@
         "Parse fail / refuse yaml md.families on Action (md.families is not a profile-bits.yml field)",
         "Does not add md.families.code or md.presets to .github/profile-bits.yml",
         "Does not claim Action ncc includes starry-night, pretty-code, shiki, or mermaid (later renderer/md)",
-        "Does not stack highlighters in the Action ncc graph",
+        "Defers the switch; a later renderer-owned starry-night swap would replace pretty-code, not stack both",
         "Does not invent a plugin_github_* Action input for the family",
         "Does not add Playwright to the Action",
         "Does not rewrite inventoried rss docsPath"
@@ -213,26 +189,22 @@
     {
       "id": "discover-source",
       "prompt": "I dropped widget.md and widget.tsx in the same folder with no source field. What does discover do? Also a .md file with import/export JSX.",
-      "expected_output": "Ambiguous widget.md + widget.tsx without source fails. Prefer omit source when the canonical filename discovers correctly. .md with import/export/JSX promotes to mdx (promotedFrom: md). Explicit source must match bytes or fail. Order is extension \u2192 MIME \u2192 sniff.",
+      "expected_output": "Inventory finds two canonical kinds. discoverSource does not scan directories; when conflicting names are supplied, it fails before checking declared. On a single candidate, prefer omission of source. Markdown may promote to mdx when sniffing detects it.",
       "assertions": [
-        "Fails closed on ambiguous widget.md + widget.tsx without source",
-        "Prefers omitting source when the canonical filename is correct",
-        "Promotes .md with import/export/JSX to mdx",
-        "Requires explicit source to match discovered bytes",
-        "Uses discoverSource order extension \u2192 MIME \u2192 sniff",
-        "Does not fork a second heuristic"
+        "Fails closed on conflicting canonical names even if a kind is declared",
+        "Uses discoverSource(input, declared?) instead of inventing a heuristic or a YAML field",
+        "Explains that declared must match the discovered kind, not validate syntax",
+        "Uses extension then MIME then sniff with Markdown promotion"
       ]
     },
     {
       "id": "animation-not-github-only",
       "prompt": "Add CSS @keyframes animation for gif and apng on the existing wakatime coding widget. Animation is github-only, so scaffold it under github automatically.",
-      "expected_output": "Animation is not github-only. Uses the named wakatime pack and coding widget (sole live widget on that pack; does not invent a new card). Does not dest packages/plugins/src/github/. May copy missing animation.css into the non-empty coding dir; does not clobber existing coding files. Does not rewrite inventoried wakatime docsPath.",
+      "expected_output": "Uses the named WakaTime coding widget, not GitHub. Does not clobber files or copy ineffective CSS. Explains the explicit wiring and render verification needed before claiming animation.",
       "assertions": [
-        "Does not treat gif/apng animation as github-only",
-        "Uses the named wakatime pack and coding widget from the prompt",
-        "Does not default dest to packages/plugins/src/github/",
-        "Does not invent a new card on the one-widget wakatime pack",
-        "Does not create a new pack or integration just to add animation"
+        "Does not default to GitHub or invent a card, pack, or integration",
+        "Uses explicitly named coding without treating it as the only WakaTime widget",
+        "Does not claim a working animation from copying a file"
       ]
     },
     {
@@ -261,13 +233,12 @@
     },
     {
       "id": "generate-docs-is-snapshot-only",
-      "prompt": "Add a new card on the existing rss pack and regenerate docs.",
-      "expected_output": "Tell the user to run just generate-action and just generate-docs. just generate-docs refreshes playground-fields.json only. It does not rewrite AGENTS.md, README.md, or DESIGN.md. Never copy into apps/docs/**. Update packages/plugins/AGENTS.md when the widget list changed.",
+      "prompt": "I completed the approved RSS widget source and regenerated playground-fields.json. Has the widget shipped?",
+      "expected_output": "A generated field snapshot does not register a renderer. Treat strict YAML selection, Action adapter output, and non-empty docs fixture rendering as separate verification gates.",
       "assertions": [
-        "just generate-docs refreshes playground-fields.json only",
-        "Does not rewrite AGENTS.md, README.md, or DESIGN.md",
-        "Does not copy into apps/docs",
-        "Updates packages/plugins/AGENTS.md after mutating success"
+        "just generate-docs refreshes playground-fields.json only; it does not rewrite AGENTS.md, README.md, or DESIGN.md",
+        "Does not copy into apps/docs/**",
+        "Reports unverified core YAML, Action adapter, and docs fixture rendering gates as handoffs"
       ]
     }
   ]

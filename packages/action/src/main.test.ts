@@ -562,6 +562,7 @@ describe("runMain", () => {
           inputs: {
             github_token: GHS,
             output_action: "gist",
+            committer_gist: "abc123",
             wakatime_token: WAKA,
           },
           cwd: dir,
@@ -592,6 +593,7 @@ describe("runMain", () => {
         inputs: {
           github_token: PAT,
           output_action: "gist",
+          committer_gist: "abc123",
           wakatime_token: WAKA,
         },
         cwd: CWD,
@@ -633,6 +635,7 @@ describe("runMain", () => {
           github_token: TOKEN,
           committer_token: PAT,
           output_action: "gist",
+          committer_gist: "abc123",
           wakatime_token: WAKA,
         },
         cwd: CWD,

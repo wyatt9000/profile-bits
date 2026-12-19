@@ -34,7 +34,7 @@ const EIGHT_WIDGETS = [
 ] as const;
 
 describe("/generate/catalog page (server)", () => {
-  it("is a server page with no yaml rail and no githubWidgetRegistry", async () => {
+  it("is a server page that renders the registry-backed catalog", async () => {
     const source = await readFile(PAGE_URL, "utf8");
 
     expect(source).not.toContain("use client");
@@ -49,8 +49,6 @@ describe("/generate/catalog page (server)", () => {
     expect(source).not.toContain("/generate/github/coding");
     expect(source).toContain("wakatime");
     expect(source).toContain("rss");
-    expect(source).toContain("coding");
-    expect(source).toContain("feed");
     expect(source).toContain("PREVIEW_WIDGETS_BY_PLUGIN");
   });
 
@@ -96,24 +94,28 @@ describe("/generate/catalog page (server)", () => {
       expect.arrayContaining([
         {
           id: "github",
+          plugin: "github",
           kind: "plugin",
           href: "/generate/github",
           label: "github pack",
         },
         {
           id: "wakatime",
+          plugin: "wakatime",
           kind: "plugin",
           href: "/generate/wakatime",
           label: "wakatime pack",
         },
         {
           id: "rss",
+          plugin: "rss",
           kind: "plugin",
           href: "/generate/rss",
           label: "rss pack",
         },
         {
           id: "http",
+          plugin: "http",
           kind: "plugin",
           href: "/generate/http",
           label: "http pack",
@@ -121,52 +123,68 @@ describe("/generate/catalog page (server)", () => {
       ]),
     );
     expect(pluginEntries.map(({ id }) => id)).toEqual(CATALOG_PLUGIN_IDS);
-    expect(widgetEntries).toEqual(
+    expect(
+      widgetEntries.map(({ id, plugin, kind, href, label }) => ({
+        id,
+        plugin,
+        kind,
+        href,
+        label,
+      })),
+    ).toEqual(
       expect.arrayContaining([
         {
           id: "demo",
+          plugin: "github",
           kind: "widget",
           href: "/generate/github/demo",
           label: "demo",
         },
         {
           id: "stats",
+          plugin: "github",
           kind: "widget",
           href: "/generate/github/stats",
           label: "stats",
         },
         {
           id: "languages",
+          plugin: "github",
           kind: "widget",
           href: "/generate/github/languages",
           label: "languages",
         },
         {
           id: "repo",
+          plugin: "github",
           kind: "widget",
           href: "/generate/github/repo",
           label: "repo",
         },
         {
           id: "coding",
+          plugin: "wakatime",
           kind: "widget",
           href: "/generate/wakatime/coding",
           label: "coding",
         },
         {
           id: "feed",
+          plugin: "rss",
           kind: "widget",
           href: "/generate/rss/feed",
           label: "feed",
         },
         {
           id: "json",
+          plugin: "http",
           kind: "widget",
           href: "/generate/http/json",
           label: "json",
         },
         {
           id: "chips",
+          plugin: "http",
           kind: "widget",
           href: "/generate/http/chips",
           label: "chips",
@@ -207,8 +225,11 @@ describe("/generate/catalog page (server)", () => {
     for (const widget of CATALOG_WIDGET_IDS) {
       expect(html).toContain(`<code>${widget}</code>`);
     }
-    expect(html).toContain("First-party visual gallery");
-    expect(html).toContain("not a plugin marketplace");
+    expect(html).toContain("Browse widgets for cards and dashboards");
+    expect(html).toContain('href="/generate/github?dashboard=portfolio"');
+    expect(html).toContain('href="/generate/http/json?dashboard=metric"');
+    expect(html).toContain("Filter packs and widgets");
+    expect(html).toContain(`${entries.length} results`);
     expect(html).toContain("480×160");
     expect(html.toLowerCase()).not.toContain("yaml");
     expect(html).not.toContain("source-drop");

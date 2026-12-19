@@ -12,11 +12,11 @@ The Marketplace listing MUST use name `Profile Bits widgets` and description `Ge
 - **THEN** generated `action.yml` MUST contain `name: Profile Bits widgets`, the yaml-SSOT description, and branding `icon: layout` / `color: blue`
 
 ### Requirement: Consumers pin orphan v1
-The listing and Marketplace README MUST tell consumers to pin `wyattowalsh/profile-bits@v1`. `@v1` MUST point at the orphan `release/v1` tree only. The listing MUST NOT tell consumers to pin `main`. The system MUST NEVER tag `v1` at `main`.
+The listing and Marketplace README MUST tell consumers to pin `wyatt9000/profile-bits@v1`. `@v1` MUST point at the orphan `release/v1` tree only. The listing MUST NOT tell consumers to pin `main`. The system MUST NEVER tag `v1` at `main`.
 
 #### Scenario: Pin snippet uses @v1
 - **WHEN** a consumer copies the listing usage snippet
-- **THEN** the snippet MUST use `uses: wyattowalsh/profile-bits@v1` and MUST NOT use `@main`
+- **THEN** the snippet MUST use `uses: wyatt9000/profile-bits@v1` and MUST NOT use `@main`
 
 #### Scenario: v1 is never tagged at main
 - **WHEN** the release workflow publishes

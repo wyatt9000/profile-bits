@@ -15,7 +15,7 @@ import { type CodewarsDump, parseCodewarsDump } from "./payload.js";
 import { normalizeCodewarsUser } from "./user.js";
 
 export const CODEWARS_USER_AGENT =
-  "profile-bits-codewars/0 (+https://github.com/wyattowalsh/profile-bits)";
+  "profile-bits-codewars/0 (+https://github.com/wyatt9000/profile-bits)";
 
 export class CodewarsClientError extends Error {
   override readonly name = "CodewarsClientError";

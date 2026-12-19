@@ -73,9 +73,13 @@ export async function handleRender(
     if (presentation.verbose && !presentation.quiet) {
       options.io.stderr("Rendering widgets");
     }
+    // A CLI invoked inside a workflow still owns stdout and is not an Action step.
+    const env = { ...options.env };
+    delete env.GITHUB_ACTIONS;
+    delete env.GITHUB_OUTPUT;
     const result = await engine({
       inputs,
-      env: options.env,
+      env,
       cwd: options.cwd,
       ...(options.installSignals === true ? { signal: controller.signal } : {}),
     });

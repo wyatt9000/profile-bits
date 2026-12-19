@@ -100,7 +100,11 @@ export function githubPreviewElement(input: GithubPreviewTarget) {
     return createElement(TopReposWidget, { ...model, theme });
   }
   if (input.widget === "contributions") {
-    const model = contributionsViewModel(input.payload, input.asOf);
+    const model = contributionsViewModel(
+      input.payload,
+      input.asOf,
+      input.canContributions,
+    );
     return createElement(ContributionsWidget, {
       login: model.login,
       chips: model.chips,

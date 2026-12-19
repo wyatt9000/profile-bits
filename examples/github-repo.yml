@@ -10,7 +10,7 @@ plugins:
     widgets:
       repo:
         filename: repo
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include: [stars, forks, issues, license]
         avatar: true
         animate: false

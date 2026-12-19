@@ -7,7 +7,7 @@ import { PlaygroundShell } from "@/src/codegen/shell";
 export const metadata: Metadata = {
   title: "Playground",
   description:
-    "Codegen playground for the github pack (demo, stats, languages). Layout preview and copy targets. Primary action is Copy.",
+    "Customize a card or dashboard, download an image or prepare a workflow, config and README example for your repository.",
 };
 
 export default function PlaygroundLayout({
@@ -17,7 +17,7 @@ export default function PlaygroundLayout({
 }) {
   return (
     <HomeLayout {...baseOptions()}>
-      <Suspense>
+      <Suspense fallback={children}>
         <PlaygroundShell>{children}</PlaygroundShell>
       </Suspense>
     </HomeLayout>

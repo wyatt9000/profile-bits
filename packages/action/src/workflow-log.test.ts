@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { escapeWorkflowCommand, logWorkflowWarning } from "./workflow-log.ts";
+import {
+  escapeWorkflowCommand,
+  logWorkflowWarning,
+  workflowCommands,
+} from "./workflow-log.ts";
 
 const MESSAGE = "100%\r\n";
 const GROUP = "http json\n";
@@ -46,6 +50,25 @@ describe("workflow-log", () => {
 
   it("encodes % before CR/LF so percent-encoded sequences stay intact", () => {
     expect(escapeWorkflowCommand(MESSAGE)).toBe(ESCAPED_MESSAGE);
+  });
+
+  it("keeps annotations scoped to each concurrent engine run", async () => {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    const warn = async (message: string) => {
+      await Promise.resolve();
+      logWorkflowWarning({ message, group: "render" });
+    };
+    await Promise.all([
+      workflowCommands.run(false, warn, "CLI"),
+      workflowCommands.run(true, warn, "Action"),
+    ]);
+
+    const { stdout, stderr } = stdio();
+    expect(stdout).toContain("::warning::Action");
+    expect(stdout).not.toContain("CLI");
+    expect(stderr).toContain("CLI");
+    expect(stderr).toContain("Action");
+    expect(workflowCommands.getStore()).toBeUndefined();
   });
 
   it("emits escaped ::warning:: and ::group:: lines when GITHUB_ACTIONS is true", () => {

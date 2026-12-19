@@ -8,6 +8,7 @@
 import {
   decideIncludePrivate,
   isMissingToken,
+  loginsMatch,
   publicUrlParts,
   type RunLogSink,
   type SkipFailOutcome,
@@ -91,7 +92,7 @@ export class GithubRestError extends Error {
       options?.cause === undefined ? undefined : { cause: options.cause },
     );
     this.outcome = outcome;
-    this.status = options?.status;
+    if (options?.status !== undefined) this.status = options.status;
     this.widgets = GITHUB_REST_DEPENDENT_WIDGETS;
   }
 }
@@ -139,7 +140,7 @@ export async function crawlGithubRest(
       budget,
     }),
   );
-  if (user == null) {
+  if (user == null || !loginsMatch(user.login, input.login)) {
     throw new GithubRestError("fail_run", "GitHub user response was invalid", {
       status: 200,
     });
@@ -199,7 +200,10 @@ export async function fetchGithubRepo(
     });
   }
   const repository = parseGithubRepository(body);
-  if (repository == null) {
+  if (
+    repository == null ||
+    !loginsMatch(repository.fullName, `${owner}/${name}`)
+  ) {
     throw new GithubRestError(
       "fail_run",
       "GitHub repository response was invalid",
@@ -224,7 +228,7 @@ async function listOwnerRepositories(input: {
   token: string;
   cache: GithubRequestCache;
   fetchImpl: GithubRestFetch;
-  logger?: RunLogSink;
+  logger?: RunLogSink | undefined;
   budget: GithubRequestBudget;
   publicOnly: boolean;
   includePrivate: boolean;
@@ -307,7 +311,7 @@ export async function cachedGithubGet(input: {
   params: Readonly<Record<string, string>>;
   token: string;
   fetchImpl: GithubRestFetch;
-  logger?: RunLogSink;
+  logger?: RunLogSink | undefined;
   budget: GithubRequestBudget;
 }): Promise<unknown> {
   assertNotLanguagesUrl(input.url);
@@ -396,7 +400,7 @@ function emitRestGetLog(
   startedMs: number,
   fields: {
     outcome: "ok" | SkipFailOutcome;
-    status?: number;
+    status?: number | undefined;
   },
 ): void {
   if (logger == null) {
@@ -419,6 +423,9 @@ function emitRestGetLog(
 }
 
 function userUrl(login: string): string {
+  if (login.trim() === "" || login === "." || login === "..") {
+    throw new GithubRestError("fail_widget", "GitHub login is required");
+  }
   return `${GITHUB_API_ORIGIN}/users/${encodeURIComponent(login)}`;
 }
 
@@ -442,7 +449,11 @@ function splitRepoFullName(repo: string): { owner: string; name: string } {
     throw new GithubRestError("fail_widget", "repo must be owner/name");
   }
   const [owner, name] = parts;
-  if (owner == null || name == null || owner === "" || name === "") {
+  if (
+    owner == null ||
+    name == null ||
+    parts.some((part) => part.trim() === "" || part === "." || part === "..")
+  ) {
     throw new GithubRestError("fail_widget", "repo must be owner/name");
   }
   return { owner, name };

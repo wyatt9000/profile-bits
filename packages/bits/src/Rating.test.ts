@@ -19,8 +19,8 @@ const SOURCE = readFileSync(
   "utf8",
 );
 
-const RATING_MARK = "\u2605";
-const RATING_EMPTY = "\u2606";
+const RATING_MARK = "\u25cf";
+const RATING_EMPTY = "\u25ca";
 
 function collectTexts(node: TakumiNode): string[] {
   const texts: string[] = [];
@@ -84,16 +84,20 @@ describe("Rating", () => {
     expect(ratingFilled(5, Number.POSITIVE_INFINITY)).toBe(0);
   });
 
-  it("preserves separate accent and border stars for the upstream outOf prop", async () => {
+  it("distinguishes filled and empty slots without relying on color", async () => {
     const node = await renderRatingProps({ value: 3.6, outOf: 5 });
-    expect(collectTexts(node)).toEqual(
-      Array.from({ length: 5 }, () => RATING_MARK),
-    );
+    expect(collectTexts(node)).toEqual([
+      RATING_MARK,
+      RATING_MARK,
+      RATING_MARK,
+      RATING_MARK,
+      RATING_EMPTY,
+    ]);
     const filled = findNode(node, (item) => item.text === RATING_MARK);
     const empty = findNode(
       node,
       (item) =>
-        item.text === RATING_MARK && item.style?.color === DARK_THEME.border,
+        item.text === RATING_EMPTY && item.style?.color === DARK_THEME.muted,
     );
     expect(filled?.style?.color).toBe(DARK_THEME.accent);
     expect(empty).toBeDefined();

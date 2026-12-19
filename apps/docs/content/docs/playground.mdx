@@ -1,0 +1,49 @@
+---
+title: Repository setup
+description: Connect repeatable sources and export a config, a workflow and README image links for a card or dashboard.
+---
+
+Switch from **Image** to **Repository setup** in the Playground, or [Open Repository setup](/playground/github) directly. Existing `/playground` links open this mode by default. You choose which files to add to your repository and when to run them.
+
+<Callout type="warn" title="Before using a workflow">
+The generated workflow targets `wyatt9000/profile-bits@v1`. Treat this as a planned release. Verify the repository, packaged release tag and destination permissions before enabling it. Use the [local CLI](/docs/quickstart#render-the-files) in the meantime.
+</Callout>
+
+## Set up a preview
+
+1. Select a pack and widgets, or start with [GitHub stats](/playground/github/stats). Adjust the widget fields, format, theme and pairing.
+2. Use **Generate** for manual previews. If a request fails, correct the settings and choose **Retry preview**. Review the source label after each refresh.
+3. Use **Layout** to inspect the card and **README** to see the rendered file. A reduced-motion preview can show a still while the exported settings retain animation.
+
+Leaving the GitHub login blank uses sample data. Site operators can configure `GITHUB_APP_TOKEN` for eligible public GitHub previews or `WAKATIME_PREVIEW_TOKEN` for WakaTime on the server. For RSS Feed or HTTP JSON, enter an eligible public HTTPS URL and select **Generate**. Keep credentials out of the editor.
+
+## Set up a dashboard
+
+Open [Portfolio in Repository setup](/generate/github?dashboard=portfolio&mode=repository). Its two repository cards and two metrics use three sources. Check **Setup needs attention** as you connect them.
+
+1. Select each repository card in turn. Set **Repository** to a public `owner/name` you want to show and choose **Use for setup** under **Connection**.
+2. Select the Downloads card. Choose **Use for setup**, then enter a **Public HTTPS URL** for a JSON document you control. Replace the example address. Check that **JSON field** is `downloads` and that the Builds card uses `builds` from the same source.
+3. For JSON or Feed, use **Fetch public data** when you want to check the source. Images marked as samples still use example values. A workflow cannot reopen a local browser file.
+4. Choose a dedicated **Output directory**. Check the planned paths under **Repository files**. Choose **Dashboard** or **Individual cards** under **README images**. Both sets of files render in either case.
+
+For the example YAML and expected output, see [Dashboard configuration](/docs/configuration#dashboard-configuration). To share a design without publishing its inputs, [review a template](/docs/generator#save-a-layout-or-share-a-template).
+
+## Choose workflow delivery
+
+For standalone cards, open **Workflow settings**. For dashboards, use **Repository files**. Start with **Manual only** and **Render only** to review the workflow. Use **Commit output files** to push image updates or **Open a pull request** to review changes before merging. **Daily and manual** adds a schedule. **Dry run** writes files in the runner workspace and skips publication.
+
+For standalone SVG, **Update a Gist (SVG only)** updates an existing Gist. Changing to another format switches the workflow to render-only while that format is selected. Review [delivery modes](/docs/configuration#delivery-modes) for permissions and secrets.
+
+## Copy the repository files
+
+| Export | Where to put it |
+| --- | --- |
+| Config YAML | `.github/profile-bits.yml` |
+| Workflow YAML | `.github/workflows/profile-bits.yml` |
+| README Markdown | Add the snippet to your existing `README.md`. |
+
+Copy all three from the same settings. For a dashboard, use **Copy config**, **Copy workflow** and **Copy README**, or download the files and place them at the paths above. For standalone widgets, copy the snippet from **Repository files → README Markdown**. **Copy example** indicates unfinished setup. Replace sample values and check all [provider credentials](/docs/configuration#provider-credentials).
+
+If you already have a config, check it before replacing files. Choose one root configuration per file, either `plugins` or `dashboard`. When you select only **Latest article** in standalone mode, the export includes the required **Feed** widget and lists its extra files. A dashboard renders the cards you place on it.
+
+README links point to files in the repository. Copy or commit the rendered files first. For a Gist, provide links to the corresponding published files yourself.

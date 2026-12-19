@@ -11,7 +11,7 @@ plugins:
       demo: {}
       repo:
         filename: repo
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         include: [stars, forks, issues, license]
         avatar: true
         animate: false
@@ -21,7 +21,7 @@ plugins:
         filename: chips
         preset: shieldcn
         types: [stars, forks, license]
-        repo: wyattowalsh/profile-bits
+        repo: wyatt9000/profile-bits
         workflow: ci.yml
   rss:
     widgets:

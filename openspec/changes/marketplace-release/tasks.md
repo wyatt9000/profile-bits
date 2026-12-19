@@ -5,7 +5,7 @@
 
 ## 2. Marketplace README and pin (skip-if-green)
 
-- [x] 2.1 `action/README.md` tells consumers to pin `wyattowalsh/profile-bits@v1` and never `main`.
+- [x] 2.1 `action/README.md` tells consumers to pin `wyatt9000/profile-bits@v1` and never `main`.
 - [x] 2.2 `action/README.md` documents yaml SSOT, thin inputs including `wakatime_token` and `http_token_env`, and that the Action does not patch consumer README.md.
 - [x] 2.3 `scripts/publish-action-tree.sh` copies `action/README.md` to orphan-tree `README.md` with `action.yml`, `dist/**`, and `LICENSE`. Never tags. Never writes `main`.
 
@@ -27,4 +27,4 @@
 ## 5. Marketplace listing publish (operator)
 
 - [ ] 5.1 Publish or update the GitHub Marketplace listing from the orphan `@v1` tree after a `workflow_dispatch` of `release.yml`.
-- [ ] 5.2 Confirm the live listing usage snippet is `uses: wyattowalsh/profile-bits@v1` and Marketplace default `output_action` is `commit` (CLI default `none` is not the listing default).
+- [ ] 5.2 Confirm the live listing usage snippet is `uses: wyatt9000/profile-bits@v1` and Marketplace default `output_action` is `commit` (CLI default `none` is not the listing default).

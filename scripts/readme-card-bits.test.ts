@@ -159,6 +159,13 @@ describe("OpenSpec change readme-card-bits", () => {
     expect(bits).toContain(
       "MUST NEVER put `bits:` in `.github/profile-bits.yml`",
     );
+    const current = readFileSync(
+      join(ROOT, "openspec/specs/bits-contract/spec.md"),
+      "utf8",
+    );
+    expect(current).toContain(
+      "MUST NEVER put `bits:` in `.github/profile-bits.yml`",
+    );
     expect(bits).toContain("plugin_<plugin>_<widget>_<option>");
     expect(bits).toContain("MUST NOT append `FIRST_PARTY_PLUGIN_IDS`");
     expect(proposal).toContain("plugin_<plugin>_<widget>_<option>");

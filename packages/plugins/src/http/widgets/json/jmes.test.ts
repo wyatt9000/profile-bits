@@ -3,6 +3,7 @@ import { readJsonDump } from "./index.js";
 import {
   formatJsonRows,
   isEmptyJsonResult,
+  isExplicitNull,
   JSON_KEY_MAX_CHARS,
   JSON_MAX_OBJECT_ROWS,
   JSON_VALUE_MAX_CHARS,
@@ -11,6 +12,14 @@ import {
 } from "./jmes.js";
 
 describe("json widget jmespath reader", () => {
+  it("distinguishes a selected null from missing members and array indexes", () => {
+    const payload = { rows: [{ duration: null }] };
+    expect(isExplicitNull(payload, "rows[0].duration")).toBe(true);
+    expect(isExplicitNull(payload, "rows[0].missing")).toBe(false);
+    expect(isExplicitNull(payload, "rows[1].duration")).toBe(false);
+    expect(isExplicitNull(null, "@")).toBe(true);
+  });
+
   it("does not drop dump keys when searching a nested path", () => {
     const dump = {
       hostname: "example.com",

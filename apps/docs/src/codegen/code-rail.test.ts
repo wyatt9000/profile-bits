@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { createElement } from "react";
+import { type ComponentProps, createElement, type KeyboardEvent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { TabsList } from "@/components/ui/tabs";
 import { COPY_BUTTON_LABEL } from "../preview/copy-button";
 import {
   CODE_RAIL_LABELS,
@@ -62,7 +63,7 @@ describe("CodeRail source", () => {
     expect(source).toContain("workflowYml");
     expect(source).toContain("configYml");
     expect(source).toContain("readmeMd");
-    expect(source).toContain("<CopyButton value={target.value} />");
+    expect(source).toContain("value={target.value}");
     expect(source).toContain('data-slot="code-rail"');
     expect(source).not.toMatch(/from ["']@\/src\/generate/);
     expect(source).not.toMatch(/from ["']\.\.\/generate/);
@@ -82,6 +83,7 @@ describe("CodeRail", () => {
     const targets = html.match(/data-code-rail-target="[^"]+"/g) ?? [];
 
     expect(html).toContain('data-slot="code-rail"');
+    expect(html).toContain('aria-label="Export files"');
     expect(html).toMatch(/workflow/i);
     expect(html).toMatch(/config/i);
     expect(html).toMatch(/README/);
@@ -97,6 +99,11 @@ describe("CodeRail", () => {
     expect(copyButtons).toHaveLength(3);
     expect(targets).toHaveLength(3);
     expect(html).toContain(COPY_BUTTON_LABEL);
+    expect(html).toContain(
+      "Save as <code>.github/workflows/profile-bits.yml</code>",
+    );
+    expect(html).toContain("Save as <code>.github/profile-bits.yml</code>");
+    expect(html).toContain("Add to <code>README.md</code>");
     expect(html).toContain('type="button"');
     expect(html.toLowerCase()).not.toContain("download");
     expect(html.toLowerCase()).not.toContain("share");
@@ -110,11 +117,41 @@ describe("CodeRail", () => {
       html.match(/<button[^>]*data-slot="copy-button"/g) ?? [];
 
     expect(source).toContain("value: values[VALUE_KEY[id]]");
-    expect(source).toContain("<CopyButton value={target.value} />");
+    expect(source).toContain("value={target.value}");
     expect(source).toContain('readme: "readmeMd"');
     expect(copyButtons).toHaveLength(3);
     expect(html).toContain(VALUES.workflowYml);
     expect(html).toContain(VALUES.configYml);
     expect(html).toContain(VALUES.readmeMd);
+  });
+});
+
+describe("export tab navigation", () => {
+  it.each([
+    ["ArrowRight", 0, 1],
+    ["ArrowRight", 2, 0],
+    ["ArrowLeft", 0, 2],
+    ["Home", 1, 0],
+    ["End", 1, 2],
+  ])("%s from tab %i focuses and selects tab %i", (key, from, to) => {
+    const { onKeyDown }: ComponentProps<"div"> = TabsList({}).props;
+    const tablist = { querySelectorAll: () => buttons };
+    const buttons = CODE_RAIL_TARGET_IDS.map(() => ({
+      focus: vi.fn(),
+      click: vi.fn(),
+      closest: () => tablist,
+    }));
+    const preventDefault = vi.fn();
+
+    onKeyDown?.({
+      currentTarget: tablist,
+      key,
+      target: buttons[from],
+      preventDefault,
+    } as unknown as KeyboardEvent<HTMLDivElement>);
+
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(buttons[to]?.focus).toHaveBeenCalledOnce();
+    expect(buttons[to]?.click).toHaveBeenCalledOnce();
   });
 });

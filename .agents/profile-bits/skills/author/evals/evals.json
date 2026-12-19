@@ -112,6 +112,46 @@
         "Names docs-closeout as the destination skill\u2019s job",
         "Does not implement runMain"
       ]
+    },
+    {
+      "id": "routes-live-centerbox",
+      "prompt": "Can you complete CenterBox? Is it a new bit?",
+      "expected_output": "Reads live BIT_EXPORTS, finds the named export and component, and hands off to author-bit without treating CenterBox as new.",
+      "assertions": [
+        "Uses packages/bits/src/bit-names.ts and the barrel as evidence, not a static list",
+        "Routes CenterBox to author-bit at packages/bits/src/CenterBox.tsx",
+        "Does not require a new-ID OpenSpec delta or copy a template"
+      ]
+    },
+    {
+      "id": "library-only-pack-is-not-shipped",
+      "prompt": "I found the AniList catalog slice and pack code. Can I use AniList in profile-bits YAML today?",
+      "expected_output": "Checks the live catalog and registration. Reports AniList as library-only when its sources exist outside live registration; names the YAML, Action, and preview handoffs.",
+      "assertions": [
+        "Checks registration separately from package source and catalog slice",
+        "Does not offer a YAML snippet for an unregistered pack",
+        "Does not overwrite occupied paths or register the pack from the router"
+      ]
+    },
+    {
+      "id": "fork-widget-is-not-consumer-yaml",
+      "prompt": "I want a custom widget in my fork. Can I add it just by editing my profile repo YAML or do I need to contribute upstream first?",
+      "expected_output": "Routes custom code on an existing pack to author-widget in the checkout or fork, explains local fixture qualification and fork wiring, and gives the separate upstream path.",
+      "assertions": [
+        "Consumer YAML does not load custom code",
+        "Does not claim the published Action or hosted preview can use the fork's code",
+        "Distinguishes local fork work from upstream OpenSpec and registration handoffs"
+      ]
+    },
+    {
+      "id": "consumer-yaml-routes-to-render",
+      "prompt": "Select the existing GitHub stats widget and an existing named theme in my profile's YAML, then add the image to my README.",
+      "expected_output": "Hands off to the sibling render skill for consumer configuration and README delivery, not author-widget or author-palette.",
+      "assertions": [
+        "Names .github/profile-bits.yml and the sibling render skill",
+        "Does not propose package changes, a new theme, or a flattened Action input",
+        "The router writes no files"
+      ]
     }
   ]
 }

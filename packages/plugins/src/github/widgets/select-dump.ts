@@ -68,7 +68,7 @@ export type DumpCalendarWeek = {
 };
 
 export type DumpCalendar = {
-  totalContributions: number;
+  totalContributions?: number;
   weeks: readonly DumpCalendarWeek[];
 };
 
@@ -86,7 +86,7 @@ export function dumpCalendar(payload: unknown): DumpCalendar | undefined {
   const total =
     numberOrUndef(calendar.totalContributions) ?? dumpContributions(payload);
   return {
-    totalContributions: total ?? sumCalendarCounts(weeks),
+    ...(total === undefined ? {} : { totalContributions: total }),
     weeks,
   };
 }
@@ -128,16 +128,6 @@ function parseCalendarDays(value: unknown): DumpCalendarDay[] {
     );
   }
   return days;
-}
-
-function sumCalendarCounts(weeks: readonly DumpCalendarWeek[]): number {
-  let total = 0;
-  for (const week of weeks) {
-    for (const day of week.days) {
-      total += day.count;
-    }
-  }
-  return total;
 }
 
 export function dumpRepository(

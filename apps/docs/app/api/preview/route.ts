@@ -1,5 +1,12 @@
-import { type ThemeConfig, themeMembersFor } from "@profile-bits/core";
+import {
+  DashboardCardSchema,
+  DashboardSourceSchema,
+  type ThemeConfig,
+  ThemeSchema,
+  themeMembersFor,
+} from "@profile-bits/core";
 import { TakumiRenderError, TakumiTreeError } from "@profile-bits/renderer";
+import { isFieldPath } from "../../../src/editor/local-data";
 import { pickOptions, pickPreviewUser } from "../../../src/preview/permalink";
 import { validateEnabledWidgets } from "../../../src/preview/preview-registry";
 import {
@@ -13,6 +20,9 @@ import {
 } from "../../../src/preview/server/request-budget";
 import {
   type BitPreviewRequest,
+  containsGithubCredential,
+  type DashboardMetric,
+  type DashboardPreviewRequest,
   DEFAULT_PREVIEW_REQUEST,
   isPreviewOutputFormat,
   isPreviewPluginId,
@@ -32,6 +42,8 @@ import {
 } from "../../../src/preview/types";
 
 export const runtime = "nodejs";
+// Leave time for the route to return its own render-timeout response.
+export const maxDuration = 30;
 const MAX_ACTIVE_PREVIEWS = 4;
 const RENDER_TIMEOUT_MS = 25_000;
 let activePreviews = 0;
@@ -57,7 +69,45 @@ function parsePreviewWidget(
   return value;
 }
 
-function parsePreviewRequest(value: unknown): PreviewRequest | undefined {
+function parseDashboardMetrics(value: unknown, output_pair: boolean) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 32)
+    return undefined;
+  const metrics: DashboardMetric[] = [];
+  for (const metric of value) {
+    if (
+      !metric ||
+      typeof metric !== "object" ||
+      Object.keys(metric).some(
+        (key) => !["path", "label", "theme"].includes(key),
+      )
+    )
+      return undefined;
+    const theme = ThemeSchema.safeParse(metric.theme);
+    const label = DashboardCardSchema.shape.label
+      .unwrap()
+      .safeParse(metric.label);
+    if (
+      !theme.success ||
+      !label.success ||
+      typeof metric.path !== "string" ||
+      !isFieldPath(metric.path) ||
+      containsGithubCredential(metric.path) ||
+      containsGithubCredential(label.data)
+    )
+      return undefined;
+    try {
+      themeMembersFor({ theme: theme.data, output_pair });
+    } catch {
+      return undefined;
+    }
+    metrics.push({ path: metric.path, theme: theme.data, label: label.data });
+  }
+  return metrics;
+}
+
+function parsePreviewRequest(
+  value: unknown,
+): PreviewRequest | DashboardPreviewRequest | undefined {
   if (value == null || typeof value !== "object" || Array.isArray(value)) {
     return undefined;
   }
@@ -135,6 +185,47 @@ function parsePreviewRequest(value: unknown): PreviewRequest | undefined {
     output_pair,
     user: pickPreviewUser(user),
   };
+
+  if ("dashboardMetrics" in rec) {
+    if (
+      scope !== "widget" ||
+      plugin !== "http" ||
+      widget !== "json" ||
+      user !== "" ||
+      (format !== "png" && format !== "svg")
+    )
+      return undefined;
+    // The source comes only from this request's JSON URL. The individual
+    // mappings cannot change its origin, headers or authentication.
+    const raw = rec.options;
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      !("json" in raw) ||
+      Object.keys(raw).length !== 1 ||
+      !raw.json ||
+      typeof raw.json !== "object" ||
+      Object.keys(raw.json).length !== 1
+    )
+      return undefined;
+    const url = options.json?.url;
+    if (!url || !DashboardSourceSchema.shape.url.safeParse(url).success)
+      return undefined;
+    const dashboardMetrics = parseDashboardMetrics(
+      rec.dashboardMetrics,
+      output_pair,
+    );
+    if (!dashboardMetrics) return undefined;
+    return {
+      ...globals,
+      scope,
+      plugin,
+      widget,
+      format,
+      options: { json: { url } },
+      dashboardMetrics,
+    };
+  }
 
   if (scope === "plugin") {
     if (plugin === undefined) {

@@ -1,5 +1,7 @@
-import { Frame, List, Quote, Text, Theme } from "@profile-bits/bits";
+import { Frame, Quote, Text, Theme } from "@profile-bits/bits";
 import type { WidgetTheme } from "@profile-bits/renderer";
+import { CardList, CardPanel, moreLabel } from "../../../card-panel.js";
+import { fitCardText } from "../../../card-text.js";
 import type { StoriesViewModel } from "./view-model.js";
 
 export function StoriesWidget({
@@ -11,7 +13,14 @@ export function StoriesWidget({
   return (
     <Theme theme={theme}>
       <Frame>
-        <StoriesBody empty={empty} title={title} items={items} />
+        <CardPanel
+          heading={`Hacker News stories${moreLabel(items.length)}`}
+          extra={
+            items.some((item) => item.meta) ? <Text>Points</Text> : undefined
+          }
+        >
+          <StoriesBody empty={empty} title={title} items={items} />
+        </CardPanel>
       </Frame>
     </Theme>
   );
@@ -31,10 +40,17 @@ function StoriesBody({
   }
   const only = items.length === 1 ? items[0] : undefined;
   if (only !== undefined) {
-    if (only.meta === undefined) {
-      return <Quote text={only.title} />;
-    }
-    return <Quote text={only.title} attribution={only.meta} />;
+    return (
+      <div
+        role="note"
+        aria-label={[only.title, only.meta].filter(Boolean).join(" · ")}
+      >
+        <Quote
+          text={fitCardText(only.title, 416, 14)}
+          {...(only.meta === undefined ? {} : { attribution: only.meta })}
+        />
+      </div>
+    );
   }
-  return <List items={items} />;
+  return <CardList items={items} metaWidth={72} />;
 }

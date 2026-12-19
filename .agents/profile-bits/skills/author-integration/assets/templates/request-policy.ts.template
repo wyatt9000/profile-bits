@@ -1,0 +1,22 @@
+/** Destination: packages/integrations/src/{{id}}/request-policy.ts */
+export type {{Id}}RequestContext = {
+  token?: string | null;
+  fetch: typeof fetch;
+};
+
+// Only the client creates the URL. It is never supplied by config or a widget.
+type AuthorizationHeaders = NonNullable<RequestInit["headers"]>;
+export type {{Id}}Authorize = (url: URL) => AuthorizationHeaders | Promise<AuthorizationHeaders>;
+
+export class {{Id}}ClientError extends Error {
+  override readonly name = "{{Id}}ClientError";
+  readonly outcome: "fail_job" | "fail_widget";
+  readonly status: number | undefined;
+
+  constructor(outcome: "fail_job" | "fail_widget", message: string, status?: number) {
+    // Use fixed diagnostics: no raw URLs, bodies, credentials, or error causes.
+    super(`{{id}}: ${message}`);
+    this.outcome = outcome;
+    this.status = status;
+  }
+}

@@ -5,57 +5,44 @@ second SSOT — OpenSpec specs and `packages/core/src/types.ts` win.
 
 ## Catalog
 
-Catalog SSOT is `packages/core/src/types.ts`: `FIRST_PARTY_PLUGIN_IDS`,
+Read live registration in `packages/core/src/types.ts`: `FIRST_PARTY_PLUGIN_IDS`,
 `FIRST_PARTY_WIDGET_IDS`, `FIRST_PARTY_INTEGRATION_IDS`, `WIDGET_INTEGRATIONS`,
-`INTEGRATION_AUTH`, `ActionInputsSchema`. Do not hardcode github-only.
-Completing an id already in those lists is allowed. Adding a new id requires
-OpenSpec first. Do not create a second pack for an id already in
-`FIRST_PARTY_PLUGIN_IDS`. WakaTime-class **architecture** (client, auth, scopes,
-inputs, mocked HTTP) still applies to **new** data sources. Read live
-`FIRST_PARTY_*` from `types.ts` — do not hardcode a closed pack table.
-Thin Action names: read `ActionInputsSchema`; never invent `plugin_*_*_*`.
+`INTEGRATION_AUTH`, and the strict `PluginsConfigSchema`. Do not copy these
+inventories. A standalone `packages/core/src/catalog/<id>.ts` descriptor or
+package source outside live registration is library-only. Do not treat it as
+permission to scaffold over existing files or as evidence of YAML, Action,
+or docs preview support.
 
-Read the live constants. Completing an id already in
-`FIRST_PARTY_PLUGIN_IDS` means write `packages/plugins/src/<id>/` for that
-existing id — not a second directory and not a silent enum append.
-
-MUST NOT rewrite `plugin-contract`, `widget-contract`, or `integration-contract`.
-A second **new** pack id is an OpenSpec change (`author-plugin`) **plus** a
-types change. Never append to `FIRST_PARTY_PLUGIN_IDS` inside this skill as
-a silent catalog add. Completing an existing catalog id is allowed.
-
-Refuse a **second** pack for any id already in live
-`FIRST_PARTY_PLUGIN_IDS`. Completing that existing pack is allowed.
+Complete a registered ID in place; refuse a second pack for it. A new public
+ID is OpenSpec-first and requires the approved registration owner. Never
+append to `FIRST_PARTY_PLUGIN_IDS` or rewrite `plugin-contract`,
+`widget-contract`, or `integration-contract` from this skill. New data sources
+route to `author-integration` first. Read thin Action names from
+`ActionInputsSchema`; never invent `plugin_*_*_*`.
 
 ## Pack-level `bitsUsed`
 
 Export `{{PLUGIN_ID}}Plugin` and `{{PLUGIN_ID_UPPER}}_BITS_USED`. Union widget
 bit names into that pack array (add-only). `PluginIdentitySchema` has no
 `bitsUsed`; live packs use `PluginIdentity & { bitsUsed }`. Do not edit
-`packages/core`. Do not put `bitsUsed` on a widget entry. Do not put bits in
-yaml.
+`packages/core` for bit metadata. Do not add a new widget-entry-only SSOT or
+put bits in YAML. If the live pack union derives from per-widget lists, update
+the relevant list and keep its consumers (e.g. `githubWidgetRegistry` and
+`bitsUsedForWidget`).
 
 Starter `{{PLUGIN_ID_UPPER}}_BITS_USED` is the six layout names `Theme`,
-`Frame`, `Stack`, `Row`, `Text`, `Muted` **for new packs only**. Keep the
-comment “plus Stat, Bar, Chip, Avatar, Divider when the template imports
-them.” Do **not** stamp the frozen 11 names into the pack starter. Live
-packs are subsets of `BIT_EXPORTS` (Frozen 11, README-card bits, and the
-useful set). MDX omits Avatar. Do not copy the
-six-name starter over an existing pack.
-
-Frozen 11 names (original vocabulary, **not** the whole allow-list and
-**not** the starter): `Theme`,
-`Frame`, `Stack`, `Row`, `Text`, `Muted`, `Stat`, `Bar`, `Chip`, `Avatar`,
-`Divider`. README-card and useful names in `BIT_EXPORTS` may join
-`bitsUsed` when a widget composes them.
+`Frame`, `Stack`, `Row`, `Text`, `Muted` **for new packs only**. It is not a
+membership allowlist. Take additional composed names from live `BIT_EXPORTS`
+in `packages/bits/src/bit-names.ts`; do not copy a fixed bit inventory or
+apply the starter over an existing pack.
 
 When unioning `bitsUsed`, update `plugin.test.ts`. Keep
 `toEqual({{PLUGIN_ID_UPPER}}_BITS_USED)`. Do not leave a hardcoded `Theme`,
 `Frame`, `Stack`, `Row`, `Text`, `Muted` literal array. Assert every entry
 is in live `BIT_EXPORTS`.
 
-`docsPath: "{{DOCS_PATH}}"`. Do not hardcode `/generate/<id>/`. Live packs
-may differ; read them from disk.
+Use `docsPath: "{{DOCS_PATH}}"` for a new pack registry scaffold. Do not
+hardcode `/generate/<id>/`; preserve an inventoried live value.
 
 ## Completing an existing pack
 
@@ -72,7 +59,8 @@ existing dir):
   that pack’s widget-entry `bitsUsed` arrays. Widget-entry `bitsUsed` does
   not close the pack-level hole. Keep any existing widget registry export
   (`<id>WidgetRegistry`). Do **not** copy the six-name starter over the
-  existing pack. `openspec=no`. Do not create alias skill directories.
+  existing pack. Filling this hole does not itself change the public contract.
+  Do not create alias skill directories.
 
 Do not change another live pack’s defaults when scaffolding a **different**
 pack. Do not assume `packages/plugins/src/<id>/` exists until inventory says
@@ -116,8 +104,7 @@ Tokens, `user`, `output_action`, `dry_run`, `allow_skipped`, `committer_*`,
 `output_condition`, and `config` path stay in thin `action.yml`, not in the
 yaml document.
 
-Bits (`Theme`, `Frame`, `Stack`, `Row`, `Text`, `Muted`, `Stat`, `Bar`,
-`Chip`, `Avatar`, `Divider`) are not yaml keys.
+Bits are composition metadata, not YAML keys.
 
 ## Thin action.yml
 
@@ -131,11 +118,13 @@ invent extra `plugin_<id>` pack bools.
 ## Codegen fail-closed
 
 - Do not hand-edit generated `action.yml`.
-- After OpenSpec+types+pack registry: tell the user `just generate-action`
-  and `just generate-docs`. `just generate-docs` refreshes
-  `playground-fields.json` only. It does not rewrite `AGENTS.md`, `README.md`,
-  or `DESIGN.md`. After mutating success, inspect `packages/plugins/AGENTS.md`.
-  Update only changed guidance or owned facts; do not copy pack membership.
+- After mutating success, load the shared docs closeout and inspect
+  `packages/plugins/AGENTS.md`. Edit only when its local guidance or facts it
+  owns changed; do not maintain copied pack, widget, or `bitsUsed` lists.
+- Hand off `just generate-action` for thin-input changes and
+  `just generate-docs` for playground-field changes, with their respective
+  `--check` commands. `just generate-docs` refreshes `playground-fields.json`
+  only; it does not rewrite `AGENTS.md`, `README.md`, or `DESIGN.md`.
 - `just generate-action --check` must fail on flattened names or stale
   `action.yml`. If it fails, regenerate — do not patch.
 

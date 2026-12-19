@@ -47,10 +47,7 @@ export default async function HttpWidgetPlaygroundPage({
       data-primary-cta={PRIMARY_CTA}
     >
       <h2>{widget}</h2>
-      <p>
-        Canonical playground for the <code>{HTTP_PLAYGROUND_PLUGIN}</code>{" "}
-        <code>{widget}</code> widget. Primary CTA is {PRIMARY_CTA}.
-      </p>
+      <p>Configure this HTTP card in the Playground.</p>
     </section>
   );
 }

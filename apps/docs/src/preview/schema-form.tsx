@@ -55,7 +55,7 @@ export const SCHEMA_GROUPS_BY_PLUGIN: Partial<
   http: ["global", "json", "chips"],
 };
 
-export const SCHEMA_FORM_LABEL = "Playground options";
+export const SCHEMA_FORM_LABEL = "Card options";
 
 const SCHEMA_FORM_CSS = `
 [data-slot="schema-form"] [data-slot="field-group"] {
@@ -140,6 +140,7 @@ export type SchemaFormProps = Omit<
   value?: SchemaFormValue;
   onChange?: (value: SchemaFormValue) => void;
   plugin?: PreviewPluginId;
+  enabledWidgets?: readonly string[];
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -284,6 +285,41 @@ function parseListInput(raw: string): string[] {
     .filter((item) => item.length > 0);
 }
 
+function ListControl({
+  id,
+  path,
+  value,
+  onValueChange,
+}: {
+  id: string;
+  path: string;
+  value: unknown;
+  onValueChange: (value: string[]) => void;
+}) {
+  const [draft, setDraft] = useState<string>();
+  const normalized = Array.isArray(value) ? value.map(String).join(", ") : "";
+  return (
+    <>
+      <input
+        id={id}
+        name={path}
+        type="text"
+        value={draft ?? normalized}
+        aria-describedby={`${id}-hint`}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          setDraft(text);
+          onValueChange(parseListInput(text));
+        }}
+        onBlur={() => setDraft(undefined)}
+      />
+      <p id={`${id}-hint`} className="text-sm text-fd-muted-foreground">
+        Separate values with commas.
+      </p>
+    </>
+  );
+}
+
 function PublicUrlControl({
   id,
   path,
@@ -308,7 +344,7 @@ function PublicUrlControl({
         type="url"
         value={text}
         aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? `${id}-error` : undefined}
+        aria-describedby={invalid ? `${id}-help ${id}-error` : `${id}-help`}
         onChange={(event) => {
           const input = event.currentTarget.value;
           setDraft(input);
@@ -321,6 +357,11 @@ function PublicUrlControl({
           }
         }}
       />
+      <p id={`${id}-help`} className="text-sm text-fd-muted-foreground">
+        {path === "feed.url"
+          ? "Enter a public HTTPS feed URL, or leave blank for sample articles."
+          : "Enter a public HTTPS URL, or leave blank for sample data."}
+      </p>
       {invalid ? (
         <p id={`${id}-error`} role="alert">
           Enter a public HTTPS URL without credentials or a fragment.
@@ -417,14 +458,12 @@ function FieldControl({
   }
 
   if (field.type === "array") {
-    const text = Array.isArray(value) ? value.map(String).join(", ") : "";
     return (
-      <input
+      <ListControl
         id={id}
-        name={field.path}
-        type="text"
-        value={text}
-        onChange={(event) => onValueChange(parseListInput(event.target.value))}
+        path={field.path}
+        value={value}
+        onValueChange={onValueChange}
       />
     );
   }
@@ -459,11 +498,21 @@ export function SchemaForm({
   value,
   onChange,
   plugin = "github",
+  enabledWidgets,
   className,
   onSubmit,
   ...props
 }: SchemaFormProps) {
-  const fields = useMemo(() => schemaFormFieldsForPlugin(plugin), [plugin]);
+  const fields = useMemo(
+    () =>
+      schemaFormFieldsForPlugin(plugin).filter(
+        ({ group }) =>
+          enabledWidgets === undefined ||
+          group === "global" ||
+          enabledWidgets.includes(group),
+      ),
+    [enabledWidgets, plugin],
+  );
   const groups = useMemo(() => schemaFormGroups(fields), [fields]);
   const isControlled = value !== undefined;
   const [draft, setDraft] = useState<SchemaFormValue>({});

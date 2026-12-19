@@ -1,4 +1,8 @@
-import { search } from "@jmespath-community/jmespath";
+import {
+  compile,
+  type ExpressionNode,
+  search,
+} from "@jmespath-community/jmespath";
 
 export class JsonJmesError extends Error {
   override readonly name = "JsonJmesError";
@@ -16,6 +20,42 @@ export function searchJson(data: unknown, expression: string): unknown {
     const message = cause instanceof Error ? cause.message : "invalid jmespath";
     throw new JsonJmesError(message, { cause });
   }
+}
+
+// JMESPath returns null for both an absent field and an explicit JSON null.
+// Verify a null selection against its own path without touching the cached dump.
+function selection(
+  node: ExpressionNode,
+  value: unknown,
+  root: unknown,
+): unknown {
+  switch (node.type) {
+    case "Root":
+      return root;
+    case "Identity":
+    case "Current":
+      return value;
+    case "Literal":
+      return node.value;
+    case "Index":
+      return Array.isArray(value) ? value.at(node.value) : undefined;
+    case "Field":
+      return value !== null &&
+        typeof value === "object" &&
+        Object.hasOwn(value, node.name)
+        ? (value as Record<string, unknown>)[node.name]
+        : undefined;
+    case "IndexExpression":
+    case "Subexpression":
+    case "Pipe":
+      return selection(node.right, selection(node.left, value, root), root);
+    default:
+      return undefined;
+  }
+}
+
+export function isExplicitNull(payload: unknown, expression: string): boolean {
+  return selection(compile(expression), payload, payload) === null;
 }
 
 export function isEmptyJsonResult(value: unknown): boolean {

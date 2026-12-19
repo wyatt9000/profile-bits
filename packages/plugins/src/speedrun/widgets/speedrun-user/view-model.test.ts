@@ -13,8 +13,10 @@ describe("speedrun userViewModel", () => {
 
   it("does not invent a user when the dump omits one", () => {
     expect(userViewModel({ pbs: [] })).toEqual({ empty: true, title: NO_USER });
-    expect(
-      userViewModel({ user: { id: "abc", name: "Zelda" } }).role,
-    ).toBeUndefined();
+    expect(userViewModel({ user: { id: "abc", name: "Zelda" } })).toEqual({
+      empty: false,
+      title: "",
+      name: "Zelda",
+    });
   });
 });

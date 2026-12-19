@@ -105,7 +105,7 @@ describe("W3-CH-01 chess dest trees", () => {
     const chesscom = readFileSync(CHESSCOM_CLIENT, "utf8");
     const lichess = readFileSync(LICHESS_CLIENT, "utf8");
     expect(chesscom).toContain("profile-bits-chesscom/0");
-    expect(chesscom).toContain("github.com/wyattowalsh/profile-bits");
+    expect(chesscom).toContain("github.com/wyatt9000/profile-bits");
     expect(chesscom).toContain("User-Agent");
     expect(chesscom).not.toMatch(/Authorization:\s*""/);
     expect(lichess).toContain("User-Agent");

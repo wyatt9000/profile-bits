@@ -1,0 +1,73 @@
+---
+title: Playground guide
+description: Customize a card, map local JSON fields, arrange a dashboard and share an editable template.
+---
+
+Open the [Playground](/generate) in **Image** mode to make a file for a slide, a report or a README. Switch to **Repository setup** to prepare repeatable renders from the same design.
+
+## Find a starting point
+
+- [Catalog](/generate/catalog) lists registered packs and their widgets.
+- [Showcase](/generate/showcase) groups project, writing and activity examples with text summaries.
+- [Theme collection](/generate/themes) previews named palette families.
+- [Bits](/generate/bits) isolates the building blocks that widgets use.
+
+## Render a card
+
+1. Open a widget, such as [GitHub repository](/generate/github/repo). Select **Edit image** to reach its settings.
+2. Choose a theme and format. Turn on pairing for light and dark files or use the mixer to customize colors.
+3. Select **Generate** when shown. Check the source label before using the image. A sample can appear while exploring or when a live source is unavailable.
+4. Download the file and place it where you need it. The [configuration example](/docs/configuration#output-and-theme) shows how to link it from a README.
+
+<Callout title="Preview size">
+Standard cards measure 480×160 pixels. ICO exports use 240×80. Resizing the browser changes the preview size and leaves the file dimensions intact.
+</Callout>
+
+## Map local JSON
+
+Open [Local JSON metric](/generate/http/json?dashboard=metric). Under **Paste JSON**, try this object and select **Use JSON**. You can also select **Choose JSON file** for a file up to 1 MiB.
+
+```json title="metrics.json"
+{
+  "downloads": 1462,
+  "builds": 38,
+  "visits": 0,
+  "active": false,
+  "next": null
+}
+```
+
+1. Select `downloads` under **Choose field**. Check that **Mapped value** shows `1462` and set **Metric label** to `Downloads`.
+2. Try `visits`, `active` and `next`. Zero, false and null are distinct values. A missing field produces an error. For nested data, type a **Field path** such as `items[0].count`.
+3. Download the metric or add another card. Review the image before sharing it. Anyone with the image can see the displayed value.
+
+Imported JSON stays in the open tab. To refresh a file on a schedule, connect a [repeatable source](/docs/playground#set-up-a-dashboard).
+
+## Arrange a dashboard
+
+Open the [portfolio dashboard](/generate/github?dashboard=portfolio). Two GitHub projects sit above two metrics that share one JSON source.
+
+- Select a card and use the arrow keys, the move buttons or drag to change its position. Use **Narrower**, **Wider**, **Shorter** or **Taller** to change its size. Check the reading order separately.
+- Choose **Add card** for a new widget or **Duplicate** to start from a copy. Choose the same **Source** on two cards to share data. Select **Make source independent** before changing a source for just one card.
+- Under **Shared settings**, choose PNG or SVG, a shared theme and an optional **Light and dark pair**. Use **Card theme** to override one card.
+- Download the entire dashboard beneath the preview, or select a card to download its file. The paired portfolio produces `portfolio.png` and `portfolio-dark.png` plus both versions of each of the four cards.
+
+To replace the sample numbers, select the Downloads card and set **Connection** to **Local JSON**. Import the object above. Both metrics use that one document, each with its own field and label.
+
+## Save a layout or share a template
+
+**Save layout** downloads `profile-bits.layout.json` for your own use. It keeps source details, URLs, field paths, labels and filenames. Keep that file private if any settings are sensitive. Reconnect local data after reopening.
+
+**Share template** starts with sample sources, new names and sample field mappings. Review **Template JSON** before you choose **Download template** or **Copy template**. To include an eligible public source, confirm each one separately. Everyone with the file can read the included addresses or account names.
+
+Use **Open layout** for either JSON file. You get an independent copy. Opening a template starts with sample data even if it contains public sources. Inspect those sources before connecting them.
+
+## Download and share
+
+For a standalone card, **Widget** selects a result from a pack. **Download** saves the selected file. Light and dark variants have separate links. APNG uses a `.png` filename. **Share** opens the browser share sheet where supported.
+
+**Copy editor link** preserves standalone card settings and mode. Review any account or public URL in the link before sending it. Workflow preferences stay local. Use a template file to share a dashboard.
+
+**Pause preview** shows a still while keeping the original animated file available for download. Reduced motion also pauses playback. Dashboards export still images only.
+
+To schedule updates, follow the [Repository setup guide](/docs/playground).

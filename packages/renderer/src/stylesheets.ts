@@ -19,10 +19,10 @@ export const STYLESHEET_IDS = [
 
 export type StylesheetId = (typeof STYLESHEET_IDS)[number];
 
-export const THEME_CLASS = "pb-theme";
-export const THEME_DARK_CLASS = "pb-theme-dark";
-export const THEME_LIGHT_CLASS = "pb-theme-light";
-export const FRAME_CLASS = "pb-frame";
+export const THEME_CLASS = "plum-theme";
+export const THEME_DARK_CLASS = "plum-theme-dark";
+export const THEME_LIGHT_CLASS = "plum-theme-light";
+export const FRAME_CLASS = "plum-frame";
 
 function themeDeclarations(palette: ThemePalette): string {
   return [
@@ -48,7 +48,7 @@ export function themeTokenStylesheet(
 }
 
 /**
- * Compiled Theme tokens + `.pb-frame`. Not a Tailwind compiler output —
+ * Compiled Theme tokens + `.plum-frame`. Not a Tailwind compiler output —
  * extra plugin CSS (KaTeX, pretty-code, callouts) lands in {@link STYLESHEETS}.
  */
 export const THEME_STYLESHEET = [

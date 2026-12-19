@@ -74,8 +74,8 @@ export type RssFetch = (
 ) => Promise<RssFetchResponse>;
 
 export type SsrfDeps = {
-  fetch?: RssFetch;
-  lookup?: RssLookup;
+  fetch?: RssFetch | undefined;
+  lookup?: RssLookup | undefined;
   signal?: AbortSignal | undefined;
   headers?: Record<string, string>;
   assertUrl?: (url: URL) => void;
@@ -151,7 +151,7 @@ export async function ssrfGet(
 async function performGet(
   url: URL,
   options: {
-    fetch?: RssFetch;
+    fetch?: RssFetch | undefined;
     addresses: readonly RssLookupAddress[];
     signal: AbortSignal;
     headers: Record<string, string>;

@@ -1,7 +1,12 @@
 import type { HttpClient } from "@profile-bits/integrations";
 import { type Node, renderSvg } from "@profile-bits/renderer";
 import type { ThemePalette } from "@profile-bits/themes";
-import { isEmptyJsonResult, JsonJmesError, searchJson } from "./jmes.js";
+import {
+  isEmptyJsonResult,
+  isExplicitNull,
+  JsonJmesError,
+  searchJson,
+} from "./jmes.js";
 import { jsonTemplate } from "./template.js";
 
 export class JsonWidgetError extends Error {
@@ -15,6 +20,7 @@ export class JsonWidgetError extends Error {
 
 type JsonCardInput = {
   value: unknown;
+  label?: string;
   url?: string;
   empty?: boolean;
   theme?: ThemePalette;
@@ -22,6 +28,8 @@ type JsonCardInput = {
 
 type JsonPayloadInput = {
   payload: unknown;
+  label?: string;
+  requireMapping?: boolean;
   jmespath: string;
   url?: string;
   theme?: ThemePalette;
@@ -29,6 +37,8 @@ type JsonPayloadInput = {
 
 type JsonClientInput = {
   url: string;
+  label?: string;
+  requireMapping?: boolean;
   jmespath: string;
   timeout_ms?: number;
   headers?: Readonly<Record<string, string>>;
@@ -53,6 +63,13 @@ function buildJsonCardFromPayload(input: JsonPayloadInput): Node {
   let value: unknown;
   try {
     value = readJsonDump(input.payload, input.jmespath);
+    if (
+      input.requireMapping &&
+      value == null &&
+      !isExplicitNull(input.payload, input.jmespath)
+    ) {
+      throw new JsonWidgetError("No value at the selected JSON path");
+    }
   } catch (error: unknown) {
     const message =
       error instanceof JsonJmesError ? error.message : "invalid jmespath";
@@ -60,6 +77,8 @@ function buildJsonCardFromPayload(input: JsonPayloadInput): Node {
   }
   return buildJsonCard({
     value,
+    ...(input.label !== undefined ? { label: input.label } : {}),
+    ...(input.requireMapping && value === null ? { empty: false } : {}),
     ...(input.url !== undefined ? { url: input.url } : {}),
     ...(input.theme !== undefined ? { theme: input.theme } : {}),
   });
