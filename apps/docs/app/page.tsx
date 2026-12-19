@@ -6,40 +6,18 @@ import { baseOptions } from "@/lib/layout.shared";
 
 export const metadata = discoveryMetadata(
   "/",
-  "Turn data into images you can reuse",
-  "Customize a sample GitHub stats card and download it for a README or a slide. Add your own data or build a dashboard when you need more than one card.",
+  "Make a data card",
+  "Turn GitHub stats or your own data into images for READMEs and slides. Edit a sample card or build a dashboard.",
 );
 
-const exampleCards = [
-  {
-    id: "repo",
-    alt: "Hello-World repository with 2,000 stars, 1,400 forks, and 3 open issues",
-  },
-  {
-    id: "contributions",
-    alt: "Sample for octocat with 1,600 contributions, a two-day longest streak and no current streak on January 11, 2026.",
-  },
-] as const;
-
 const tools = [
-  {
-    title: "Browse widgets",
-    description:
-      "Find cards for repositories, feeds, coding activity and other sources.",
-    href: "/generate/catalog",
-  },
+  { title: "Browse widgets", href: "/generate/catalog" },
+  { title: "View showcase", href: "/generate/showcase" },
   {
     title: "Use your own JSON",
-    description:
-      "Paste a small document or open a file. Choose a field to draw a metric in this tab.",
     href: "/generate/http/json?dashboard=metric",
   },
-  {
-    title: "Repository setup",
-    description:
-      "Connect repeatable sources, copy the YAML and refresh the files with the CLI.",
-    href: "/playground/github",
-  },
+  { title: "Repository setup", href: "/playground/github" },
 ] as const;
 
 export default function HomePage() {
@@ -61,70 +39,45 @@ export default function HomePage() {
       <div className="docs-home">
         <section className="docs-hero" aria-labelledby="home-title">
           <div className="docs-hero-copy">
-            <h1 id="home-title">
-              Turn data into <span>images you can reuse.</span>
-            </h1>
+            <h1 id="home-title">Make a data card.</h1>
             <p>
-              Customize a sample GitHub stats card and download it for a README
-              or a slide. You can try it without signing in.
+              Turn GitHub stats or your own data into images for READMEs and
+              slides.
             </p>
             <div className="docs-hero-actions">
               <Link className="docs-home-primary" href="/generate/github/stats">
-                Try GitHub stats
+                Edit the sample card
               </Link>
-              <Link className="docs-home-secondary" href="/docs/quickstart">
-                Read the quickstart
+              <Link className="docs-home-link" href="/docs/quickstart">
+                Quick start
               </Link>
             </div>
           </div>
-          <figure className="docs-hero-gallery">
+          <figure className="docs-hero-sample">
+            <Image
+              src="/showcase/github-stats-sample.svg"
+              alt="GitHub statistics for octocat. Followers: 4.0k. Repos: 8. Stars: 2.3k"
+              width={480}
+              height={160}
+              loading="eager"
+              unoptimized
+            />
             <figcaption>
-              <span>Sample GitHub cards</span>
-              <Link href="/generate/showcase">View showcase</Link>
+              <span>Sample GitHub stats</span>
+              <code>stats.svg</code>
             </figcaption>
-            {exampleCards.map(({ id, alt }) => (
-              <div key={id} className="docs-hero-card">
-                <Image
-                  className="docs-card-light"
-                  src={`/showcase/readme-showcase-${id}-light.png`}
-                  alt={alt}
-                  width={480}
-                  height={160}
-                  unoptimized
-                />
-                <Image
-                  className="docs-card-dark"
-                  src={`/showcase/readme-showcase-${id}.png`}
-                  alt={alt}
-                  width={480}
-                  height={160}
-                  unoptimized
-                />
-              </div>
-            ))}
           </figure>
         </section>
-        <nav className="docs-home-tools" aria-label="Explore Profile Bits">
-          {tools.map((tool) => (
-            <Link key={tool.href} href={tool.href}>
-              <span className="docs-home-tool-title">
-                {tool.title}
-                <span aria-hidden="true">↗</span>
-              </span>
-              <span>{tool.description}</span>
-            </Link>
-          ))}
-        </nav>
         <section className="docs-portfolio" aria-labelledby="portfolio-title">
           <div>
             <div>
               <h2 id="portfolio-title">
                 One file for your README and your slides
               </h2>
-              <p>Two GitHub projects and two fields from one JSON sample.</p>
+              <p>Two GitHub projects and two metrics from one JSON file.</p>
             </div>
             <Link
-              className="docs-home-primary"
+              className="docs-home-link"
               href="/generate/github?dashboard=portfolio"
             >
               Edit this dashboard
@@ -149,6 +102,13 @@ export default function HomePage() {
           </figure>
           <code>![Project update](./portfolio.png)</code>
         </section>
+        <nav className="docs-home-tools" aria-label="Explore Profile Bits">
+          {tools.map(({ href, title }) => (
+            <Link className="docs-home-link" key={href} href={href}>
+              {title}
+            </Link>
+          ))}
+        </nav>
       </div>
     </HomeLayout>
   );

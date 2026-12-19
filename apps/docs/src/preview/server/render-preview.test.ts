@@ -1031,6 +1031,9 @@ describe("renderPreview", () => {
     });
 
     expect(result.provenance).toBe("fixture");
+    expect(result.files[0]?.summary).toBe(
+      "Sample project octocat/Hello-World. Stars: 2.0k. Forks: 1.4k. Issues: 3. License: MIT",
+    );
     expect(seen).toEqual([
       {
         repos: [HELLO_WORLD_REPO, { name: "Spoon-Knife" }],

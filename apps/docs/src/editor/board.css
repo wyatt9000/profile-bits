@@ -79,6 +79,14 @@
   color: var(--plum);
   font-weight: 600;
 }
+.plum-board .plum-text-link {
+  justify-self: start;
+  width: fit-content;
+  color: var(--plum);
+  font-size: 0.875rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
 .plum-columns {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem);
@@ -115,12 +123,29 @@
   max-width: 100%;
 }
 /* Keep reverse Tab navigation below the sticky docs header. */
-.plum-board :is(button, a, input, select, textarea, summary) {
+.plum-board :is(button, a, input, select, textarea, summary, [id][tabindex]) {
   scroll-margin-block-start: 4.5rem;
 }
-.plum-board :is(button, a, input, select, textarea, summary):focus-visible {
+.plum-board
+  :is(
+    button,
+    a,
+    input,
+    select,
+    textarea,
+    summary,
+    [id][tabindex]
+  ):focus-visible {
   outline: 3px solid var(--plum);
   outline-offset: 3px;
+}
+.plum-card-details ul {
+  margin: 0.6rem 0 0;
+  padding-inline-start: 1.15rem;
+  list-style: disc;
+}
+.plum-card-details li + li {
+  margin-block-start: 0.35rem;
 }
 .plum-board .plum-download {
   gap: 0.75rem;
@@ -139,7 +164,7 @@
   cursor: default;
 }
 .plum-board button.primary,
-.plum-board [data-slot="dashboard-downloads"] .plum-download,
+.plum-board .plum-download.primary,
 .plum-board .plum-segment button[aria-pressed="true"] {
   background: #6636c4;
   border-color: #6636c4;

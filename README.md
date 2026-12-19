@@ -2,24 +2,20 @@
 
 # <img src="apps/docs/public/brand/profile-bits-32.png" alt="" width="32" height="32"> Profile Bits
 
-**Turn data into images you can reuse.**
+**Make data cards for READMEs and slides.**
 
-Customize a sample GitHub stats card and download it for your README or a slide. You can also add metrics from JSON and export several cards as one dashboard.
+<img src="apps/docs/public/showcase/github-stats-sample.svg" alt="Sample GitHub statistics for octocat. Followers: 4.0k. Repositories: 8. Stars: 2.3k." width="480">
+
+[Try the editor locally](#run-the-browser-editor) · [Quick start](#quick-start) · [Gallery](#widgets) · [Plugin map](#plugin-map)
+
+</div>
+
+Combine several cards into one image. This portfolio pairs GitHub projects with metrics from a JSON file. The [example slide](examples/slide.html) uses the same [portfolio.png](apps/docs/public/showcase/portfolio.png) shown here.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/docs/public/showcase/portfolio-dark.png">
   <img src="apps/docs/public/showcase/portfolio.png" alt="Sample GitHub projects Hello-World and Spoon-Knife with 2,000 and 10,000 stars, plus 1,462 downloads and 38 builds." width="968">
 </picture>
-
-[Gallery](#widgets) · [Quick start](#quick-start) · [Local CLI](#local-cli) · [Plugin map](#plugin-map)
-
-</div>
-
-This README and the [example slide](examples/slide.html) use the same [portfolio.png](apps/docs/public/showcase/portfolio.png). Open the slide locally in a browser. The numbers are samples.
-
-**Try it locally.** With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. On the homepage, choose **Try GitHub stats**. Select **Edit image** to customize the card or **Download stats.svg** to save the sample as shown. You can work with samples without signing in.
-
-**Make your own set.** Open `/generate/github?dashboard=portfolio`. Move a project, change the shared theme or map two fields from a local JSON file. Save a layout for yourself or review a sample template before sharing. A layout retains addresses and field paths. Imported values stay in the tab. For repeatable renders, reconnect each source in **Repository setup** and replace the illustrative HTTPS URL in the [portfolio YAML](examples/portfolio.yml).
 
 ## Widgets
 
@@ -137,6 +133,12 @@ just render -- --user octocat --config "$PWD/examples/profile-bits.yml"
 ```
 
 The CLI defaults to `output_action: none` and writes under the configured output directory. The GitHub Action defaults to `commit`. An explicitly empty GitHub token fails the run. For automation, pass `--json --no-input --quiet` to receive `{ files, skipped, did_commit }` on stdout.
+
+### Run the browser editor
+
+With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. On the homepage, choose **Edit the sample card**. Edit the sample or select **Download stats.svg** to save it as shown. Sample data needs no sign-in.
+
+To work with several cards, open `/generate/github?dashboard=portfolio`. Rearrange the projects, change the theme, or map fields from a local JSON file. Imported values stay in the tab. For repeatable renders, reconnect the sources in **Repository setup** and replace the illustrative URL in the [portfolio YAML](examples/portfolio.yml).
 
 ## Plugin map
 

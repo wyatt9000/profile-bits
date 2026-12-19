@@ -69,7 +69,9 @@ describe("RSS repository panel", () => {
     (url) => {
       const html = renderPanel(url);
       expect(html).toContain("Setup needs attention:");
-      expect(html).toContain("These files are examples, not a complete setup.");
+      expect(html).toContain(
+        "Complete setup before using these example files.",
+      );
       expect(copyLabels(html)).toEqual([
         "Copy example",
         "Copy example",

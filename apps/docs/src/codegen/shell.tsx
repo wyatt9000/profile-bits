@@ -26,7 +26,10 @@ import {
 } from "@/src/editor/route-state";
 import { PaletteLink, PaletteProvider } from "@/src/generate/palette-link";
 import { CopyButton } from "@/src/preview/copy-button";
-import { FixturePill } from "@/src/preview/fixture-pill";
+import {
+  FixturePill,
+  isVisibleFixtureProvenance,
+} from "@/src/preview/fixture-pill";
 import { GlobalBar, type GlobalBarValue } from "@/src/preview/global-bar";
 import { serialize } from "@/src/preview/permalink";
 import { PreviewStage } from "@/src/preview/preview-stage";
@@ -99,20 +102,37 @@ const PLAYGROUND_SHELL_CSS = `
   line-height: 1.2;
   letter-spacing: -0.035em;
 }
-[data-slot="editor-links"], [data-slot="editor-actions"] {
+[data-slot="editor-extras"], [data-slot="editor-actions"] {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 0.5rem 0.875rem;
 }
-[data-slot="editor-links"] { margin-block-start: 0.375rem; }
-[data-slot="editor-links"] a {
+[data-slot="editor-extras"] {
+  border-block-start: 1px solid var(--color-fd-border);
+  padding-block-start: 0.375rem;
+}
+[data-slot="editor-extras"] :is(a, button),
+[data-slot="editor-actions"] > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
   color: var(--color-fd-muted-foreground);
   font-size: 0.875rem;
   text-underline-offset: 0.2em;
-}
-[data-slot="editor-links"] a:hover {
   text-decoration: underline;
+}
+[data-slot="editor-extras"] [data-slot="copy-button"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-weight: inherit;
+}
+[data-slot="editor-extras"] :is(a, button):focus-visible,
+[data-slot="editor-actions"] > a:focus-visible,
+#repository-files:focus-visible {
+  outline: 2px solid var(--color-fd-ring, currentColor);
+  outline-offset: 2px;
 }
 [data-slot="editor-modes"] {
   display: flex;
@@ -179,7 +199,7 @@ const PLAYGROUND_SHELL_CSS = `
   flex-wrap: wrap;
   gap: 0.5rem;
 }
-[data-slot="generate-lede"], [data-slot="playground-page"] {
+[data-slot="playground-page"] {
   margin: 0;
   color: var(--color-fd-muted-foreground);
   font-size: 0.875rem;
@@ -232,6 +252,11 @@ const PLAYGROUND_SHELL_CSS = `
   line-height: 1.25rem;
   cursor: pointer;
 }
+[data-slot="preview-generate"][data-ready="true"] {
+  border-color: var(--color-fd-border);
+  background: var(--color-fd-card);
+  color: var(--color-fd-foreground);
+}
 [data-slot="preview-generate"]:disabled { opacity: 0.6; cursor: default; }
 [data-slot="preview-generate"]:focus-visible {
   outline: 2px solid var(--color-fd-ring, currentColor);
@@ -257,19 +282,24 @@ const PLAYGROUND_SHELL_CSS = `
   [data-editor-mode="image"] [data-slot="playground-columns"] {
     grid-template-columns: minmax(0, 1fr);
   }
-  [data-editor-mode="image"] [data-slot="editor-links"] {gap:.35rem .75rem;}
   [data-editor-mode="image"] [data-slot="playground-toolbar"] {gap:.55rem; padding-bottom:.6rem}
   [data-editor-mode="image"] [data-slot="playground-stage"] {gap:.5rem; padding:.75rem}
   [data-editor-mode="image"] [data-slot="editor-actions"] {gap:.45rem}
 }
-[data-slot="quick-edit"] {display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;}
-[data-slot="quick-edit"] :is(button,a) {
-  font-size:.85rem;font-weight:600;border:1px solid var(--color-fd-border);
-  border-radius:.55rem;padding:.55rem .7rem;cursor:pointer;
+[data-slot="quick-edit"] button {
+  min-height: 2.75rem;
+  padding: 0.375rem 0.75rem;
+  border: 1px solid var(--color-fd-border);
+  border-radius: 0.5rem;
+  background: #6535be;
+  color: white;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
 }
-[data-slot="quick-edit"] button:first-child {color:white;background:#6535be;border-color:#6535be}
-[data-slot="quick-edit"] :is(button,a):focus-visible {
-  outline:3px solid var(--color-fd-ring,currentColor);outline-offset:3px
+[data-slot="editor-extras"] button { cursor: pointer; }
+#repository-files {
+  scroll-margin-top: 4.5rem;
 }
 `;
 
@@ -404,10 +434,12 @@ function ActivePlaygroundShell({
       request.scope === "widget" ? [request.widget] : (request.enabled ?? []),
     [request],
   );
+  const samplePreview =
+    entry === "generate" && plugin === "github" && !request.user.trim();
   const preview = usePreview(
     request,
     enabled.length > 0 && invalidDraft === undefined,
-    entry === "generate" && plugin === "github" && !request.user.trim(),
+    samplePreview,
   );
 
   const permalink = editorHref(pathname, request, mode);
@@ -422,6 +454,24 @@ function ActivePlaygroundShell({
     preview.files.some(
       ({ widget, source }) => widget === "json" && source === "fixture",
     );
+  const sampleProvenance =
+    preview.files.length > 0 &&
+    !feedSourceFailed &&
+    !jsonSourceFailed &&
+    preview.provenance &&
+    isVisibleFixtureProvenance(preview.provenance)
+      ? preview.provenance
+      : undefined;
+  let emptyMessage: string | null | undefined;
+  if (preview.error || invalidDraft || enabled.length === 0) {
+    emptyMessage = null;
+  } else if (autoPreview || samplePreview) {
+    emptyMessage = preview.settingsChanged
+      ? "Updating the preview…"
+      : "Preparing the preview…";
+  } else if (preview.settingsChanged) {
+    emptyMessage = "Settings changed. Select Generate to update the preview.";
+  }
 
   const replaceSettings = useCallback(
     (next: PlaygroundRequest) => {
@@ -596,20 +646,11 @@ function ActivePlaygroundShell({
         className={cn(className)}
       >
         <header data-slot="playground-toolbar">
-          <div>
-            <h1>Playground · {request.widget ?? plugin}</h1>
-            <div data-slot="editor-links">
-              <Link href="/docs/generator">Playground guide</Link>
-              <PaletteProvider theme={request.theme}>
-                <PaletteLink href="/generate/catalog">
-                  Browse catalog
-                </PaletteLink>
-              </PaletteProvider>
-              {repository ? (
-                <Link href="/docs/playground">Repository setup guide</Link>
-              ) : null}
-            </div>
-          </div>
+          <h1>
+            {plugin === "github" && request.widget === "stats"
+              ? "GitHub profile stats card"
+              : `Playground · ${request.widget ?? plugin}`}
+          </h1>
           <div data-slot="editor-actions">
             <nav aria-label="Editor mode" data-slot="editor-modes">
               {(["image", "repository"] as const).map((item) => (
@@ -639,11 +680,9 @@ function ActivePlaygroundShell({
                 </a>
               ))}
             </nav>
-            <CopyButton
-              value={permalink}
-              label="Copy editor link"
-              absoluteUrl
-            />
+            {repository && !invalidDraft ? (
+              <a href="#repository-files">Jump to repository files</a>
+            ) : null}
           </div>
         </header>
         <div data-slot="playground-columns">
@@ -651,10 +690,14 @@ function ActivePlaygroundShell({
           <section data-slot="playground-stage" aria-label="Preview">
             <div data-slot="playground-stage-header">
               <h2 data-slot="playground-column-title">Preview</h2>
+              {sampleProvenance ? (
+                <FixturePill provenance={sampleProvenance} />
+              ) : null}
               {autoPreview && !preview.error ? null : (
                 <button
                   type="button"
                   data-slot="preview-generate"
+                  data-ready={preview.files.length > 0}
                   disabled={
                     preview.loading ||
                     invalidDraft !== undefined ||
@@ -672,56 +715,6 @@ function ActivePlaygroundShell({
                 </button>
               )}
             </div>
-            {!repository ? (
-              <div data-slot="quick-edit">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const control = document.querySelector<HTMLElement>(
-                      "#image-settings input[name$='.filename'], #image-settings input[name='demo.text']",
-                    );
-                    const target =
-                      control ?? document.getElementById("playground-plugin");
-                    target?.focus({ preventScroll: true });
-                    target?.scrollIntoView({ block: "center" });
-                  }}
-                >
-                  Edit image
-                </button>
-                {plugin === "github" ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      replaceSettings({
-                        ...request,
-                        theme: request.theme === "light" ? "dark" : "light",
-                      })
-                    }
-                  >
-                    {request.theme === "light" ? "Try dark" : "Try light"}
-                  </button>
-                ) : null}
-                <Link
-                  prefetch={false}
-                  href="/generate/github?dashboard=portfolio"
-                >
-                  Try portfolio
-                </Link>
-                <Link
-                  prefetch={false}
-                  href="/generate/http/json?dashboard=metric"
-                >
-                  Use local JSON
-                </Link>
-              </div>
-            ) : null}
-            <p data-slot="generate-lede">
-              {repository
-                ? "Inspect the card before copying your repository files."
-                : plugin === "github" && !request.user.trim()
-                  ? "GitHub example · Sample data. Edit the design and download your image."
-                  : "Choose your settings and download your image."}
-            </p>
             {feedSourceFailed || jsonSourceFailed ? (
               <p data-slot="playground-notice" role="status">
                 {feedSourceFailed
@@ -729,12 +722,6 @@ function ActivePlaygroundShell({
                   : "Couldn’t load your data source. Showing sample data instead."}{" "}
                 Check the URL and try again.
               </p>
-            ) : null}
-            {preview.provenance &&
-            preview.files.length > 0 &&
-            !feedSourceFailed &&
-            !jsonSourceFailed ? (
-              <FixturePill provenance={preview.provenance} />
             ) : null}
             {enabled.length === 0 ? (
               <p role="status">
@@ -754,12 +741,79 @@ function ActivePlaygroundShell({
               motion={request.format === "webp"}
               reducedMotion={preview.reducedMotion}
               inspection={repository}
+              showSource={!sampleProvenance}
+              emptyMessage={emptyMessage}
+              editAction={
+                repository ? null : (
+                  <div data-slot="quick-edit">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const control = document.querySelector<HTMLElement>(
+                          "#image-settings input[name$='.filename'], #image-settings input[name='demo.text']",
+                        );
+                        const target =
+                          control ??
+                          document.getElementById("playground-plugin");
+                        target?.focus({ preventScroll: true });
+                        target?.scrollIntoView({ block: "center" });
+                      }}
+                    >
+                      Edit image
+                    </button>
+                  </div>
+                )
+              }
             />
             {preview.error ? (
               <p data-slot="playground-error" role="alert">
                 {preview.error.message}
               </p>
             ) : null}
+            <div data-slot="editor-extras">
+              {!repository && plugin === "github" ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    replaceSettings({
+                      ...request,
+                      theme: request.theme === "light" ? "dark" : "light",
+                    })
+                  }
+                >
+                  {request.theme === "light" ? "Try dark" : "Try light"}
+                </button>
+              ) : null}
+              <CopyButton
+                value={permalink}
+                label="Copy editor link"
+                absoluteUrl
+              />
+              {repository ? (
+                <Link href="/docs/playground">Repository setup guide</Link>
+              ) : (
+                <>
+                  <Link
+                    prefetch={false}
+                    href="/generate/github?dashboard=portfolio"
+                  >
+                    Try portfolio
+                  </Link>
+                  <Link
+                    prefetch={false}
+                    href="/generate/http/json?dashboard=metric"
+                  >
+                    Use local JSON
+                  </Link>
+                  <Link href="/docs/generator">Playground guide</Link>
+                </>
+              )}
+              <PaletteProvider theme={request.theme}>
+                <PaletteLink href="/generate/catalog">
+                  Browse catalog
+                </PaletteLink>
+              </PaletteProvider>
+            </div>
             {children ? (
               <details data-slot="playground-page">
                 <summary>

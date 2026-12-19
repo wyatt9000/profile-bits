@@ -42,13 +42,13 @@ function session(layout: LayoutDocument): Session {
   return { layout, selected: layout.dashboard.cards[0].id, locals: new Map() };
 }
 
-function Download({ file }: { file: BoardFile }) {
+function Download({ file, primary }: { file: BoardFile; primary?: boolean }) {
   return (
     <a
       download={file.filename.split("/").at(-1)}
       href={file.url}
       aria-label={"Download " + file.filename}
-      className="plum-download"
+      className={primary ? "plum-download primary" : "plum-download"}
     >
       {file.filename}
       <span aria-hidden>↓</span>
@@ -254,15 +254,9 @@ export default function BoardWorkspace({
       if (c)
         update(
           next,
-          c.id +
-            " at column " +
-            (c.x + 1) +
-            ", row " +
-            (c.y + 1) +
-            ", size " +
-            c.w +
-            " by " +
-            c.h,
+          c.w !== target.w || c.h !== target.h
+            ? `Resized ${c.id}`
+            : `Moved ${c.id}`,
           c.id,
           locals,
           true,
@@ -305,7 +299,7 @@ export default function BoardWorkspace({
     window.history.pushState(null, "", url);
   }
   return (
-    <main
+    <div
       className="plum-board"
       data-slot="dashboard"
       data-start={example}
@@ -320,22 +314,27 @@ export default function BoardWorkspace({
               : "Dashboard"}
           </h1>
         </div>
-        <nav aria-label="Editor mode" className="plum-segment">
-          <button
-            type="button"
-            aria-pressed={!repository}
-            onClick={() => mode(false)}
-          >
-            Image
-          </button>
-          <button
-            type="button"
-            aria-pressed={repository}
-            onClick={() => mode(true)}
-          >
-            Repository setup
-          </button>
-        </nav>
+        <div className="plum-row">
+          <nav aria-label="Editor mode" className="plum-segment">
+            <button
+              type="button"
+              aria-pressed={!repository}
+              onClick={() => mode(false)}
+            >
+              Image
+            </button>
+            <button
+              type="button"
+              aria-pressed={repository}
+              onClick={() => mode(true)}
+            >
+              Repository setup
+            </button>
+          </nav>
+          <a className="plum-text-link" href="#dashboard-files">
+            {repository ? "Go to repository files" : "Go to layout files"}
+          </a>
+        </div>
       </header>
       <div className="plum-columns">
         <div className="plum-left">
@@ -475,14 +474,44 @@ export default function BoardWorkspace({
               {art.files
                 .filter((f) => !f.cardId)
                 .map((f) => (
-                  <Download key={f.filename} file={f} />
+                  <Download
+                    key={f.filename}
+                    file={f}
+                    primary={f === composite}
+                  />
                 ))}
             </div>
+            {composite ? (
+              <a
+                className="plum-text-link"
+                href={composite.url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                View full-size image (opens in a new tab)
+              </a>
+            ) : null}
+            {visible.some((file) => file.cardId) ? (
+              <details className="plum-card-details">
+                <summary>Read card details</summary>
+                <ul>
+                  {visible.map((file) =>
+                    file.cardId ? (
+                      <li key={file.cardId}>{file.summary}</li>
+                    ) : null,
+                  )}
+                </ul>
+              </details>
+            ) : null}
             <p className="plum-meta">
-              Select a card to edit. Drag it, use arrow keys or choose a move
-              button.
+              Select a card to edit. Drag it or use the arrow keys to move it.
             </p>
-            <ol className="plum-reading" aria-label="Reading order">
+            <ol
+              className="plum-reading"
+              aria-label="Reading order"
+              id="dashboard-card-list"
+              tabIndex={-1}
+            >
               {cards.map((c, i) => {
                 const file = visible.find((f) => f.cardId === c.id);
                 return (
@@ -495,7 +524,7 @@ export default function BoardWorkspace({
                       id={"select-" + c.id}
                       onClick={() => select(c.id)}
                     >
-                      <span>{i + 1}</span>
+                      <span aria-hidden="true">{i + 1}</span>
                       <span>{c.label || c.filename || c.widget}</span>
                       <small>
                         {file?.source ??
@@ -511,6 +540,9 @@ export default function BoardWorkspace({
                 );
               })}
             </ol>
+            <a className="plum-text-link" href="#dashboard-card-settings">
+              Go to selected card settings
+            </a>
             <div className="plum-row">
               <label className="plum-grow">
                 New card
@@ -628,11 +660,16 @@ export default function BoardWorkspace({
           aria-label="Card settings"
         >
           <div className="plum-row space">
-            <h2>{card.widget}</h2>
+            <h2 id="dashboard-card-settings" tabIndex={-1}>
+              {card.label || card.filename || card.widget}
+            </h2>
             <span className="plum-meta">
-              {index + 1} of {cards.length} · {card.id}
+              {index + 1} of {cards.length} · {card.widget}
             </span>
           </div>
+          <a className="plum-text-link" href="#dashboard-card-list">
+            Back to the card list
+          </a>
           {selectedFile ? (
             <img
               className="plum-selected"
@@ -991,14 +1028,12 @@ export default function BoardWorkspace({
           </div>
         </section>
       </div>
-      <section className="plum-surface" aria-label="Layout files">
-        <BoardFiles
-          key={revision}
-          layout={layout}
-          repository={repository}
-          onOpen={open}
-        />
-      </section>
-    </main>
+      <BoardFiles
+        key={revision}
+        layout={layout}
+        repository={repository}
+        onOpen={open}
+      />
+    </div>
   );
 }

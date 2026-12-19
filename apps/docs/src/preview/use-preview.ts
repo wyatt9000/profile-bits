@@ -54,6 +54,7 @@ export type UsePreviewResult = {
   provenance: PreviewProvenance | undefined;
   generatedAt: string | undefined;
   loading: boolean;
+  settingsChanged: boolean;
   error: Error | undefined;
   generate: () => void;
   reducedMotion: boolean;
@@ -382,6 +383,8 @@ export function usePreview(
     provenance: response?.provenance,
     generatedAt: response?.generatedAt,
     loading: requestKey !== undefined && loading,
+    settingsChanged:
+      requestKey !== undefined && result !== undefined && !response,
     error: failure?.request === requestKey ? failure?.error : undefined,
     generate,
     reducedMotion,

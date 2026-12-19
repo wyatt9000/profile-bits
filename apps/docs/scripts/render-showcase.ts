@@ -4,8 +4,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
+import { editorRequest } from "../src/editor/route-state";
 import { galleryAsOf } from "../src/preview/server/github-fixtures";
 import { renderPreview } from "../src/preview/server/render-preview";
+import { DEFAULT_PREVIEW_REQUEST } from "../src/preview/types";
 
 // The workspace JSX lives outside the docs tsconfig when run under tsx.
 Object.assign(globalThis, { React });
@@ -17,6 +19,27 @@ async function output(path: string, bytes: Buffer) {
   if (check) assert((await readFile(path)).equals(bytes), `Stale ${path}`);
   else await writeFile(path, bytes);
 }
+
+const statsRequest = editorRequest("/generate/github/stats", "");
+assert(statsRequest?.scope === "widget");
+const stats = await renderPreview(
+  { ...statsRequest, user: DEFAULT_PREVIEW_REQUEST.user },
+  { fixturesOnly: true, includeLayout: false },
+);
+assert.equal(stats.provenance, "fixture");
+assert.equal(stats.files.length, 1);
+const [statsFile] = stats.files;
+assert(statsFile);
+assert.equal(statsFile.mime, "image/svg+xml");
+assert.equal(statsFile.filename, "stats.svg");
+assert.equal(
+  statsFile.summary,
+  "GitHub statistics for octocat. Followers: 4.0k. Repos: 8. Stars: 2.3k",
+);
+await output(
+  join(publicFiles, "github-stats-sample.svg"),
+  Buffer.from(statsFile.bytesBase64, "base64"),
+);
 
 for (const [plugin, widget] of [
   ["github", "repo"],

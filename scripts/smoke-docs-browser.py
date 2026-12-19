@@ -22,6 +22,8 @@ GALLERY = {
     "Coding activity": "/playground/wakatime/coding",
 }
 VIEWPORTS = (320, 390, 768, 1280)
+PROFILE_SAMPLE_LINK = "Edit the sample card"
+PROFILE_SAMPLE_ART = "/showcase/github-stats-sample.svg"
 BRANDING_ROUTES = (
     "/",
     "/docs/quickstart",
@@ -269,7 +271,7 @@ def check_playground_navigation(page, base, width):
 
     page.goto(f"{base}/", wait_until="load")
     expect(
-        page.get_by_role("link", name="Try GitHub stats", exact=True)
+        page.get_by_role("link", name=PROFILE_SAMPLE_LINK, exact=True)
     ).to_have_attribute("href", "/generate/github/stats")
     tools = page.get_by_role("navigation", name="Explore Profile Bits")
     expect(
@@ -284,10 +286,10 @@ def check_handbook(page, base, width):
     response = page.goto(f"{base}/", wait_until="load")
     assert response and response.ok
     expect(
-        page.get_by_role("heading", name="Turn data into images you can reuse.")
+        page.get_by_role("heading", name="Make a data card.")
     ).to_be_visible()
     expect(
-        page.get_by_role("img", name=re.compile("Hello-World repository"))
+        page.get_by_role("img", name=re.compile("GitHub statistics for octocat"))
     ).to_be_visible()
     expect(page.get_by_role("link", name="Edit this dashboard")).to_have_attribute(
         "href", "/generate/github?dashboard=portfolio"
@@ -296,7 +298,7 @@ def check_handbook(page, base, width):
         "src", re.compile(r"^/showcase/portfolio\.png(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
     )
     check_reflow(page, width)
-    page.get_by_role("link", name="Read the quickstart").click()
+    page.get_by_role("link", name="Quick start", exact=True).click()
     expect(page.get_by_role("heading", level=1, name="Quick start")).to_be_visible()
     page.keyboard.press("ControlOrMeta+k")
     search = page.get_by_role("combobox", name="Search")
@@ -397,7 +399,7 @@ def check_rss_source(page, base, width, evidence_dir):
     artwork = preview.get_by_role("img", name=re.compile("Feed articles: Atom Item"))
     expect(artwork).to_be_visible()
     expect(
-        preview.get_by_role("status").filter(has_text="Using fixtures")
+        preview.get_by_role("status").filter(has_text="Sample data")
     ).to_be_visible()
     canvas = preview.locator('[data-slot="preview-pair"]')
     card_box, canvas_box = artwork.bounding_box(), canvas.bounding_box()
@@ -420,6 +422,9 @@ def check_rss_source(page, base, width, evidence_dir):
     url = "https://github.com/example.atom"
     editor.locator('input[name="feed.url"]').fill(url)
     expect(preview.get_by_role("link", name="Download feed.svg")).to_have_count(0)
+    expect(
+        preview.get_by_role("status").filter(has_text="Settings changed")
+    ).to_be_visible()
     with page.expect_response(
         lambda response: (
             response.url == f"{base}/api/preview" and response.request.method == "POST"
@@ -682,7 +687,7 @@ def check_stats_retry(page, base):
     download = preview.get_by_role("link", name="Download stats.svg", exact=True)
     generate = page.get_by_role("button", name="Generate", exact=True)
     expect(
-        preview.get_by_role("status").filter(has_text="Using fixtures")
+        preview.get_by_role("status").filter(has_text="Sample data")
     ).to_be_visible()
     expect(download).to_have_attribute("href", f"data:{mime};base64,{stats_bytes(1)}")
 
@@ -956,22 +961,43 @@ def check_first_image(page, base, width, directory):
     assert page.goto(base + "/").ok
     check_reflow(page, width)
     save_view(page, directory, f"home-{width}")
-    entry = page.get_by_role("link", name="Try GitHub stats", exact=True)
+    entry = page.get_by_role("link", name=PROFILE_SAMPLE_LINK, exact=True)
+    sample = page.get_by_role("img", name=re.compile("GitHub statistics for octocat"))
     expect(entry).to_be_in_viewport(ratio=1)
+    expect(sample).to_be_in_viewport(ratio=1)
+    expect(sample).to_have_attribute(
+        "src", re.compile(rf"^{re.escape(PROFILE_SAMPLE_ART)}(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
+    )
+    sample_description = sample.get_attribute("alt")
     posts = []
     page.on(
         "request",
         lambda r: posts.append(r) if urlsplit(r.url).path == "/api/preview" else None,
     )
     start = monotonic()
-    entry.click()
+    with page.expect_response(
+        lambda r: urlsplit(r.url).path == "/api/preview"
+    ) as first_preview:
+        entry.click()
     expect(page).to_have_url(base + "/generate/github/stats")
+    expect(
+        page.get_by_role("heading", level=1, name="GitHub profile stats card")
+    ).to_be_visible()
+    assert first_preview.value.ok
+    initial = first_preview.value.json()
+    assert initial["provenance"] == "fixture"
+    assert b64decode(initial["files"][0]["bytesBase64"], validate=True) == (
+        get_branding_resource(base, PROFILE_SAMPLE_ART, "image/svg+xml")
+    )
     image = page.locator('[data-slot="preview-card"] img')
     edit = button(page, "Edit image")
     expect(image).to_be_visible()
+    expect(image).to_have_attribute("alt", sample_description)
     expect(artifact(page, "stats.svg")).to_be_visible()
     measure(page, "first-stats", width, start)
-    label = page.get_by_text("GitHub example", exact=False).first
+    preview = page.get_by_role("region", name="Preview", exact=True)
+    label = preview.get_by_role("status").filter(has_text="Sample data")
+    expect(label).to_have_count(1)
     for item in [image, edit, label, artifact(page, "stats.svg")]:
         bounds = item.bounding_box()
         assert bounds and bounds["y"] >= 0 and bounds["y"] + bounds["height"] <= 844, (
@@ -1023,6 +1049,10 @@ def check_first_image(page, base, width, directory):
     count = len(posts)
     page.get_by_role("link", name="Repository setup", exact=True).click()
     expect(page.get_by_role("region", name="Repository exports")).to_be_visible()
+    files_link = page.get_by_role("link", name="Jump to repository files")
+    expect(files_link).to_have_attribute("href", "#repository-files")
+    files_link.press("Enter")
+    expect(page.locator("#repository-files")).to_be_focused()
     expect(filename).to_have_value("profile")
     page.get_by_role("link", name="Image", exact=True).click()
     expect(artifact(page, "profile.svg")).to_be_visible()
@@ -1056,12 +1086,34 @@ def check_dashboard(page, base, width, directory):
     )
     start = monotonic()
     assert page.goto(base + BOARD).ok
+    expect(page.get_by_role("main")).to_have_count(1)
     image = page.locator('[data-slot="composite"]')
     expect(image).to_be_visible()
     expect(image).to_have_attribute("alt", re.compile("Hello-World"))
     measure(page, "portfolio", width, start)
     check_reflow(page, width)
     save_view(page, directory, f"portfolio-{width}")
+    full_size = page.get_by_role("link", name=re.compile("^View full-size image"))
+    expect(full_size).to_have_attribute("href", image.get_attribute("src"))
+    emphasized = re.compile(r"\bprimary\b")
+    expect(artifact(page, "portfolio.png")).to_have_class(emphasized)
+    expect(artifact(page, "portfolio-dark.png")).not_to_have_class(emphasized)
+    button(page, "Dark").click()
+    expect(artifact(page, "portfolio-dark.png")).to_have_class(emphasized)
+    button(page, "Light").click()
+    details = page.get_by_text("Read card details", exact=True)
+    details.press("Enter")
+    visible_summaries = details.locator("..").get_by_role("listitem")
+    expect(visible_summaries).to_have_count(4)
+    expect(visible_summaries.first).to_contain_text("Hello-World")
+    expect(visible_summaries.first).to_contain_text("Stars: 2.0k")
+    expect(visible_summaries.nth(2)).to_contain_text("Downloads")
+    details.press("Enter")
+    if width <= 600:
+        page.get_by_role("link", name="Go to selected card settings").press("Enter")
+        expect(page.locator("#dashboard-card-settings")).to_be_focused()
+        page.get_by_role("link", name="Back to the card list").press("Enter")
+        expect(page.locator("#dashboard-card-list")).to_be_focused()
     for name in ["portfolio.png", "portfolio-dark.png", "hello.png", "hello-dark.png"]:
         file = download_bytes(page, artifact(page, name), name)
         assert file.startswith(b"\x89PNG")
@@ -1079,6 +1131,9 @@ def check_dashboard(page, base, width, directory):
     expect(page.locator('[data-slot="dashboard"]')).to_have_attribute(
         "data-editor-mode", "repository"
     )
+    files = page.get_by_role("link", name="Go to repository files")
+    files.press("Enter")
+    expect(page.locator("#dashboard-files")).to_be_focused()
     button(page, "Image").click()
     expect(page.locator('[data-slot="dashboard"]')).to_have_attribute(
         "data-editor-mode", "image"

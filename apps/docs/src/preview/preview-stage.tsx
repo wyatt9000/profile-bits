@@ -120,7 +120,32 @@ const PREVIEW_STAGE_CSS = `
   font-weight: 600;
 }
 [data-slot="preview-downloads"] a:hover { background: var(--color-fd-muted); }
-[data-slot="preview-stage"] :is(button, select, a, [role="tabpanel"]):focus-visible {
+[data-slot="preview-file-actions"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+[data-slot="preview-file-actions"] [data-slot="preview-downloads"] a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+[data-slot="preview-sharing"] {
+  width: fit-content;
+  max-width: 100%;
+  font-size: 0.875rem;
+  color: var(--color-fd-muted-foreground);
+}
+[data-slot="preview-sharing"] summary { cursor: pointer; }
+[data-slot="preview-sharing"] button {
+  display: block;
+  min-height: 2.75rem;
+  text-align: start;
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+[data-slot="preview-stage"] :is(button, select, a, summary, [role="tabpanel"]):focus-visible {
   outline: 2px solid var(--color-fd-ring, currentColor);
   outline-offset: 2px;
 }
@@ -136,6 +161,9 @@ export type PreviewStageProps = {
   motion?: boolean;
   reducedMotion?: boolean;
   inspection?: boolean;
+  editAction?: ReactNode;
+  emptyMessage?: string | null;
+  showSource?: boolean;
   tab?: PreviewStageTab;
   onTabChange?: (tab: PreviewStageTab) => void;
 
@@ -266,10 +294,12 @@ function PreviewCard({
   file,
   pair,
   representation = "baked",
+  showSource = true,
 }: {
   file: PreviewFile;
   pair: boolean;
   representation?: "baked" | "layout" | "paused";
+  showSource?: boolean;
 }) {
   const layout = representation !== "baked";
   const filename = readmeDisplayFilename(file);
@@ -307,7 +337,7 @@ function PreviewCard({
       )}
       <figcaption>
         {caption}
-        {file.source
+        {showSource && file.source
           ? ` · ${file.source === "live" ? "Live data" : "Sample data"}`
           : ""}
       </figcaption>
@@ -325,6 +355,9 @@ export function PreviewStage({
   motion = false,
   reducedMotion: reducedMotionProp,
   inspection = true,
+  editAction,
+  emptyMessage,
+  showSource = true,
   tab,
   onTabChange,
   className,
@@ -344,6 +377,7 @@ export function PreviewStage({
         : groups.keys().next().value;
   const selectedFiles =
     selected === undefined ? [] : (groups.get(selected) ?? []);
+  const showDownloads = !loading && selectedFiles.length > 0;
   const reducedFromMedia = useSyncExternalStore(
     subscribeReducedMotion,
     prefersReducedMotion,
@@ -432,14 +466,15 @@ export function PreviewStage({
                       file={file}
                       pair={output_pair}
                       representation="layout"
+                      showSource={showSource}
                     />
                   ))}
                 </PairRow>
-              ) : (
+              ) : emptyMessage !== null ? (
                 <p data-slot="preview-status" role="status">
-                  Generate a preview to see the layout.
+                  {emptyMessage ?? "Generate a preview to see the layout."}
                 </p>
-              )}
+              ) : null}
             </TabsContent>
             <TabsContent value="readme" tabIndex={0}>
               {loading ? (
@@ -459,37 +494,49 @@ export function PreviewStage({
                 file={file}
                 pair={output_pair}
                 representation={poster(file) ? "paused" : "baked"}
+                showSource={showSource}
               />
             ))}
           </PairRow>
-        ) : (
+        ) : emptyMessage !== null ? (
           <div data-slot="preview-pair">
-            <p role="status">Choose your settings, then select Generate.</p>
+            <p role="status">
+              {emptyMessage ?? "Choose your settings, then select Generate."}
+            </p>
           </div>
-        )}
-        {!loading && selectedFiles.length > 0 ? (
-          <ul data-slot="preview-downloads" aria-label="Preview files">
+        ) : null}
+        {editAction || showDownloads ? (
+          <div data-slot="preview-file-actions">
+            {editAction}
+            {showDownloads ? (
+              <ul data-slot="preview-downloads" aria-label="Preview files">
+                {selectedFiles.map((file) => (
+                  <li key={file.id}>
+                    <a
+                      href={previewFileToDataUrl(file)}
+                      download={readmeDisplayFilename(file)}
+                    >
+                      Download {readmeDisplayFilename(file)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+        {showDownloads && !inspection ? (
+          <details data-slot="preview-sharing">
+            <summary>Share image</summary>
             {selectedFiles.map((file) => (
-              <li key={file.id}>
-                <a
-                  href={previewFileToDataUrl(file)}
-                  download={readmeDisplayFilename(file)}
-                >
-                  Download {readmeDisplayFilename(file)}
-                </a>
-                {!inspection ? (
-                  <button
-                    type="button"
-                    className="ms-3 underline"
-                    aria-label={`Share ${readmeDisplayFilename(file)}`}
-                    onClick={() => void share(file)}
-                  >
-                    Share
-                  </button>
-                ) : null}
-              </li>
+              <button
+                key={file.id}
+                type="button"
+                onClick={() => void share(file)}
+              >
+                Share {readmeDisplayFilename(file)}
+              </button>
             ))}
-          </ul>
+          </details>
         ) : null}
         {shareStatus &&
         !inspection &&

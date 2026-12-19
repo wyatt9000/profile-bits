@@ -73,6 +73,7 @@ import { createElement } from "react";
 import { createHtmlScrapeClient } from "../../../../../packages/integrations/src/html-scrape/index";
 import { isGithubOwnedHost } from "../../../../../packages/integrations/src/rss/hosts";
 import { languagesViewModel } from "../../../../../packages/plugins/src/github/widgets/languages/view-model";
+import { repoViewModel } from "../../../../../packages/plugins/src/github/widgets/repo/view-model";
 import { statsViewModel } from "../../../../../packages/plugins/src/github/widgets/stats/view-model";
 import { topReposViewModel } from "../../../../../packages/plugins/src/github/widgets/top-repos/view-model";
 import { ChipsWidget } from "../../../../../packages/plugins/src/http/widgets/chips/index";
@@ -1135,23 +1136,22 @@ function previewSummary(
       .join(". ")
       .slice(0, 720);
   }
-  if (
-    input.widget === "repo" &&
-    input.payload &&
-    typeof input.payload === "object" &&
-    "repository" in input.payload
-  ) {
-    const repo = input.payload.repository;
-    if (
-      repo &&
-      typeof repo === "object" &&
-      "fullName" in repo &&
-      typeof repo.fullName === "string"
-    )
-      return (
-        (source === "fixture" ? "Sample project " : "GitHub repository ") +
-        repo.fullName
-      );
+  if (input.widget === "repo") {
+    const { include, ...options } = input.options.repo ?? {};
+    const { empty, fullName, chips } = repoViewModel(input.payload, {
+      ...options,
+      ...(include === undefined ? {} : { include: [...include] }),
+    });
+    if (!empty) {
+      const label =
+        source === "fixture" ? "Sample project" : "GitHub repository";
+      return [
+        `${label} ${fullName}`,
+        ...chips.map(({ label, value }) => `${label}: ${value}`),
+      ]
+        .join(". ")
+        .slice(0, 420);
+    }
   }
   if (input.widget === "stats") {
     const include = input.options.stats?.include;

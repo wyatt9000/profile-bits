@@ -132,15 +132,10 @@ function RepositoryFiles({
   const { files, issues } = prepareBoardSetup(layout, delivery);
   const local = delivery.dry_run || delivery.output_action === "none";
   return (
-    <section
-      className="grid min-w-0 gap-3 border-t pt-4"
-      aria-label="Repository files"
-    >
-      <h2>Repository files</h2>
-      <p>
-        {ACTION_PREREQUISITE} Release availability and destination permissions
-        have not been verified.
-      </p>
+    <section className="plum-surface" aria-labelledby="dashboard-files">
+      <h2 id="dashboard-files" tabIndex={-1}>
+        Repository files
+      </h2>
       {issues.length > 0 ? (
         <div role="status">
           <h3>Setup needs attention</h3>
@@ -212,26 +207,6 @@ function RepositoryFiles({
             />
             Dry run
           </label>
-          <p>
-            Review every source and JSON mapping before committing the config.
-            Use a dedicated output directory. A stale file can block an update.
-          </p>
-          <p>
-            {local
-              ? "This workflow renders files in the runner workspace only. Commit the images separately before using the README links."
-              : delivery.output_action === "pull-request"
-                ? "Allow repository writes and pull requests. Merge the image changes before adding the README links."
-                : "Allow workflow writes to the destination branch. Check the committed image files before adding links to your README."}
-          </p>
-          {files.secrets.length > 0 && (
-            <p>
-              Set these repository secrets before running the workflow —{" "}
-              <code>{files.secrets.join(", ")}</code>.
-            </p>
-          )}
-          {files.secrets.includes("PROFILE_BITS_GITHUB_TOKEN") && (
-            <p>{ACCOUNT_PREREQUISITE}</p>
-          )}
           <details>
             <summary>Planned images ({files.paths.length})</summary>
             <ul className="break-all">
@@ -243,20 +218,61 @@ function RepositoryFiles({
             </ul>
           </details>
           {[
-            ["config", EXPORT_CONFIG_PATH, files.configYml, "profile-bits.yml"],
-            [
-              "workflow",
-              EXPORT_WORKFLOW_PATH,
-              files.workflowYml,
-              "profile-bits.workflow.yml",
-            ],
-            [
-              "README",
-              "README.md",
-              individual ? files.cardsMd : files.readmeMd,
-              "profile-bits.embed.md",
-            ],
-          ].map(([label, path, text, name]) => (
+            {
+              label: "config",
+              path: EXPORT_CONFIG_PATH,
+              text: files.configYml,
+              name: "profile-bits.yml",
+              prerequisite: (
+                <p className="plum-meta">
+                  Review the sources and JSON mappings. Use a dedicated output
+                  directory. A stale file can block an update.
+                </p>
+              ),
+            },
+            {
+              label: "workflow",
+              path: EXPORT_WORKFLOW_PATH,
+              text: files.workflowYml,
+              name: "profile-bits.workflow.yml",
+              prerequisite: (
+                <div className="grid gap-2 plum-meta">
+                  <p>{ACTION_PREREQUISITE}</p>
+                  {!local ? (
+                    <p>
+                      {delivery.output_action === "pull-request"
+                        ? "Allow repository writes and pull requests."
+                        : "Allow workflow writes to the destination branch."}
+                    </p>
+                  ) : null}
+                  {files.secrets.length > 0 ? (
+                    <p>
+                      Set the required secrets before running the workflow. The
+                      names are <code>{files.secrets.join(", ")}</code>.
+                    </p>
+                  ) : null}
+                  {files.secrets.includes("PROFILE_BITS_GITHUB_TOKEN") ? (
+                    <p>{ACCOUNT_PREREQUISITE}</p>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              label: "README",
+              path: "README.md",
+              text: individual ? files.cardsMd : files.readmeMd,
+              name: "profile-bits.embed.md",
+              prerequisite: (
+                <p className="plum-meta">
+                  {local
+                    ? "The workflow renders in its workspace. Commit the images separately before adding the README links."
+                    : delivery.output_action === "pull-request"
+                      ? "Merge the image changes before adding the README links."
+                      : "Check that the image files were committed before adding the README links."}
+                </p>
+              ),
+            },
+          ].map(({ label, path, text, name, prerequisite }) => (
             <div className="grid min-w-0 gap-2" key={label}>
               <div className="plum-row space">
                 <span className="break-all">
@@ -270,6 +286,7 @@ function RepositoryFiles({
                   </button>
                 </div>
               </div>
+              {prerequisite}
               <details>
                 <summary>Review {label}</summary>
                 <textarea
@@ -325,65 +342,72 @@ export function BoardFiles({ layout, onOpen, repository }: BoardFilesProps) {
         );
     }
   }
+  const layoutHeading = repository
+    ? "dashboard-layout-files"
+    : "dashboard-files";
   return (
-    <div className="grid min-w-0 gap-4">
-      <div className="plum-row space">
-        <h2>Layout files</h2>
-        <div className="plum-row">
-          <button
-            type="button"
-            aria-describedby={explainId}
-            onClick={() => {
-              try {
-                save("profile-bits.layout.json", saveLayout(layout));
-              } catch {
-                setError(
-                  "Check layout settings and filenames, remove credentials and keep the layout under 1 MiB.",
-                );
-              }
-            }}
-          >
-            Save layout
-          </button>
-          <button
-            type="button"
-            aria-describedby={explainId}
-            onClick={() => picker.current?.click()}
-          >
-            Open layout
-          </button>
-          <input
-            type="file"
-            hidden
-            aria-label="Open layout file"
-            accept=".json,application/json"
-            ref={picker}
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) void read(file);
-            }}
-          />
-          <button
-            type="button"
-            aria-expanded={show}
-            aria-controls={reviewId}
-            onClick={() => setShow(!show)}
-          >
-            Share template
-          </button>
+    <>
+      {repository ? <RepositoryFiles layout={layout} save={save} /> : null}
+      <section className="plum-surface" aria-labelledby={layoutHeading}>
+        <div className="plum-row space">
+          <h2 id={layoutHeading} tabIndex={-1}>
+            Layout files
+          </h2>
+          <div className="plum-row">
+            <button
+              type="button"
+              aria-describedby={explainId}
+              onClick={() => {
+                try {
+                  save("profile-bits.layout.json", saveLayout(layout));
+                } catch {
+                  setError(
+                    "Check layout settings and filenames, remove credentials and keep the layout under 1 MiB.",
+                  );
+                }
+              }}
+            >
+              Save layout
+            </button>
+            <button
+              type="button"
+              aria-describedby={explainId}
+              onClick={() => picker.current?.click()}
+            >
+              Open layout
+            </button>
+            <input
+              type="file"
+              hidden
+              aria-label="Open layout file"
+              accept=".json,application/json"
+              ref={picker}
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void read(file);
+              }}
+            />
+            <button
+              type="button"
+              aria-expanded={show}
+              aria-controls={reviewId}
+              onClick={() => setShow(!show)}
+            >
+              Share template
+            </button>
+          </div>
         </div>
-      </div>
-      <p id={explainId} className="plum-meta">
-        Your layout keeps source addresses and field paths. Imported JSON stays
-        in this session. Opening a layout or template replaces your current work
-        and clears local data.
-      </p>
-      {error && <p role="alert">{error}</p>}
-      <div id={reviewId} hidden={!show}>
-        {show && <TemplateReview layout={layout} save={save} />}
-      </div>
-      {repository && <RepositoryFiles layout={layout} save={save} />}
-    </div>
+        <p id={explainId} className="plum-meta">
+          Your layout keeps source addresses and field paths. Imported JSON
+          stays in this session. Opening a layout or template replaces your
+          current work and clears local data.
+        </p>
+        {error && <p role="alert">{error}</p>}
+        <div id={reviewId} hidden={!show}>
+          {show && <TemplateReview layout={layout} save={save} />}
+        </div>
+      </section>
+    </>
   );
 }

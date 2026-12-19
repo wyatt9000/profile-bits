@@ -27,10 +27,14 @@ describe("isVisibleFixtureProvenance", () => {
 
 describe("fixturePillLabel", () => {
   it("returns accessible status copy for each visible provenance", () => {
-    expect(fixturePillLabel("fixture")).toBe("Using fixtures");
-    expect(fixturePillLabel("rate_limited")).toBe("Rate limited — fixtures");
-    expect(FIXTURE_PILL_LABEL.fixture).toBe("Using fixtures");
-    expect(FIXTURE_PILL_LABEL.rate_limited).toBe("Rate limited — fixtures");
+    expect(fixturePillLabel("fixture")).toBe("Sample data");
+    expect(fixturePillLabel("rate_limited")).toBe(
+      "Rate limited. Showing sample data.",
+    );
+    expect(FIXTURE_PILL_LABEL.fixture).toBe("Sample data");
+    expect(FIXTURE_PILL_LABEL.rate_limited).toBe(
+      "Rate limited. Showing sample data.",
+    );
   });
 });
 
@@ -43,9 +47,9 @@ describe("FixturePill", () => {
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
     expect(html).toContain('aria-atomic="true"');
-    expect(html).toContain("Using fixtures");
+    expect(html).toContain("Sample data");
     expect(html).not.toContain("toast");
-    expect(html).not.toContain("Rate limited — fixtures");
+    expect(html).not.toContain("Rate limited. Showing sample data.");
   });
 
   it("renders a visible Badge with a distinct label for rate_limited", () => {
@@ -55,17 +59,17 @@ describe("FixturePill", () => {
     expect(html).toContain('data-provenance="rate_limited"');
     expect(html).toContain('role="status"');
     expect(html).toContain('aria-live="polite"');
-    expect(html).toContain("Rate limited — fixtures");
+    expect(html).toContain("Rate limited. Showing sample data.");
     expect(html).not.toContain("toast");
-    expect(html).not.toContain("Using fixtures");
+    expect(html).not.toContain("Sample data");
   });
 
   it("renders nothing for live provenance", () => {
     const html = renderPill("live");
 
     expect(html).toBe("");
-    expect(html).not.toContain("Using fixtures");
-    expect(html).not.toContain("Rate limited — fixtures");
+    expect(html).not.toContain("Sample data");
+    expect(html).not.toContain("Rate limited. Showing sample data.");
     expect(html).not.toContain("toast");
     expect(html).not.toContain('data-slot="fixture-pill"');
   });

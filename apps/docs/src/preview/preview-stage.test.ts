@@ -98,6 +98,24 @@ describe("card size constants", () => {
   });
 });
 
+describe("image actions", () => {
+  it("places edit and download after the image and leaves share secondary", () => {
+    const html = withoutStyles(
+      renderStage({
+        files: [previewFile({ source: "fixture" })],
+        editAction: createElement("button", { type: "button" }, "Edit image"),
+        inspection: false,
+        showSource: false,
+      }),
+    );
+
+    expect(html).toMatch(
+      /<figure.*<\/figure>.*data-slot="preview-file-actions".*Edit image.*Download stats\.svg.*<summary>Share image<\/summary>/,
+    );
+    expect(html).not.toContain("Sample data");
+  });
+});
+
 describe("pair mode", () => {
   it("renders one figure when output_pair is false", () => {
     const html = renderStage({

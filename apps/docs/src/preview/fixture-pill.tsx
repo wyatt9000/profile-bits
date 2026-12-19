@@ -6,8 +6,8 @@ export type VisibleFixtureProvenance =
   (typeof VISIBLE_FIXTURE_PROVENANCES)[number];
 
 export const FIXTURE_PILL_LABEL = {
-  fixture: "Using fixtures",
-  rate_limited: "Rate limited — fixtures",
+  fixture: "Sample data",
+  rate_limited: "Rate limited. Showing sample data.",
 } as const satisfies Record<VisibleFixtureProvenance, string>;
 
 const FIXTURE_PILL_CSS = `

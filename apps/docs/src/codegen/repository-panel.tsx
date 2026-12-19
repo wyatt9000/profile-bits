@@ -52,11 +52,13 @@ export default function RepositoryPanel({
   const example = issues.length > 0;
   return (
     <aside data-slot="playground-emit" aria-label="Repository files">
-      <h2 data-slot="playground-column-title">Repository files</h2>
-      <p>
-        {ACTION_PREREQUISITE} This editor cannot verify the release or
-        repository permissions.
-      </p>
+      <h2
+        id="repository-files"
+        tabIndex={-1}
+        data-slot="playground-column-title"
+      >
+        Repository files
+      </h2>
       <WorkflowSettings
         format={request.format}
         value={value}
@@ -124,39 +126,45 @@ export default function RepositoryPanel({
               <li key={issue}>{issue}</li>
             ))}
           </ul>
+          <p>Complete setup before using these example files.</p>
         </div>
       ) : null}
       {files ? (
         <>
-          <p>
-            {example
-              ? "These files are examples, not a complete setup."
-              : "Review and copy each file to its listed destination. Add the Markdown to your README after the referenced images are in the repository."}
-          </p>
-          {value.dry_run || value.output_action === "none" ? (
-            <p>
-              This run only renders files in the runner workspace. Commit the
-              images separately before using the README paths.
-            </p>
-          ) : value.output_action === "gist" ? (
-            <p>
-              Configure the existing Gist ID and update token. Relative README
-              paths still need repository copies of the images.
-            </p>
-          ) : (
-            <p>
-              Allow workflow writes to the destination branch.{" "}
-              {value.output_action === "pull-request"
-                ? "Allow pull requests and merge the image changes before adding the embed."
-                : ""}
-            </p>
-          )}
+          <p>{ACTION_PREREQUISITE}</p>
           <CodeRail
             workflowYml={files.workflowYml}
             configYml={files.configYml}
             readmeMd={exportWidgetReadme(files.outputPlan, files.outputDir)}
             copyLabel={example ? "Copy example" : "Copy"}
           />
+          <details data-slot="playground-page">
+            <summary>Before you use these files</summary>
+            <div className="grid gap-2">
+              <p>
+                Copy each file to its listed destination. Add the Markdown after
+                the images are in the repository.
+              </p>
+              {value.dry_run || value.output_action === "none" ? (
+                <p>
+                  This run renders files in the runner workspace. Commit the
+                  images separately before using the README paths.
+                </p>
+              ) : value.output_action === "gist" ? (
+                <p>
+                  Configure the existing Gist ID and update token. Relative
+                  README paths require copies of the images in the repository.
+                </p>
+              ) : (
+                <p>
+                  Allow workflow writes to the destination branch.{" "}
+                  {value.output_action === "pull-request"
+                    ? "Allow pull requests and merge the image changes before adding the embed."
+                    : ""}
+                </p>
+              )}
+            </div>
+          </details>
         </>
       ) : null}
     </aside>
