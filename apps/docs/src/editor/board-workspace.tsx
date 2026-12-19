@@ -88,14 +88,22 @@ export default function BoardWorkspace({
   );
   const canvas = useRef<HTMLFieldSetElement>(null);
   const focusSelection = useRef(false);
+  const keyboardInput = useRef(false);
   // Restore focus as soon as the new controls exist. A later animation frame
   // could steal focus between the next control's keydown and keyup.
   useLayoutEffect(() => {
     if (!focusSelection.current) return;
     focusSelection.current = false;
     const target = document.getElementById(`select-${state.selected}`);
-    target?.focus({ preventScroll: true });
-    if (target?.matches(":focus-visible"))
+    if (!target) return;
+    // Programmatic focus can inherit pointer modality even after a key press.
+    const reveal = keyboardInput.current;
+    const focusOptions = {
+      preventScroll: true,
+      focusVisible: reveal || undefined,
+    };
+    target.focus(focusOptions);
+    if (reveal || target.matches(":focus-visible"))
       target.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [state]);
   const { layout, selected, locals } = state;
@@ -304,6 +312,15 @@ export default function BoardWorkspace({
       data-slot="dashboard"
       data-start={example}
       data-editor-mode={repository ? "repository" : "image"}
+      onPointerDownCapture={() => {
+        keyboardInput.current = false;
+      }}
+      onKeyDownCapture={() => {
+        keyboardInput.current = true;
+      }}
+      onClickCapture={(event) => {
+        keyboardInput.current = event.detail === 0;
+      }}
     >
       <header className="plum-board-head">
         <div>
