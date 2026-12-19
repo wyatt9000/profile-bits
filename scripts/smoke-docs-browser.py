@@ -293,7 +293,7 @@ def check_handbook(page, base, width):
         "href", "/generate/github?dashboard=portfolio"
     )
     expect(page.locator(".docs-portfolio img")).to_have_attribute(
-        "src", "/showcase/portfolio.png"
+        "src", re.compile(r"^/showcase/portfolio\.png(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
     )
     check_reflow(page, width)
     page.get_by_role("link", name="Read the quickstart").click()

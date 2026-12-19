@@ -58,7 +58,7 @@ const nextConfig = {
       "./public/brand/profile-bits-256.png",
       "../../packages/integrations/src/static/fixtures/octocat.json",
       "../../packages/integrations/src/http/fixtures/chips/{shieldcn,shields}/*.json",
-      "../../packages/integrations/src/rss/fixtures/rss2.xml",
+      "../../packages/integrations/src/rss/fixtures/{atom,rss2}.xml",
       "../../packages/integrations/src/html-scrape/fixtures/public.html",
       "../../packages/integrations/src/wakatime/fixtures/last_7_days.json",
       "../../packages/renderer/fonts/Geist-*.woff2",

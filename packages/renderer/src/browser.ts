@@ -17,7 +17,8 @@ export type BrowserRenderRequest = {
 async function staticBytes(asset: URL): Promise<ArrayBuffer> {
   const response = await fetch(asset, {
     mode: "same-origin",
-    credentials: "omit",
+    // Signed-in preview hosts also protect their packaged fonts and WASM.
+    credentials: "same-origin",
     redirect: "error",
   });
   if (!response.ok) throw new Error("Cannot load the local renderer");
