@@ -269,12 +269,12 @@ def check_playground_navigation(page, base, width):
 
     page.goto(f"{base}/", wait_until="load")
     expect(
-        page.get_by_role("link", name="Open Playground", exact=True)
-    ).to_have_attribute("href", "/generate")
+        page.get_by_role("link", name="Try GitHub stats", exact=True)
+    ).to_have_attribute("href", "/generate/github/stats")
     tools = page.get_by_role("navigation", name="Explore Profile Bits")
     expect(
-        tools.get_by_role("link", name=re.compile(r"^Download an image"))
-    ).to_have_attribute("href", "/generate")
+        tools.get_by_role("link", name=re.compile(r"^Browse widgets"))
+    ).to_have_attribute("href", "/generate/catalog")
     tools.get_by_role("link", name=re.compile(r"^Repository setup")).click()
     expect(page).to_have_url(f"{base}/playground/github")
     expect(editor).to_have_attribute("data-editor-mode", "repository")
@@ -956,25 +956,16 @@ def check_first_image(page, base, width, directory):
     assert page.goto(base + "/").ok
     check_reflow(page, width)
     save_view(page, directory, f"home-{width}")
-    page.get_by_role("link", name="Open Playground", exact=True).click()
-    expect(page).to_have_url(base + "/generate/github")
-    expect(artifact(page, "stats.svg")).to_be_visible()
-    for item in [
-        artifact(page, "stats.svg"),
-        button(page, "Edit image"),
-        page.locator('[data-slot="preview-card"] img').first,
-    ]:
-        box = item.bounding_box()
-        assert box and 0 <= box["y"] and box["y"] + box["height"] <= 844, box
-    save_view(page, directory, f"entry-{width}")
+    entry = page.get_by_role("link", name="Try GitHub stats", exact=True)
+    expect(entry).to_be_in_viewport(ratio=1)
     posts = []
     page.on(
         "request",
         lambda r: posts.append(r) if urlsplit(r.url).path == "/api/preview" else None,
     )
     start = monotonic()
-    response = page.goto(base + "/generate/github/stats", wait_until="load")
-    assert response and response.ok
+    entry.click()
+    expect(page).to_have_url(base + "/generate/github/stats")
     image = page.locator('[data-slot="preview-card"] img')
     edit = button(page, "Edit image")
     expect(image).to_be_visible()

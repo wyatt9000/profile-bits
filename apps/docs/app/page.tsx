@@ -7,7 +7,7 @@ import { baseOptions } from "@/lib/layout.shared";
 export const metadata = discoveryMetadata(
   "/",
   "Turn data into images you can reuse",
-  "Create a GitHub card, map local JSON or arrange a dashboard. Download an image for a README, website or slide and save the layout for your next update.",
+  "Customize a sample GitHub stats card and download it for a README or a slide. Add your own data or build a dashboard when you need more than one card.",
 );
 
 const exampleCards = [
@@ -23,10 +23,10 @@ const exampleCards = [
 
 const tools = [
   {
-    title: "Download an image",
+    title: "Browse widgets",
     description:
-      "Pick a GitHub example, try a theme and download the file. No sign-in needed.",
-    href: "/generate",
+      "Find cards for repositories, feeds, coding activity and other sources.",
+    href: "/generate/catalog",
   },
   {
     title: "Use your own JSON",
@@ -65,13 +65,12 @@ export default function HomePage() {
               Turn data into <span>images you can reuse.</span>
             </h1>
             <p>
-              Start with a GitHub project. Add your own numbers and arrange the
-              cards into a dashboard. Use the same image in a README or on a
-              slide.
+              Customize a sample GitHub stats card and download it for a README
+              or a slide. You can try it without signing in.
             </p>
             <div className="docs-hero-actions">
-              <Link className="docs-home-primary" href="/generate">
-                Open Playground
+              <Link className="docs-home-primary" href="/generate/github/stats">
+                Try GitHub stats
               </Link>
               <Link className="docs-home-secondary" href="/docs/quickstart">
                 Read the quickstart
@@ -80,7 +79,7 @@ export default function HomePage() {
           </div>
           <figure className="docs-hero-gallery">
             <figcaption>
-              <span>GitHub examples</span>
+              <span>Sample GitHub cards</span>
               <Link href="/generate/showcase">View showcase</Link>
             </figcaption>
             {exampleCards.map(({ id, alt }) => (

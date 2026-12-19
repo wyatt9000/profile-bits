@@ -4,7 +4,7 @@
 
 **Turn data into images you can reuse.**
 
-Start with a GitHub project card. Add metrics from JSON, arrange a dashboard and download a PNG for your README or a slide.
+Customize a sample GitHub stats card and download it for your README or a slide. You can also add metrics from JSON and export several cards as one dashboard.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="apps/docs/public/showcase/portfolio-dark.png">
@@ -17,7 +17,7 @@ Start with a GitHub project card. Add metrics from JSON, arrange a dashboard and
 
 This README and the [example slide](examples/slide.html) use the same [portfolio.png](apps/docs/public/showcase/portfolio.png). Open the slide locally in a browser. The numbers are samples.
 
-**Try it locally.** With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. Open `/generate/github/stats`, choose **Edit image**, then download a file. You can work with samples without signing in.
+**Try it locally.** With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. On the homepage, choose **Try GitHub stats**. Select **Edit image** to customize the card or **Download stats.svg** to save the sample as shown. You can work with samples without signing in.
 
 **Make your own set.** Open `/generate/github?dashboard=portfolio`. Move a project, change the shared theme or map two fields from a local JSON file. Save a layout for yourself or review a sample template before sharing. A layout retains addresses and field paths. Imported values stay in the tab. For repeatable renders, reconnect each source in **Repository setup** and replace the illustrative HTTPS URL in the [portfolio YAML](examples/portfolio.yml).
 
