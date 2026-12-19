@@ -46,18 +46,14 @@ function expectPicturePairs(markdown: string, ids: readonly string[]): void {
 }
 
 describe("root README", () => {
-  it("shares the actual editor export with the sample slide", () => {
-    const sample = "apps/docs/public/showcase/portfolio.png";
+  it("shares the rendered Profile Bits dashboard with the example slide", () => {
+    const sample = "apps/docs/public/showcase/profile-bits-dashboard.png";
     expect(readme()).toContain(`src="${sample}"`);
     const slide = readFileSync(join(ROOT, "examples/slide.html"), "utf8");
     expect(slide).toContain(`src="../${sample}"`);
-    for (const name of [sample, sample.replace(".png", "-dark.png")]) {
-      const file = readFileSync(join(ROOT, name));
-      expect(file.readUInt32BE(0)).toBe(0x89504e47);
-      expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([
-        968, 328,
-      ]);
-    }
+    const file = readFileSync(join(ROOT, sample));
+    expect(file.readUInt32BE(0)).toBe(0x89504e47);
+    expect([file.readUInt32BE(16), file.readUInt32BE(20)]).toEqual([968, 328]);
   });
 
   it("pins wyatt9000/profile-bits@v1 and never uses @main", () => {

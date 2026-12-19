@@ -3,16 +3,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { discoveryMetadata, discoverySettings } from "@/lib/discovery";
 import { baseOptions } from "@/lib/layout.shared";
+import {
+  PROFILE_BITS_REPO_PATH,
+  PROFILE_BITS_REPOSITORY,
+  PROFILE_BITS_SNAPSHOT_DATE,
+} from "@/src/preview/profile-bits-example";
+
+const snapshotDate = new Intl.DateTimeFormat("en-US", {
+  dateStyle: "medium",
+  timeZone: "UTC",
+}).format(new Date(PROFILE_BITS_SNAPSHOT_DATE));
 
 export const metadata = discoveryMetadata(
   "/",
   "Make a data card",
-  "Turn GitHub stats or your own data into images for READMEs and slides. Edit a sample card or build a dashboard.",
+  "Turn GitHub stats or your own data into images for READMEs and slides. Edit a card rendered from the Profile Bits repository.",
 );
 
 const tools = [
   { title: "Browse widgets", href: "/generate/catalog" },
   { title: "View showcase", href: "/generate/showcase" },
+  { title: "Try GitHub stats", href: "/generate/github/stats" },
   {
     title: "Use your own JSON",
     href: "/generate/http/json?dashboard=metric",
@@ -45,8 +56,8 @@ export default function HomePage() {
               slides.
             </p>
             <div className="docs-hero-actions">
-              <Link className="docs-home-primary" href="/generate/github/stats">
-                Edit the sample card
+              <Link className="docs-home-primary" href={PROFILE_BITS_REPO_PATH}>
+                Edit this repo card
               </Link>
               <Link className="docs-home-link" href="/docs/quickstart">
                 Quick start
@@ -54,53 +65,62 @@ export default function HomePage() {
             </div>
           </div>
           <figure className="docs-hero-sample">
-            <Image
-              src="/showcase/github-stats-sample.svg"
-              alt="GitHub statistics for octocat. Followers: 4.0k. Repos: 8. Stars: 2.3k"
-              width={480}
-              height={160}
-              loading="eager"
-              unoptimized
-            />
+            <div className="docs-hero-canvas">
+              <Image
+                src="/showcase/profile-bits-repo.svg"
+                alt={`Project snapshot ${PROFILE_BITS_REPOSITORY}. Language: TypeScript. License: MIT`}
+                width={480}
+                height={160}
+                loading="eager"
+                unoptimized
+              />
+            </div>
             <figcaption>
-              <span>Sample GitHub stats</span>
-              <code>stats.svg</code>
+              <a href={`https://github.com/${PROFILE_BITS_REPOSITORY}`}>
+                {PROFILE_BITS_REPOSITORY}
+              </a>
+              <span>
+                Public GitHub snapshot ·{" "}
+                <time dateTime={PROFILE_BITS_SNAPSHOT_DATE}>
+                  {snapshotDate}
+                </time>
+              </span>
             </figcaption>
           </figure>
         </section>
         <section className="docs-portfolio" aria-labelledby="portfolio-title">
-          <div>
-            <div>
-              <h2 id="portfolio-title">
-                One file for your README and your slides
-              </h2>
-              <p>Two GitHub projects and two metrics from one JSON file.</p>
-            </div>
+          <div className="docs-portfolio-copy">
+            <h2 id="portfolio-title">
+              One file for your README and your slides
+            </h2>
+            <p>
+              We rendered our repository and catalog into this dashboard. The
+              project README and example slide use the same PNG.
+            </p>
             <Link
               className="docs-home-link"
               href="/generate/github?dashboard=portfolio"
             >
-              Edit this dashboard
+              Try a sample dashboard
             </Link>
           </div>
           <figure>
             <p>
-              Project update <span>Sample slide</span>
+              Profile Bits <span>Catalog snapshot</span>
             </p>
             <a
-              href="/showcase/portfolio.png"
-              aria-label="Open portfolio.png at full size"
+              href="/showcase/profile-bits-dashboard.png"
+              aria-label="Open the Profile Bits dashboard at full size"
             >
               <Image
-                src="/showcase/portfolio.png"
+                src="/showcase/profile-bits-dashboard.png"
                 unoptimized
                 width={968}
                 height={328}
-                alt="Hello-World has 2,000 stars and Spoon-Knife has 10,000. The sample tracks 1,462 downloads and 38 builds."
+                alt="Profile Bits project snapshot. TypeScript, MIT, 43 registered widgets, 18 first-party packs, and 47 named themes."
               />
             </a>
           </figure>
-          <code>![Project update](./portfolio.png)</code>
         </section>
         <nav className="docs-home-tools" aria-label="Explore Profile Bits">
           {tools.map(({ href, title }) => (

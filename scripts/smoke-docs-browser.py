@@ -10,7 +10,7 @@ from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from pathlib import Path
 from struct import unpack_from
 from time import monotonic
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree
 
 from playwright.sync_api import Error, expect, sync_playwright
@@ -22,8 +22,9 @@ GALLERY = {
     "Coding activity": "/playground/wakatime/coding",
 }
 VIEWPORTS = (320, 390, 768, 1280)
-PROFILE_SAMPLE_LINK = "Edit the sample card"
-PROFILE_SAMPLE_ART = "/showcase/github-stats-sample.svg"
+PROFILE_SAMPLE_LINK = "Edit this repo card"
+PROFILE_SAMPLE_ART = "/showcase/profile-bits-repo.svg"
+PROFILE_SAMPLE_SUBJECT = "wyatt9000/profile-bits"
 BRANDING_ROUTES = (
     "/",
     "/docs/quickstart",
@@ -218,6 +219,20 @@ def check_theme_picker(page):
     expect(picker).to_be_focused()
 
 
+def project_sample_link(page):
+    link = page.get_by_role("link", name=PROFILE_SAMPLE_LINK, exact=True)
+    expect(link).to_have_attribute("href", re.compile(r"^/generate/github/repo\?"))
+    href = urlsplit(link.get_attribute("href"))
+    assert href.path == "/generate/github/repo"
+    (options,) = parse_qs(href.query)["options"]
+    assert json.loads(options)["repo"] == {
+        "repo": PROFILE_SAMPLE_SUBJECT,
+        "avatar": False,
+        "include": ["language", "license"],
+    }
+    return link
+
+
 def check_playground_navigation(page, base, width):
     mobile = width < 640
     response = page.goto(f"{base}/", wait_until="load")
@@ -270,9 +285,7 @@ def check_playground_navigation(page, base, width):
     check_reflow(page, width)
 
     page.goto(f"{base}/", wait_until="load")
-    expect(
-        page.get_by_role("link", name=PROFILE_SAMPLE_LINK, exact=True)
-    ).to_have_attribute("href", "/generate/github/stats")
+    expect(project_sample_link(page)).to_be_visible()
     tools = page.get_by_role("navigation", name="Explore Profile Bits")
     expect(
         tools.get_by_role("link", name=re.compile(r"^Browse widgets"))
@@ -289,13 +302,13 @@ def check_handbook(page, base, width):
         page.get_by_role("heading", name="Make a data card.")
     ).to_be_visible()
     expect(
-        page.get_by_role("img", name=re.compile("GitHub statistics for octocat"))
+        page.get_by_role("img", name=re.compile("Project snapshot .*profile-bits"))
     ).to_be_visible()
-    expect(page.get_by_role("link", name="Edit this dashboard")).to_have_attribute(
-        "href", "/generate/github?dashboard=portfolio"
-    )
     expect(page.locator(".docs-portfolio img")).to_have_attribute(
-        "src", re.compile(r"^/showcase/portfolio\.png(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
+        "src", re.compile(r"^/showcase/profile-bits-dashboard\.png(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
+    )
+    expect(page.get_by_role("link", name="Try a sample dashboard", exact=True)).to_have_attribute(
+        "href", "/generate/github?dashboard=portfolio"
     )
     check_reflow(page, width)
     page.get_by_role("link", name="Quick start", exact=True).click()
@@ -961,8 +974,8 @@ def check_first_image(page, base, width, directory):
     assert page.goto(base + "/").ok
     check_reflow(page, width)
     save_view(page, directory, f"home-{width}")
-    entry = page.get_by_role("link", name=PROFILE_SAMPLE_LINK, exact=True)
-    sample = page.get_by_role("img", name=re.compile("GitHub statistics for octocat"))
+    entry = project_sample_link(page)
+    sample = page.get_by_role("img", name=re.compile("Project snapshot .*profile-bits"))
     expect(entry).to_be_in_viewport(ratio=1)
     expect(sample).to_be_in_viewport(ratio=1)
     expect(sample).to_have_attribute(
@@ -979,13 +992,14 @@ def check_first_image(page, base, width, directory):
         lambda r: urlsplit(r.url).path == "/api/preview"
     ) as first_preview:
         entry.click()
-    expect(page).to_have_url(base + "/generate/github/stats")
+    expect(page).to_have_url(re.compile(r"/generate/github/repo\?options="))
     expect(
-        page.get_by_role("heading", level=1, name="GitHub profile stats card")
+        page.get_by_role("heading", level=1, name="GitHub repository card")
     ).to_be_visible()
     assert first_preview.value.ok
     initial = first_preview.value.json()
     assert initial["provenance"] == "fixture"
+    assert [file["filename"] for file in initial["files"]] == ["repo.svg"]
     assert b64decode(initial["files"][0]["bytesBase64"], validate=True) == (
         get_branding_resource(base, PROFILE_SAMPLE_ART, "image/svg+xml")
     )
@@ -993,12 +1007,12 @@ def check_first_image(page, base, width, directory):
     edit = button(page, "Edit image")
     expect(image).to_be_visible()
     expect(image).to_have_attribute("alt", sample_description)
-    expect(artifact(page, "stats.svg")).to_be_visible()
-    measure(page, "first-stats", width, start)
+    expect(artifact(page, "repo.svg")).to_be_visible()
+    measure(page, "first-repository", width, start)
     preview = page.get_by_role("region", name="Preview", exact=True)
-    label = preview.get_by_role("status").filter(has_text="Sample data")
+    label = preview.get_by_role("status").filter(has_text="Project snapshot")
     expect(label).to_have_count(1)
-    for item in [image, edit, label, artifact(page, "stats.svg")]:
+    for item in [image, edit, label, artifact(page, "repo.svg")]:
         bounds = item.bounding_box()
         assert bounds and bounds["y"] >= 0 and bounds["y"] + bounds["height"] <= 844, (
             bounds
@@ -1020,13 +1034,13 @@ def check_first_image(page, base, width, directory):
     expect(edit).to_be_in_viewport(ratio=1)
     print("keyboard tabs to Edit image", width, tabs)
     page.keyboard.press("Enter")
-    filename = page.locator('input[name="stats.filename"]')
+    filename = page.locator('input[name="repo.filename"]')
     expect(filename).to_be_focused()
     start = monotonic()
     with page.expect_response(
         lambda r: (
             urlsplit(r.url).path == "/api/preview"
-            and r.request.post_data_json["options"].get("stats", {}).get("filename")
+            and r.request.post_data_json["options"].get("repo", {}).get("filename")
             == "profile"
         )
     ) as renamed:

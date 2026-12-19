@@ -4,18 +4,15 @@
 
 **Make data cards for READMEs and slides.**
 
-<img src="apps/docs/public/showcase/github-stats-sample.svg" alt="Sample GitHub statistics for octocat. Followers: 4.0k. Repositories: 8. Stars: 2.3k." width="480">
+<img src="apps/docs/public/showcase/profile-bits-repo.svg" alt="Project snapshot wyatt9000/profile-bits. Language: TypeScript. License: MIT" width="480">
 
 [Try the editor locally](#run-the-browser-editor) · [Quick start](#quick-start) · [Gallery](#widgets) · [Plugin map](#plugin-map)
 
 </div>
 
-Combine several cards into one image. This portfolio pairs GitHub projects with metrics from a JSON file. The [example slide](examples/slide.html) uses the same [portfolio.png](apps/docs/public/showcase/portfolio.png) shown here.
+Profile Bits rendered these examples from its [public GitHub repository](https://github.com/wyatt9000/profile-bits) and built-in catalog. The repository data is a snapshot from December 19, 2026. The [example slide](examples/slide.html) uses the same [dashboard PNG](apps/docs/public/showcase/profile-bits-dashboard.png) shown here.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="apps/docs/public/showcase/portfolio-dark.png">
-  <img src="apps/docs/public/showcase/portfolio.png" alt="Sample GitHub projects Hello-World and Spoon-Knife with 2,000 and 10,000 stars, plus 1,462 downloads and 38 builds." width="968">
-</picture>
+<img src="apps/docs/public/showcase/profile-bits-dashboard.png" alt="Profile Bits project snapshot. TypeScript, MIT, 43 registered widgets, 18 first-party packs, and 47 named themes." width="968">
 
 ## Widgets
 
@@ -136,7 +133,7 @@ The CLI defaults to `output_action: none` and writes under the configured output
 
 ### Run the browser editor
 
-With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. On the homepage, choose **Edit the sample card**. Edit the sample or select **Download stats.svg** to save it as shown. Sample data needs no sign-in.
+With Node 24.21.0 and pnpm 11.24.0, run `pnpm install --frozen-lockfile` and `just docs-dev`. On the homepage, choose **Edit this repo card** to open the project snapshot. You can edit or download it without signing in. Choose **Try GitHub stats** to try the account stats widget with sample data.
 
 To work with several cards, open `/generate/github?dashboard=portfolio`. Rearrange the projects, change the theme, or map fields from a local JSON file. Imported values stay in the tab. For repeatable renders, reconnect the sources in **Repository setup** and replace the illustrative URL in the [portfolio YAML](examples/portfolio.yml).
 

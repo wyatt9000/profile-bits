@@ -41,18 +41,22 @@ export function fixturePillLabel(provenance: VisibleFixtureProvenance): string {
 
 export type FixturePillProps = {
   provenance: PreviewProvenance;
+  fixtureLabel?: string;
 };
 
 /**
  * Visible provenance Badge for fixture / rate-limited preview.
  * Live provenance renders nothing. Status text stays in the document.
  */
-export function FixturePill({ provenance }: FixturePillProps) {
+export function FixturePill({ provenance, fixtureLabel }: FixturePillProps) {
   if (!isVisibleFixtureProvenance(provenance)) {
     return null;
   }
 
-  const label = fixturePillLabel(provenance);
+  const label =
+    provenance === "fixture" && fixtureLabel
+      ? fixtureLabel
+      : fixturePillLabel(provenance);
 
   return (
     <>

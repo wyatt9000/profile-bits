@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project update · Profile Bits sample slide</title>
+<title>Profile Bits · Project snapshot slide</title>
 <style>
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100svh; background: #130b21; color: white; display: grid; place-items: center; font: 1rem/1.4 system-ui, sans-serif; }
-main { width: min(100%, 177.778svh); aspect-ratio: 16/9; display: grid; align-content: center; gap: 2.2vw; padding: 5%; background: radial-gradient(circle at 96% 8%, #6037a7, transparent 48%), #251642; }
-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
-h1 { font-size: clamp(1.5rem, min(5vw, 9svh), 5rem); letter-spacing: -.05em; margin: 0; }
-span { font: 600 clamp(.75rem, 1.5vw, 1.4rem) ui-monospace, monospace; color: #cdffe2; }
-img { width: 100%; height: auto; }
+body { margin: 0; min-height: 100svh; background: #100a1c; color: #fcf8ff; display: grid; place-items: center; font: 1rem/1.4 system-ui, sans-serif; }
+main { width: min(100%, 177.778svh); min-height: min(100svh, 56.25vw); display: grid; align-content: center; gap: clamp(.9rem, 3vw, 2.75rem); padding: clamp(1rem, 5vw, 5rem); background: radial-gradient(ellipse at 100% 0%, #594598, transparent 68%), linear-gradient(125deg, #2c1b43, #1d1236); }
+header { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: .6rem; }
+h1 { font-size: clamp(1.75rem, min(6vw, 10svh), 5.75rem); line-height: 1; letter-spacing: -.06em; margin: 0; }
+time { font-size: clamp(.82rem, 1.5vw, 1.3rem); color: #f1e8ff; }
+img { width: 100%; height: auto; border: 1px solid #eee5ff47; border-radius: clamp(.35rem, 1vw, .9rem); box-shadow: 0 20px 46px -29px #080312; }
 </style>
 </head>
 <body>
 <main>
-  <header><h1>Project update</h1><span>Sample slide</span></header>
-  <img src="../apps/docs/public/showcase/portfolio.png" width="968" height="328"
-    alt="Hello-World has 2,000 stars, 1,400 forks and 3 open issues. Spoon-Knife has 10,000 stars and 5,000 forks. The sample tracks 1,462 downloads and 38 builds.">
+  <header><h1>Profile Bits</h1><time datetime="2026-12-19">December 19, 2026</time></header>
+  <img src="../apps/docs/public/showcase/profile-bits-dashboard.png" width="968" height="328"
+    alt="Profile Bits project snapshot. TypeScript, MIT, 43 registered widgets, 18 first-party packs, and 47 named themes.">
 </main>
 </body>
 </html>

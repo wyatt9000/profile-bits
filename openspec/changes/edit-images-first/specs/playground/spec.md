@@ -10,7 +10,7 @@ Image mode MUST expose a labeled sample and edit action before scrolling at 320 
 
 #### Scenario: Follow the homepage example
 - **WHEN** a visitor opens the GitHub example from the homepage
-- **THEN** the editor shows the same sample card, keeps the source label and edit and download controls next to the image, and leaves other examples and sharing controls available outside that first task
+- **THEN** the editor shows the same rendered Profile Bits repository snapshot, keeps the source label and edit and download controls next to the image, and leaves other examples and sharing controls available outside that first task
 
 #### Scenario: Copy the repository setup
 - **WHEN** a visitor opens Repository setup

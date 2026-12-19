@@ -33,6 +33,7 @@ import {
 import { GlobalBar, type GlobalBarValue } from "@/src/preview/global-bar";
 import { serialize } from "@/src/preview/permalink";
 import { PreviewStage } from "@/src/preview/preview-stage";
+import { PROFILE_BITS_REPOSITORY } from "@/src/preview/profile-bits-example";
 import { SchemaForm, type SchemaFormValue } from "@/src/preview/schema-form";
 import {
   isPreviewPluginId,
@@ -444,6 +445,9 @@ function ActivePlaygroundShell({
 
   const permalink = editorHref(pathname, request, mode);
   const autoPreview = isAutoPreviewScope(request);
+  const projectSnapshot =
+    request.widget === "repo" &&
+    request.options.repo?.repo === PROFILE_BITS_REPOSITORY;
   const feedSourceFailed =
     Boolean(request.options.feed?.url) &&
     preview.files.some(
@@ -647,9 +651,11 @@ function ActivePlaygroundShell({
       >
         <header data-slot="playground-toolbar">
           <h1>
-            {plugin === "github" && request.widget === "stats"
+            {request.widget === "stats"
               ? "GitHub profile stats card"
-              : `Playground · ${request.widget ?? plugin}`}
+              : request.widget === "repo"
+                ? "GitHub repository card"
+                : `Playground · ${request.widget ?? plugin}`}
           </h1>
           <div data-slot="editor-actions">
             <nav aria-label="Editor mode" data-slot="editor-modes">
@@ -691,7 +697,12 @@ function ActivePlaygroundShell({
             <div data-slot="playground-stage-header">
               <h2 data-slot="playground-column-title">Preview</h2>
               {sampleProvenance ? (
-                <FixturePill provenance={sampleProvenance} />
+                <FixturePill
+                  provenance={sampleProvenance}
+                  fixtureLabel={
+                    projectSnapshot ? "Project snapshot" : undefined
+                  }
+                />
               ) : null}
               {autoPreview && !preview.error ? null : (
                 <button

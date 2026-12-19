@@ -9,7 +9,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.error import URLError
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from xml.etree import ElementTree
 
@@ -239,7 +239,16 @@ def check(base, origin, preview):
                 "/generate/http/json?dashboard=metric",
             } <= doc.links, (path, "Missing dashboard starting points")
         if path == "/":
-            assert "/generate/github/stats" in doc.links, (path, "Missing sample card link")
+            linked_repositories = {
+                json.loads(options).get("repo", {}).get("repo")
+                for href in doc.links
+                if (link := urlsplit(href)).path == "/generate/github/repo"
+                for options in parse_qs(link.query).get("options", [])
+            }
+            assert "wyatt9000/profile-bits" in linked_repositories, (
+                path,
+                "Missing editable Profile Bits repo card",
+            )
         if path == "/generate/catalog":
             assert {"/generate/github/stats", "/generate/showcase"} <= doc.links
         if path == "/generate/github/stats":

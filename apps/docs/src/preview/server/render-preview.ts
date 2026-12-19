@@ -106,7 +106,11 @@ import {
 } from "../types";
 import { catalogPackPreviewNode } from "./catalog-pack-preview";
 import { loadPreviewFixtures } from "./fixtures";
-import { fixtureCalendar, fixtureRepository } from "./github-fixtures";
+import {
+  fixtureCalendar,
+  fixtureRepository,
+  profileBitsRepositorySnapshot,
+} from "./github-fixtures";
 import { originalPackPreviewNode } from "./original-pack-preview";
 import { loadRssPreviewItems } from "./rss-fixtures";
 
@@ -1144,7 +1148,11 @@ function previewSummary(
     });
     if (!empty) {
       const label =
-        source === "fixture" ? "Sample project" : "GitHub repository";
+        source !== "fixture"
+          ? "GitHub repository"
+          : fullName === profileBitsRepositorySnapshot.fullName
+            ? "Project snapshot"
+            : "Sample project";
       return [
         `${label} ${fullName}`,
         ...chips.map(({ label, value }) => `${label}: ${value}`),
@@ -1457,6 +1465,9 @@ function withFixtureRepository(payload: unknown, subject?: string): unknown {
   const rec = payload as Record<string, unknown>;
   if (rec.repository != null) {
     return payload;
+  }
+  if (subject === profileBitsRepositorySnapshot.fullName) {
+    return { ...rec, repository: profileBitsRepositorySnapshot };
   }
   if (subject && fixtureRepository && subject !== fixtureRepository.fullName) {
     const matched = Array.isArray(rec.repos)

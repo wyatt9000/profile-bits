@@ -3,6 +3,7 @@ import { parseRssXml } from "@profile-bits/integrations";
 import { render, resolveWidgetTheme } from "@profile-bits/renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jsonTemplate } from "../../../../../packages/plugins/src/http/widgets/json/template";
+import { PROFILE_BITS_REPO_OPTIONS } from "../profile-bits-example";
 import type {
   DashboardPreviewRequest,
   PreviewFile,
@@ -1045,6 +1046,34 @@ describe("renderPreview", () => {
       },
     ]);
     expect(fixtures.loadPreviewFixtures).toHaveBeenCalledOnce();
+    assertNoUnauthGithub(fetchMock);
+  });
+
+  it("uses the dated Profile Bits snapshot for the public starter without GitHub access", async () => {
+    const readToken = vi.fn(() => "unused");
+    const renderStill = vi.fn(async () => STILL_BYTES);
+    const result = await renderPreview(
+      { ...REPO_REQUEST, options: { repo: PROFILE_BITS_REPO_OPTIONS } },
+      { fixturesOnly: true, readToken, renderStill },
+    );
+
+    expect(result.provenance).toBe("fixture");
+    expect(result.files[0]?.summary).toBe(
+      "Project snapshot wyatt9000/profile-bits. Language: TypeScript. License: MIT",
+    );
+    expect(renderStill).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          repository: expect.objectContaining({
+            fullName: "wyatt9000/profile-bits",
+            asOf: "2026-12-19",
+            license: "MIT",
+            language: "TypeScript",
+          }),
+        }),
+      }),
+    );
+    expect(readToken).not.toHaveBeenCalled();
     assertNoUnauthGithub(fetchMock);
   });
 
