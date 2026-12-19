@@ -1,7 +1,8 @@
 import { discoverySettings, discoveryUrls } from "@/lib/discovery";
 import { docsSource } from "@/lib/docs-source";
 
-export const dynamic = "force-static";
+// Vercel serves a prerendered empty sitemap as 200. Preserve the preview's 404.
+export const dynamic = "force-dynamic";
 
 export function GET(): Response {
   const { origin } = discoverySettings();
