@@ -275,6 +275,114 @@ body {
   overflow-wrap: anywhere;
 }
 
+.docs-gallery {
+  display: grid;
+  gap: 0.9rem;
+  justify-items: start;
+}
+
+.docs-gallery-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.3rem 1.25rem;
+  width: 100%;
+}
+
+.docs-gallery h2 {
+  margin: 0;
+  font-size: clamp(1.55rem, 3.25vw, 2.65rem);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+}
+
+.docs-gallery-header p {
+  max-width: 56ch;
+  margin: 0.5rem 0 0;
+  color: var(--color-fd-muted-foreground);
+  line-height: 1.55;
+}
+
+.docs-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17.5rem), 1fr));
+  gap: clamp(0.8rem, 2vw, 1.25rem);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.docs-gallery-grid li {
+  min-width: 0;
+  --gallery-glow: #7962c285;
+}
+
+.docs-gallery-grid li:nth-child(2) {
+  --gallery-glow: #b86d9080;
+}
+
+.docs-gallery-grid li:nth-child(3) {
+  --gallery-glow: #587baf91;
+}
+
+.docs-gallery-grid a {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--home-seam);
+  border-radius: 1rem;
+  background-color: var(--color-fd-background);
+}
+
+.docs-gallery-grid a:hover {
+  border-color: var(--home-accent);
+}
+
+.docs-gallery-grid a:hover h3 {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.docs-gallery-art {
+  padding: clamp(0.55rem, 1.5vw, 1.1rem);
+  background:
+    radial-gradient(ellipse at 86% 0%, var(--gallery-glow), transparent 80%),
+    var(--home-prism);
+}
+
+.docs-gallery-art img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid #efe4ff42;
+  border-radius: 0.55rem;
+}
+
+.docs-gallery-caption {
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: 0.85rem clamp(0.9rem, 2vw, 1.2rem) 1rem;
+}
+
+.docs-gallery-caption h3 {
+  margin: 0;
+  color: var(--color-fd-foreground);
+  font-size: 1rem;
+  font-weight: 650;
+}
+
+.docs-gallery-caption p {
+  margin: 0;
+  color: var(--color-fd-muted-foreground);
+  line-height: 1.45;
+  font-size: 0.9rem;
+}
+
 .docs-home-tools {
   display: flex;
   flex-wrap: wrap;

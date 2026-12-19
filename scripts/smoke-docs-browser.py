@@ -286,10 +286,11 @@ def check_playground_navigation(page, base, width):
 
     page.goto(f"{base}/", wait_until="load")
     expect(project_sample_link(page)).to_be_visible()
+    gallery = page.get_by_role("region", name="Explore example cards")
+    expect(gallery.get_by_role("link", name="Browse all widgets")).to_have_attribute(
+        "href", "/generate/catalog"
+    )
     tools = page.get_by_role("navigation", name="Explore Profile Bits")
-    expect(
-        tools.get_by_role("link", name=re.compile(r"^Browse widgets"))
-    ).to_have_attribute("href", "/generate/catalog")
     tools.get_by_role("link", name=re.compile(r"^Repository setup")).click()
     expect(page).to_have_url(f"{base}/playground/github")
     expect(editor).to_have_attribute("data-editor-mode", "repository")
@@ -981,6 +982,21 @@ def check_first_image(page, base, width, directory):
     expect(sample).to_have_attribute(
         "src", re.compile(rf"^{re.escape(PROFILE_SAMPLE_ART)}(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
     )
+    gallery = page.get_by_role("region", name="Explore example cards")
+    for title, route, widget in (
+        ("GitHub contributions", "/generate/github/contributions", "contributions"),
+        ("Latest article", "/generate/rss/latest", "latest"),
+        ("Coding activity", "/generate/wakatime/coding", "coding"),
+    ):
+        link = gallery.get_by_role("link", name=re.compile(f"^{title} "))
+        expect(link).to_have_attribute("href", route)
+        asset = re.escape(f"/showcase/readme-showcase-{widget}.png")
+        expect(link.locator("img")).to_have_attribute(
+            "src", re.compile(rf"^{asset}(?:\?dpl=dpl_[A-Za-z0-9]+)?$")
+        )
+    expect(
+        gallery.get_by_role("link", name="See light and dark examples")
+    ).to_have_attribute("href", "/generate/showcase")
     sample_description = sample.get_attribute("alt")
     posts = []
     page.on(

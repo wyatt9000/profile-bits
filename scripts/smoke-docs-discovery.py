@@ -15,7 +15,7 @@ from xml.etree import ElementTree
 
 DOCS = Path(__file__).resolve().parents[1] / "apps" / "docs"
 PRIORITY = {
-    "/": "Turn GitHub stats or your own data into images for READMEs and slides.",
+    "/": "Make images from GitHub activity, RSS feeds, or your own data.",
     "/docs": "Profile Bits handbook",
     "/docs/configuration": "Configuration and export",
     "/docs/generator": "Render a card",

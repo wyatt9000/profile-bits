@@ -17,12 +17,31 @@ const snapshotDate = new Intl.DateTimeFormat("en-US", {
 export const metadata = discoveryMetadata(
   "/",
   "Make a data card",
-  "Turn GitHub stats or your own data into images for READMEs and slides. Edit a card rendered from the Profile Bits repository.",
+  "Make images from GitHub activity, RSS feeds, or your own data for READMEs and slides. Explore examples and customize a card in your browser.",
 );
 
+const examples = [
+  {
+    title: "GitHub contributions",
+    description: "A calendar of contributions and streaks.",
+    href: "/generate/github/contributions",
+    image: "/showcase/readme-showcase-contributions.png",
+  },
+  {
+    title: "Latest article",
+    description: "The newest post from an RSS feed.",
+    href: "/generate/rss/latest",
+    image: "/showcase/readme-showcase-latest.png",
+  },
+  {
+    title: "Coding activity",
+    description: "Time spent coding by language or project.",
+    href: "/generate/wakatime/coding",
+    image: "/showcase/readme-showcase-coding.png",
+  },
+] as const;
+
 const tools = [
-  { title: "Browse widgets", href: "/generate/catalog" },
-  { title: "View showcase", href: "/generate/showcase" },
   { title: "Try GitHub stats", href: "/generate/github/stats" },
   {
     title: "Use your own JSON",
@@ -52,8 +71,8 @@ export default function HomePage() {
           <div className="docs-hero-copy">
             <h1 id="home-title">Make a data card.</h1>
             <p>
-              Turn GitHub stats or your own data into images for READMEs and
-              slides.
+              Make images from GitHub activity, RSS feeds, or your own data.
+              Download them for a README or slide.
             </p>
             <div className="docs-hero-actions">
               <Link className="docs-home-primary" href={PROFILE_BITS_REPO_PATH}>
@@ -87,6 +106,44 @@ export default function HomePage() {
               </span>
             </figcaption>
           </figure>
+        </section>
+        <section className="docs-gallery" aria-labelledby="gallery-title">
+          <div className="docs-gallery-header">
+            <div>
+              <h2 id="gallery-title">Explore example cards</h2>
+              <p>
+                Pick a card to edit its data and style. Use Repository setup to
+                refresh it with GitHub Actions.
+              </p>
+            </div>
+            <Link className="docs-home-link" href="/generate/catalog">
+              Browse all widgets
+            </Link>
+          </div>
+          <ul className="docs-gallery-grid">
+            {examples.map(({ title, description, href, image }) => (
+              <li key={href}>
+                <Link href={href}>
+                  <div className="docs-gallery-art">
+                    <Image
+                      src={image}
+                      alt=""
+                      width={480}
+                      height={160}
+                      unoptimized
+                    />
+                  </div>
+                  <div className="docs-gallery-caption">
+                    <h3>{title}</h3>
+                    <p>{description}</p>
+                  </div>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <Link className="docs-home-link" href="/generate/showcase">
+            See light and dark examples
+          </Link>
         </section>
         <section className="docs-portfolio" aria-labelledby="portfolio-title">
           <div className="docs-portfolio-copy">

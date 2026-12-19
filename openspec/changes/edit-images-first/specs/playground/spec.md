@@ -12,6 +12,10 @@ Image mode MUST expose a labeled sample and edit action before scrolling at 320 
 - **WHEN** a visitor opens the GitHub example from the homepage
 - **THEN** the editor shows the same rendered Profile Bits repository snapshot, keeps the source label and edit and download controls next to the image, and leaves other examples and sharing controls available outside that first task
 
+#### Scenario: Browse rendered examples
+- **WHEN** a visitor wants to see what else they can make
+- **THEN** the homepage explains how to edit and use an image and offers rendered sample cards for GitHub contributions, RSS articles and WakaTime activity that link to their editors and to the full showcase
+
 #### Scenario: Copy the repository setup
 - **WHEN** a visitor opens Repository setup
 - **THEN** the repository rail MUST provide thin workflow YAML, `.github/profile-bits.yml`, and README Markdown planned together for the selected widgets, marking incomplete output as an example rather than ready
